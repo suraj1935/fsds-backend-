@@ -18,9 +18,10 @@ function getMigrationsDir() {
   return path.join(__dirname, "migrations");
 }
 
-/** Compute SHA-256 hex digest of a string. */
+/** Compute SHA-256 hex digest of a string, normalising CRLF to LF. */
 function sha256(content) {
-  return crypto.createHash("sha256").update(content).digest("hex");
+  const normalised = typeof content === "string" ? content.replace(/\r\n/g, "\n") : content;
+  return crypto.createHash("sha256").update(normalised).digest("hex");
 }
 
 /**
@@ -154,4 +155,5 @@ function runMigrations(db, migrationsDir = getMigrationsDir()) {
 module.exports = {
   getMigrationsDir,
   runMigrations,
+  sha256,
 };

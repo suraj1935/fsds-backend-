@@ -5,7 +5,7 @@ const path = require("path");
 const os = require("os");
 
 const { openDatabase } = require("../../server/talent/db/connection");
-const { runMigrations, getMigrationsDir } = require("../../server/talent/db/migrator");
+const { runMigrations, getMigrationsDir, sha256 } = require("../../server/talent/db/migrator");
 
 test("Migrations - Fresh Database Run", () => {
   const db = openDatabase(":memory:");
@@ -129,6 +129,36 @@ test("Migrations - Error on Version Gap in Applied Migrations", () => {
     assert.throws(() => {
       runMigrations(db, tempDir);
     }, /Version gap detected/i);
+  } finally {
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  }
+});
+
+test("Migrations - CRLF and LF Produce Identical Checksums", () => {
+  const lfSql = "-- 001 migration\nCREATE TABLE t1 (\n  id INT PRIMARY KEY\n);\n";
+  const crlfSql = "-- 001 migration\r\nCREATE TABLE t1 (\r\n  id INT PRIMARY KEY\r\n);\r\n";
+
+  const lfHash = sha256(lfSql);
+  const crlfHash = sha256(crlfSql);
+
+  assert.equal(lfHash, crlfHash, "CRLF and LF versions must produce the exact same SHA-256 hash");
+
+  // Also test end-to-end: apply LF migration, then second run with CRLF content on disk does not throw
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "migration_crlf_"));
+  try {
+    const file1 = path.join(tempDir, "001_crlf_test.sql");
+    fs.writeFileSync(file1, lfSql, "utf8");
+    const db = openDatabase(":memory:");
+
+    const run1 = runMigrations(db, tempDir);
+    assert.equal(run1.length, 1);
+
+    // Overwrite file with CRLF line endings
+    fs.writeFileSync(file1, crlfSql, "utf8");
+
+    // Second run should recognize matching checksum and not throw tampered error
+    const run2 = runMigrations(db, tempDir);
+    assert.deepEqual(run2, [], "Second run with CRLF line endings must succeed idempotently");
   } finally {
     fs.rmSync(tempDir, { recursive: true, force: true });
   }
