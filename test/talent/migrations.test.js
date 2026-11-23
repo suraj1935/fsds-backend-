@@ -223,3 +223,52 @@ test("File-Based Database - WAL Mode, Foreign Keys, and Data Persistence", () =>
     fs.rmSync(tempDir, { recursive: true, force: true });
   }
 });
+
+test("Migrations - 002 Applies Cleanly on File Database at Version 1 with Unchanged 001 Checksum", () => {
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "migration_v1_to_v2_"));
+  const tempMigrationsDir = path.join(tempDir, "migrations");
+  fs.mkdirSync(tempMigrationsDir, { recursive: true });
+
+  const realMigrationsDir = path.join(__dirname, "..", "..", "server", "talent", "db", "migrations");
+  const sql001 = fs.readFileSync(path.join(realMigrationsDir, "001_init.sql"), "utf8");
+  const sql002 = fs.readFileSync(path.join(realMigrationsDir, "002_applications.sql"), "utf8");
+
+  // Step 1: Set up migrations dir with ONLY 001
+  fs.writeFileSync(path.join(tempMigrationsDir, "001_init.sql"), sql001);
+
+  const dbPath = path.join(tempDir, "talent_upgrade.sqlite");
+  const db1 = openDatabase(dbPath);
+
+  const appliedFirst = runMigrations(db1, tempMigrationsDir);
+  assert.equal(appliedFirst.length, 1);
+  assert.equal(appliedFirst[0].version, 1);
+
+  const v1RowBefore = db1.prepare("SELECT * FROM schema_version WHERE version = 1;").get();
+  assert.ok(v1RowBefore);
+  const v1ChecksumBefore = v1RowBefore.checksum;
+  db1.close();
+
+  // Step 2: Now add 002_applications.sql to migrations dir
+  fs.writeFileSync(path.join(tempMigrationsDir, "002_applications.sql"), sql002);
+
+  // Step 3: Re-open DB and run migrations
+  const db2 = openDatabase(dbPath);
+  const appliedSecond = runMigrations(db2, tempMigrationsDir);
+  assert.equal(appliedSecond.length, 1);
+  assert.equal(appliedSecond[0].version, 2);
+
+  // Verify version 1 row has unchanged checksum
+  const v1RowAfter = db2.prepare("SELECT * FROM schema_version WHERE version = 1;").get();
+  assert.equal(v1RowAfter.checksum, v1ChecksumBefore, "001 checksum must remain strictly unchanged after 002 apply");
+
+  // Verify applications table exists and is operational
+  const tableCheck = db2.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'applications';").get();
+  assert.ok(tableCheck, "applications table must exist after 002 migration");
+
+  // Verify applications unique index on lead_id exists
+  const idxCheck = db2.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'idx_applications_lead_id_unique';").get();
+  assert.ok(idxCheck, "idx_applications_lead_id_unique index must exist");
+
+  db2.close();
+  fs.rmSync(tempDir, { recursive: true, force: true });
+});

@@ -521,3 +521,100 @@ test("End-to-End - App on Random Port with Temp SQLite DB, Native fetch and Form
     }
   }
 });
+
+// 15. Ingest the Same Lead Twice Gives One Application (Idempotent Lead Ingestion)
+test("Intake Idempotency - Ingesting the Same Lead Twice Creates Only One Application", async () => {
+  const repo = new InMemoryTalentRepository();
+  const talentIntake = createTalentIntake({ repository: repo });
+
+  const record = {
+    id: "lead-duplicate-test-1",
+    topic: "Jobs",
+    name: "Sunil Gavaskar",
+    email: "sunil.g@example.com",
+    phone: "9876543240",
+    query: "Opening Batsman / Analytics Lead",
+    source: "careers",
+    receivedAt: "2026-11-23T14:00:00.000Z",
+  };
+
+  const resumeFile = {
+    buffer: Buffer.from("%PDF-1.4\nSunil Resume Content\n%%EOF"),
+    originalname: "sunil_cv.pdf",
+    stored: "lead-duplicate-test-1_0.pdf",
+  };
+
+  // First ingestion
+  const res1 = await talentIntake.ingestJobsLead(record, resumeFile);
+  assert.equal(res1.status, "ok");
+  assert.ok(res1.application);
+
+  // Second ingestion with identical lead id
+  const res2 = await talentIntake.ingestJobsLead(record, resumeFile);
+  assert.equal(res2.status, "already_processed");
+  assert.equal(res2.leadId, record.id);
+
+  // Candidate must have exactly 1 application
+  const apps = repo.listApplicationsByCandidateId(res1.candidate.id);
+  assert.equal(apps.length, 1);
+  assert.equal(apps[0].id, res1.application.id);
+});
+
+// 16. Same Candidate, Two Different Roles Gives Two Applications and One Resume Row
+test("Intake Deduplication - Same Candidate Two Different Roles Gives Two Applications and One Resume Row", async () => {
+  const repo = new InMemoryTalentRepository();
+  const talentIntake = createTalentIntake({ repository: repo });
+
+  const resumeBuffer = Buffer.from("%PDF-1.4\nShared Single Resume Across Applications\n%%EOF");
+
+  // Application 1: Role A
+  const lead1 = {
+    id: "lead-role-a",
+    topic: "Jobs",
+    name: "Pravin Tambe",
+    email: "pravin.tambe@example.com",
+    phone: "9876543241",
+    query: "Spin Bowling Coach",
+    source: "careers",
+    receivedAt: "2026-11-23T14:10:00.000Z",
+  };
+  const resume1 = {
+    buffer: resumeBuffer,
+    originalname: "pravin_cv.pdf",
+    stored: "lead-role-a_0.pdf",
+  };
+
+  const res1 = await talentIntake.ingestJobsLead(lead1, resume1);
+  assert.equal(res1.status, "ok");
+  const candidateId = res1.candidate.id;
+
+  // Application 2: Role B with identical resume content
+  const lead2 = {
+    id: "lead-role-b",
+    topic: "Jobs",
+    name: "Pravin Tambe",
+    email: "pravin.tambe@example.com",
+    phone: "9876543241",
+    query: "Performance Analyst",
+    source: "chatbot",
+    receivedAt: "2026-11-23T14:20:00.000Z",
+  };
+  const resume2 = {
+    buffer: resumeBuffer,
+    originalname: "pravin_cv.pdf",
+    stored: "lead-role-b_0.pdf",
+  };
+
+  const res2 = await talentIntake.ingestJobsLead(lead2, resume2);
+  assert.equal(res2.status, "ok");
+  assert.equal(res2.candidate.id, candidateId);
+
+  // Verify: Candidate has 2 applications and 1 resume row
+  const apps = repo.listApplicationsByCandidateId(candidateId);
+  assert.equal(apps.length, 2);
+  const roles = apps.map((a) => a.roleText).sort();
+  assert.deepEqual(roles, ["Performance Analyst", "Spin Bowling Coach"]);
+
+  const resumes = repo.listResumesByCandidateId(candidateId);
+  assert.equal(resumes.length, 1, "Candidate must only have 1 resume row when resume file is identical");
+});

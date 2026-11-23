@@ -500,6 +500,14 @@ for (const { name, factory } of implementations) {
       reviewerId: "recruiter-1",
     });
 
+    const app = repo.createApplication({
+      candidateId: cand.id,
+      leadId: "lead-anon-1",
+      source: "careers",
+      roleText: "Platform Architect",
+      appliedAt: "2026-01-01T00:00:00.000Z",
+    });
+
     // Execute anonymisation
     const result = repo.anonymiseCandidate(cand.id, "compliance_dpo");
 
@@ -559,6 +567,16 @@ for (const { name, factory } of implementations) {
     assert.equal(matchResults[0].id, match.id);
     assert.deepEqual(matchResults[0].evidence, []);
     assert.deepEqual(matchResults[0].concerns, []);
+
+    // Applications are kept (roleText is not personal) and contain no personal values
+    const apps = repo.listApplicationsByCandidateId(cand.id);
+    assert.equal(apps.length, 1);
+    assert.equal(apps[0].id, app.id);
+    assert.equal(apps[0].roleText, "Platform Architect");
+    const appStr = JSON.stringify(apps[0]);
+    assert.ok(!appStr.includes("Aaditya"));
+    assert.ok(!appStr.includes("aaditya.joshi@example.com"));
+    assert.ok(!appStr.includes("9876543210"));
 
     // Verify audit log for anonymisation does NOT contain personal values
     const candAudit = repo.listAuditEntries({ entityId: cand.id });
