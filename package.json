@@ -7,6 +7,7 @@
   },
   "scripts": {
     "start": "node server/server.js",
+    "start:stage": "node -e \"process.env.PORT='3039'; require('./server/server.js')\"",
     "test": "node test/validate.test.js && node --test test/server.test.js test/v3.test.js",
     "test:server": "node --test test/server.test.js test/v3.test.js",
     "test:e2e": "node test/qa-playwright-suite.js"

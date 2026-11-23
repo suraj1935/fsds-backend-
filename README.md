@@ -6,9 +6,9 @@ One Node server sends the website (`site/index.html`) and runs the chatbot (`/wi
 ```
 cp .env.example .env     # fill LEAD_TO, SMTP_*, and ALLOWED_ORIGINS (your site address, e.g. https://www.fsdss.com)
 npm ci
-npm start                # http://localhost:3005
+npm start                # http://localhost:3039
 ```
-For local testing set `NODE_ENV=development` and `ALLOWED_ORIGINS=http://localhost:3005`.
+For local testing set `NODE_ENV=development` and `ALLOWED_ORIGINS=http://localhost:3039`.
 
 ## Where things are
 - `site/index.html`: the landing page. The chatbot is one script tag at the bottom.

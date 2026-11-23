@@ -16,7 +16,7 @@ const isProd = env.NODE_ENV === "production";
 
 const config = {
   NODE_ENV: env.NODE_ENV || "development",
-  PORT: Number(env.PORT) || 3005,
+  PORT: Number(env.PORT) || 3039,
   // Comma separated list of site origins allowed to use the widget, e.g. "https://yourcompany.com,https://www.yourcompany.com"
   ALLOWED_ORIGINS: env.ALLOWED_ORIGINS || (isProd ? "" : "*"),
   TRUST_PROXY: env.TRUST_PROXY || "1",
