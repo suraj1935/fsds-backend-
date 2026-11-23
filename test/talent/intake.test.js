@@ -618,3 +618,78 @@ test("Intake Deduplication - Same Candidate Two Different Roles Gives Two Applic
   const resumes = repo.listResumesByCandidateId(candidateId);
   assert.equal(resumes.length, 1, "Candidate must only have 1 resume row when resume file is identical");
 });
+
+test("Intake Concurrency - 20 Overlapping Intakes All Settle and Pending Set Ends Empty", async () => {
+  const repo = new InMemoryTalentRepository();
+  let activeCount = 0;
+  let maxConcurrent = 0;
+  let completedCount = 0;
+
+  // Mock slow intake that introduces asynchronous delay
+  const slowTalentIntake = {
+    async ingestJobsLead(lead, resumePayload) {
+      activeCount++;
+      if (activeCount > maxConcurrent) maxConcurrent = activeCount;
+      // Staggered asynchronous delay
+      await new Promise((resolve) => setTimeout(resolve, 10 + Math.random() * 20));
+      const res = await repo.saveIntakeApplication({
+        candidate: {
+          name: lead.name,
+          email: lead.email,
+          phone: lead.phone,
+        },
+        application: {
+          leadId: lead.id,
+          source: lead.source || "careers",
+          roleText: lead.query,
+          appliedAt: lead.receivedAt || new Date().toISOString(),
+        },
+        resume: null,
+      }, "test_actor");
+      activeCount--;
+      completedCount++;
+      return res;
+    },
+  };
+
+  const CANDIDATE_NAMES = [
+    "Aarav Sharma", "Aditi Patel", "Alok Kumar", "Ananya Singh",
+    "Deepak Verma", "Divya Nair", "Gaurav Joshi", "Isha Gupta",
+    "Karan Mehta", "Kavita Rao", "Manish Tiwari", "Neha Kapoor",
+    "Pooja Reddy", "Pranav Deshmukh", "Rahul Chopra", "Ritu Saxena",
+    "Sanjay Mishra", "Sneha Kulkarni", "Vikram Malhotra", "Zoya Khan"
+  ];
+
+  const appInstance = createTestApp({ talentIntake: slowTalentIntake });
+  const { app, waitForIntakes, getPendingIntakesCount } = appInstance;
+
+  // Fire 20 concurrent HTTP requests to /api/apply
+  const requests = Array.from({ length: 20 }, (_, i) => {
+    return request(app)
+      .post("/api/apply")
+      .field("name", CANDIDATE_NAMES[i])
+      .field("email", `cand${i}@example.com`)
+      .field("role", "Software Engineer")
+      .field("interest", "Engineering")
+      .field("notes", "Experienced");
+  });
+
+  // All 20 HTTP requests succeed immediately (HTTP 200)
+  const responses = await Promise.all(requests);
+  for (const res of responses) {
+    assert.equal(res.status, 200);
+    assert.equal(res.body.ok, true);
+  }
+
+  // Pending set should be tracking active background intake tasks
+  assert.ok(getPendingIntakesCount() > 0, "Pending intakes Set must track active intake promises");
+
+  // Wait for all 20 intakes to settle
+  await waitForIntakes();
+
+  // All 20 intakes must be completed and pending Set must be empty
+  assert.equal(completedCount, 20, "All 20 intake operations must complete");
+  assert.equal(getPendingIntakesCount(), 0, "Pending intakes Set must end completely empty");
+  assert.ok(maxConcurrent > 1, "Intakes must have overlapped concurrently");
+});
+

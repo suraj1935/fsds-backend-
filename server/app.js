@@ -77,6 +77,7 @@ function createApp({ config, mailer, validateLead, leadsDir, store: givenStore, 
   app.disable("x-powered-by");
   app.getLastIntakePromise = () => lastIntakePromise;
   app.waitForIntakes = waitForIntakes;
+  app.getPendingIntakesCount = () => pendingIntakes.size;
   const tp = String(config.TRUST_PROXY ?? "1");
   app.set("trust proxy", /^\d+$/.test(tp) ? Number(tp) : tp === "true" ? true : tp === "false" ? false : tp);
   // The site (inline styles and scripts, Google Fonts, hosted logos, the map) needs a looser policy than a bare API.
@@ -426,7 +427,7 @@ function createApp({ config, mailer, validateLead, leadsDir, store: givenStore, 
 
   function stop() { timers.forEach(clearTimeout); timers.clear(); }
 
-  return { app, deliver, resumePending, cleanup, stop, store, getLastIntakePromise: () => lastIntakePromise, waitForIntakes };
+  return { app, deliver, resumePending, cleanup, stop, store, getLastIntakePromise: () => lastIntakePromise, waitForIntakes, getPendingIntakesCount: () => pendingIntakes.size };
 }
 
 module.exports = { createApp, fileLooksValid, safeName };
