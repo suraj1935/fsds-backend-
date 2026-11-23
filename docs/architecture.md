@@ -468,10 +468,56 @@ Extracted text is processed through `cleanText`:
 ### CLI Utilities
 - `node scripts/talent-extract-pending.js [--limit=N] [--concurrency=N] [--dry-run]`: Batch worker for pending resumes in the talent database.
 - `node scripts/talent-try-extract.js <folder>`: Database-free extraction inspector that runs the pipeline on all PDF, DOCX, DOC, and RTF files in a target directory. Emits running numbers, detected formats, page counts, character counts, status, and link counts. Never writes to a database, never outputs file names, and never logs resume text.
+- `node scripts/talent-profile-pending.js [--limit=N] [--dry-run] [--db=path]`: Batch worker that processes resumes in "Extracted" status, extracts skills/experience/education/certifications, syncs candidate skills, and transitions status to "Completed" or "Review Required". Outputs counts only.
+- `node scripts/talent-skill-gaps.js [--top=N] [--db=path]`: Scans Skills sections of extracted resumes, counts non-taxonomy tokens, and prints the top unmapped skill terms for taxonomy refinement. Exits cleanly without touching disk if no database exists.
 
 ---
 
-## 8. Open Decisions
+## 8. Skills Taxonomy & Candidate Profile Extraction (Step 7)
+
+### 8.1 Skills Taxonomy (`skills.json`)
+The skills taxonomy (`server/talent/taxonomy/skills.json`) is a versioned (`1.0.0`), owner-reviewable catalog seeded from FSDS core practice areas and openings:
+- **Identity & Access Management (IAM)**: SailPoint IdentityIQ, SailPoint IdentityNow, Saviynt, CyberArk, BeyondTrust, Delinea, Okta, Ping Identity, PingFederate, PingOne, Microsoft Entra ID, ForgeRock, OneLogin, HashiCorp Vault, OAuth, SAML, OpenID Connect.
+- **Salesforce**: Salesforce CRM, Apex, Lightning Web Components (LWC), Salesforce Pardot, Salesforce CPQ, Salesforce Marketing Cloud, Salesforce Vlocity, Salesforce OmniStudio, OmniScript, DataRaptor, Integration Procedures, Visualforce, Sales Cloud, Service Cloud, Experience Cloud, Marketing Cloud Personalization, Journey Builder, Automation Studio, AMPscript, Server-Side JavaScript.
+- **Data Engineering & AI**: Apache Spark, Apache Kafka, Apache Flink, Snowflake, Databricks, Apache Airflow, dbt, Hadoop, Apache Hive, Presto, Google BigQuery, AWS Redshift, Elasticsearch, PySpark, Pandas, NumPy, Scikit-learn, TensorFlow, PyTorch.
+- **Cloud & DevOps**: Amazon Web Services (AWS), Microsoft Azure, Google Cloud Platform (GCP), Docker, Kubernetes, Terraform, Ansible, CI/CD, Linux.
+- **Web & Mobile Development**: Node.js, React, Angular, Vue.js, Next.js, Express, TypeScript, JavaScript, HTML, CSS, REST API, GraphQL, React Native, Flutter, Swift, Kotlin.
+- **Programming Languages & Stacks**: Python, Java, Go, C++, C#, .NET, Rust, Scala, Ruby, PHP, SQL, C, R.
+- **Databases & Caches**: PostgreSQL, MySQL, MongoDB, Redis, Apache Cassandra.
+- **Enterprise & Office Tools**: Microsoft Excel, Spring Framework.
+- **Certifications**: 27 vendor certifications across AWS, Azure, GCP, Salesforce, SailPoint, Okta, (ISC)² CISSP, ISACA CISM, CompTIA Security+, CKA/CKAD, Snowflake, and Databricks.
+
+### 8.2 Boundary-Safe Rule-Based Profile Extraction
+Profile extraction (`server/talent/extraction/profileExtractor.js`) is strictly rule-based (zero machine learning, zero LLM calls, zero network calls):
+1. **Section Parsing**: Resumes are segmented into `Skills`, `Experience`, `Projects`, `Education`, `Certifications`, and `Summary`.
+2. **Boundary-Safe Matching**:
+   - Symbols such as `C++`, `C#`, `.NET`, `Node.js` use custom lookahead/lookbehind patterns.
+   - Ambiguous short words (`C`, `R`, `Go`, `Java`, `Spring`, `Express`, `Swift`, `Excel`, `Scala`, `Rust`, `Ruby`) are matched using **exact case only** and restricted to `Skills`, `Experience`, or `Projects` sections (e.g. lowercase `"we go to market"` or `"spring into action"` in prose never triggers a false match).
+3. **Evidence Ranking**:
+   - Mentions in `Skills` or `Summary` -> `mentioned` (rank 1).
+   - Mentions in `Experience` or `Projects` -> `shown_in_project` (rank 2).
+   - Recruiter verified -> `verified_by_recruiter` (rank 3).
+   - Machine extraction **never** emits `verified_by_recruiter`.
+   - Extraction re-runs **never** overwrite or lower a `verified_by_recruiter` skill.
+4. **Explicit Experience Extraction**:
+   - Only explicit textual statements (e.g. `"8+ years of experience in..."`, `"over 5 years working as..."`, `"Experience: 6 years"`) are parsed; employment date ranges are never calculated. Plausible bounds (1 to 50 years) are enforced.
+   - If candidate already has an `experience_years` value, machine extraction **never** overwrites it.
+5. **Strict Privacy Constraints**:
+   - `profile_json` strictly excludes candidate names, email addresses, phone numbers, location, and URLs.
+   - Validated against `validateCandidateProfileEntity` before persistence.
+
+### 8.3 Storage & Atomicity (Migration 004)
+- **Table `candidate_profiles`**: Linked via foreign keys (`candidate_id` cascade, unique on `resume_id` cascade).
+- **Atomic Skill Sync**: Upserting a profile and syncing `candidate_skills` runs inside a single database transaction. Re-running profile extraction on the same resume replaces that resume's non-verified skills atomically.
+- **Status Transitions**:
+   - Resumes with >= 1 skills move from `Extracted` to `Completed`.
+   - Resumes with 0 skills move from `Extracted` to `Review Required` with reason `"no skills detected"`.
+   - `extraction_history` appends counts and versions only (`skills_found`, `taxonomy_version`), never text.
+- **Anonymisation**: `anonymiseCandidate` erases all `candidate_profiles` records for the candidate and logs `"candidateProfiles"` in audit changes.
+
+---
+
+## 9. Open Decisions
 
 1. **Lead File Retention vs. Candidate Retention**:
    - The existing website retention policy (`config.LEADS_RETENTION_DAYS`, default 90 days or 100 years in development) deletes lead files by age in `fileStore.cleanup()`.
@@ -480,7 +526,7 @@ Extracted text is processed through `cleanText`:
 
 ---
 
-## 9. Implementation Roadmap
+## 10. Implementation Roadmap
 - **Step 1**: Git, environment, and foundational directory structure (Completed)
 - **Step 2**: Agent rules (`AGENTS.md`), architecture specifications, and workflow skills (Completed)
 - **Step 3**: Domain schemas, normalizers, and entity validators (Completed)
@@ -488,7 +534,8 @@ Extracted text is processed through `cleanText`:
 - **Step 5**: Resume upload, applications tracking, and intake hook in `server/app.js` (Multer memory storage, format detection, deduplication, non-blocking hook) (Completed)
 - **Step 6**: Text extraction pipeline (`unpdf`, `mammoth`, `word-extractor`, worker threads, 20s timeout, safety checks, CLI script) (Completed)
 - **Step 6b**: Candidate profile links (no-fetch rule, sanitization, classification, idempotency, cross-candidate shared link audits) (Completed)
-- **Step 7**: Job requirement profiles and baseline matcher engine
-- **Step 8**: Idempotent migration of existing leads into candidates (with `--dry-run` flag; matches leads by `lead_id` to prevent duplicate ingestion of existing leads)
-- **Step 9**: Admin API endpoints and recruiter dashboard review workflow
+- **Step 7**: Skills taxonomy and candidate profile extraction (rule-based, boundary-safe, migration 004, skills sync, status transitions, CLI scripts) (Completed)
+- **Step 8**: Job requirement profiles and baseline matcher engine
+- **Step 9**: Idempotent migration of existing leads into candidates (with `--dry-run` flag; matches leads by `lead_id` to prevent duplicate ingestion of existing leads)
+- **Step 10**: Admin API endpoints and recruiter dashboard review workflow
 
