@@ -20,15 +20,16 @@ CREATE TABLE IF NOT EXISTS candidates (
   experience_years REAL,
   location TEXT,
   status TEXT NOT NULL DEFAULT 'active',
+  erased_at TEXT,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
   CONSTRAINT chk_candidate_contact CHECK (
-    name = 'Erased' OR
+    erased_at IS NOT NULL OR
     (email IS NOT NULL AND trim(email) != '') OR
     (phone IS NOT NULL AND trim(phone) != '')
   ),
   CONSTRAINT chk_candidate_norm_contact CHECK (
-    name = 'Erased' OR
+    erased_at IS NOT NULL OR
     (normalized_email IS NOT NULL AND trim(normalized_email) != '') OR
     (normalized_phone IS NOT NULL AND trim(normalized_phone) != '')
   )

@@ -38,6 +38,7 @@ function rowToCandidate(r) {
     experienceYears: r.experience_years !== null ? Number(r.experience_years) : null,
     location: r.location || "",
     status: r.status,
+    erasedAt: r.erased_at || null,
     createdAt: r.created_at,
     updatedAt: r.updated_at,
   };
@@ -98,7 +99,7 @@ function rowToCandidateSkill(r) {
     resumeId: r.resume_id || null,
     skill: r.skill,
     levelOfEvidence: r.level_of_evidence,
-    sourceLocation: r.source_location || "",
+    sourceLocation: r.source_location !== undefined ? r.source_location : null,
     createdAt: r.created_at,
     updatedAt: r.updated_at,
   };
@@ -253,6 +254,7 @@ class SqliteTalentRepository extends ITalentRepository {
       experienceYears: candidate.experienceYears !== undefined ? candidate.experienceYears : null,
       location: candidate.location || "",
       status: candidate.status || "active",
+      erasedAt: candidate.erasedAt || null,
       createdAt: candidate.createdAt || now,
       updatedAt: candidate.updatedAt || now,
     };
@@ -265,8 +267,8 @@ class SqliteTalentRepository extends ITalentRepository {
     const stmt = this.db.prepare(`
       INSERT INTO candidates (
         id, name, email, normalized_email, phone, normalized_phone,
-        current_title, experience_years, location, status, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+        current_title, experience_years, location, status, erased_at, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
     `);
 
     stmt.run(
@@ -280,6 +282,7 @@ class SqliteTalentRepository extends ITalentRepository {
       record.experienceYears,
       record.location,
       record.status,
+      record.erasedAt,
       record.createdAt,
       record.updatedAt
     );
@@ -313,6 +316,7 @@ class SqliteTalentRepository extends ITalentRepository {
       ...existing,
       ...updates,
       id: existing.id,
+      erasedAt: updates.erasedAt !== undefined ? updates.erasedAt : existing.erasedAt,
       createdAt: existing.createdAt,
       updatedAt: now,
     };
@@ -332,7 +336,7 @@ class SqliteTalentRepository extends ITalentRepository {
     const stmt = this.db.prepare(`
       UPDATE candidates SET
         name = ?, email = ?, normalized_email = ?, phone = ?, normalized_phone = ?,
-        current_title = ?, experience_years = ?, location = ?, status = ?, updated_at = ?
+        current_title = ?, experience_years = ?, location = ?, status = ?, erased_at = ?, updated_at = ?
       WHERE id = ?;
     `);
 
@@ -346,6 +350,7 @@ class SqliteTalentRepository extends ITalentRepository {
       updated.experienceYears,
       updated.location,
       updated.status,
+      updated.erasedAt,
       updated.updatedAt,
       id
     );
@@ -406,61 +411,118 @@ class SqliteTalentRepository extends ITalentRepository {
   }
 
   /**
-   * Blank personal fields on a candidate while preserving ids, stages, and decisions.
-   * AuditLog entry records only field names, not values.
-   *
-   * Contact CHECK constraint: the DB constraint includes `name = 'Erased' OR ...`,
-   * allowing an erased candidate to have completely blank email, phone, normalized_email,
-   * and normalized_phone while satisfying schema and constraint requirements.
+   * Erases personal fields on a candidate while preserving ids, stages, and decisions.
+   * Runs atomically inside a single transaction. Physical file deletion is a separate step.
+   * Returns { candidate, storagePathsToDelete }.
    */
   anonymiseCandidate(id, actor = "system") {
-    const existing = this.getCandidateById(id);
-    if (!existing) {
-      throw new Error(`Candidate with id "${id}" not found.`);
-    }
-    const now = new Date().toISOString();
+    return this.withTransaction((repo) => {
+      const existing = repo.getCandidateById(id);
+      if (!existing) {
+        throw new Error(`Candidate with id "${id}" not found.`);
+      }
+      const now = new Date().toISOString();
 
-    // Update candidate: blank personal fields.
-    const stmt = this.db.prepare(`
-      UPDATE candidates SET
-        name = 'Erased',
-        email = '',
-        normalized_email = '',
-        phone = '',
-        normalized_phone = '',
-        current_title = '',
-        location = '',
-        updated_at = ?
-      WHERE id = ?;
-    `);
-    stmt.run(now, id);
-
-    // Blank resume text and original filename for all resumes of this candidate.
-    const resumes = this.listResumesByCandidateId(id);
-    for (const r of resumes) {
-      this.db.prepare(`
-        UPDATE resumes SET extracted_text = '', original_filename = 'erased', safe_filename = 'erased', updated_at = ?
+      // 1. Update candidate: blank personal fields and set erased_at
+      const stmt = repo.db.prepare(`
+        UPDATE candidates SET
+          name = 'Erased',
+          email = '',
+          normalized_email = '',
+          phone = '',
+          normalized_phone = '',
+          current_title = '',
+          location = '',
+          erased_at = ?,
+          updated_at = ?
         WHERE id = ?;
-      `).run(now, r.id);
-      this.createAuditEntry({
-        entityType: "Resume",
-        entityId: r.id,
+      `);
+      stmt.run(now, now, id);
+
+      // 2. Resumes: blank extracted text, filenames, extraction history, and collect storage paths
+      const resumes = repo.listResumesByCandidateId(id);
+      const storagePathsToDelete = [];
+      for (const r of resumes) {
+        if (r.storagePath) {
+          storagePathsToDelete.push(r.storagePath);
+        }
+        repo.db.prepare(`
+          UPDATE resumes SET
+            extracted_text = '',
+            original_filename = 'erased',
+            safe_filename = 'erased',
+            extraction_history = '[]',
+            updated_at = ?
+          WHERE id = ?;
+        `).run(now, r.id);
+
+        repo.createAuditEntry({
+          entityType: "Resume",
+          entityId: r.id,
+          action: "anonymise",
+          changes: { fields: ["extractedText", "originalFilename", "safeFilename", "extractionHistory"], entityId: r.id },
+          actor,
+        });
+      }
+
+      // 3. RecruitmentStages: blank notes
+      repo.db.prepare(`
+        UPDATE recruitment_stages SET
+          notes = '',
+          updated_at = ?
+        WHERE candidate_id = ?;
+      `).run(now, id);
+
+      // 4. RecruiterReviews: blank notes; reason set to 'erased' for reject/hold (per CHECK constraint)
+      repo.db.prepare(`
+        UPDATE recruiter_reviews SET
+          notes = '',
+          reason = CASE WHEN decision IN ('reject', 'hold') THEN 'erased' ELSE '' END
+        WHERE candidate_id = ?;
+      `).run(id);
+
+      // 5. CandidateSkills: set source_location to NULL
+      repo.db.prepare(`
+        UPDATE candidate_skills SET
+          source_location = NULL,
+          updated_at = ?
+        WHERE candidate_id = ?;
+      `).run(now, id);
+
+      // 6. MatchResults: set evidence and concerns to '[]'
+      repo.db.prepare(`
+        UPDATE match_results SET
+          evidence = '[]',
+          concerns = '[]'
+        WHERE candidate_id = ?;
+      `).run(id);
+
+      // 7. Audit entry for candidate
+      repo.createAuditEntry({
+        entityType: "Candidate",
+        entityId: id,
         action: "anonymise",
-        changes: { fields: ["extractedText", "originalFilename", "safeFilename"], entityId: r.id },
+        changes: {
+          fields: [
+            "name",
+            "email",
+            "normalizedEmail",
+            "phone",
+            "normalizedPhone",
+            "currentTitle",
+            "location",
+            "erasedAt",
+          ],
+          entityId: id,
+        },
         actor,
       });
-    }
 
-    this.createAuditEntry({
-      entityType: "Candidate",
-      entityId: id,
-      action: "anonymise",
-      // Record only field names erased, never the actual values.
-      changes: { fields: ["name", "email", "normalizedEmail", "phone", "normalizedPhone", "currentTitle", "location"], entityId: id },
-      actor,
+      return {
+        candidate: repo.getCandidateById(id),
+        storagePathsToDelete,
+      };
     });
-
-    return this.getCandidateById(id);
   }
 
   // --- Resumes ---
@@ -771,7 +833,7 @@ class SqliteTalentRepository extends ITalentRepository {
       resumeId: skill.resumeId || null,
       skill: skill.skill,
       levelOfEvidence: skill.levelOfEvidence || "mentioned",
-      sourceLocation: skill.sourceLocation || "",
+      sourceLocation: skill.sourceLocation !== undefined ? skill.sourceLocation : null,
       createdAt: skill.createdAt || now,
       updatedAt: skill.updatedAt || now,
     };

@@ -111,6 +111,7 @@ class InMemoryTalentRepository extends ITalentRepository {
       experienceYears: candidate.experienceYears !== undefined ? candidate.experienceYears : null,
       location: candidate.location || "",
       status: candidate.status || "active",
+      erasedAt: candidate.erasedAt || null,
       createdAt: candidate.createdAt || now,
       updatedAt: candidate.updatedAt || now,
     };
@@ -170,6 +171,7 @@ class InMemoryTalentRepository extends ITalentRepository {
       ...existing,
       ...updates,
       id: existing.id,
+      erasedAt: updates.erasedAt !== undefined ? updates.erasedAt : existing.erasedAt,
       createdAt: existing.createdAt,
       updatedAt: now,
     };
@@ -263,59 +265,112 @@ class InMemoryTalentRepository extends ITalentRepository {
   }
 
   /**
-   * Blank personal fields on a candidate while preserving ids, stages, and decisions.
-   * AuditLog entry records only field names, not values.
+   * Erases personal fields on a candidate while preserving ids, stages, and decisions.
+   * Runs atomically via snapshot rollback. Physical file deletion is a separate step.
+   * Returns { candidate, storagePathsToDelete }.
    */
   anonymiseCandidate(id, actor = "system") {
-    const existing = this.getCandidateById(id);
-    if (!existing) {
-      throw new Error(`Candidate with id "${id}" not found.`);
-    }
-    const now = new Date().toISOString();
+    return this.withTransaction((repo) => {
+      const existing = repo.getCandidateById(id);
+      if (!existing) {
+        throw new Error(`Candidate with id "${id}" not found.`);
+      }
+      const now = new Date().toISOString();
 
-    const erased = {
-      ...existing,
-      name: "Erased",
-      email: "",
-      normalizedEmail: "",
-      phone: "",
-      normalizedPhone: "",
-      currentTitle: "",
-      location: "",
-      updatedAt: now,
-    };
-    this.candidates.set(id, clone(erased));
-
-    // Blank resume text and original filename for all resumes of this candidate.
-    for (const r of this.resumes.values()) {
-      if (r.candidateId !== id) continue;
-      const erasedResume = {
-        ...r,
-        extractedText: "",
-        originalFilename: "erased",
-        safeFilename: "erased",
+      // 1. Candidate
+      const erased = {
+        ...existing,
+        name: "Erased",
+        email: "",
+        normalizedEmail: "",
+        phone: "",
+        normalizedPhone: "",
+        currentTitle: "",
+        location: "",
+        erasedAt: now,
         updatedAt: now,
       };
-      this.resumes.set(r.id, clone(erasedResume));
-      this.createAuditEntry({
-        entityType: "Resume",
-        entityId: r.id,
+      repo.candidates.set(id, clone(erased));
+
+      // 2. Resumes
+      const storagePathsToDelete = [];
+      for (const r of repo.resumes.values()) {
+        if (r.candidateId !== id) continue;
+        if (r.storagePath) {
+          storagePathsToDelete.push(r.storagePath);
+        }
+        const erasedResume = {
+          ...r,
+          extractedText: "",
+          originalFilename: "erased",
+          safeFilename: "erased",
+          extractionHistory: [],
+          updatedAt: now,
+        };
+        repo.resumes.set(r.id, clone(erasedResume));
+        repo.createAuditEntry({
+          entityType: "Resume",
+          entityId: r.id,
+          action: "anonymise",
+          changes: { fields: ["extractedText", "originalFilename", "safeFilename", "extractionHistory"], entityId: r.id },
+          actor,
+        });
+      }
+
+      // 3. RecruitmentStages: blank notes
+      for (const s of repo.recruitmentStages.values()) {
+        if (s.candidateId !== id) continue;
+        s.notes = "";
+        s.updatedAt = now;
+      }
+
+      // 4. RecruiterReviews: blank notes; reason set to 'erased' for reject/hold
+      for (const rev of repo.recruiterReviews.values()) {
+        if (rev.candidateId !== id) continue;
+        rev.notes = "";
+        rev.reason = (rev.decision === "reject" || rev.decision === "hold") ? "erased" : "";
+      }
+
+      // 5. CandidateSkills: set sourceLocation to null
+      for (const sk of repo.candidateSkills.values()) {
+        if (sk.candidateId !== id) continue;
+        sk.sourceLocation = null;
+        sk.updatedAt = now;
+      }
+
+      // 6. MatchResults: set evidence and concerns to []
+      for (const m of repo.matchResults.values()) {
+        if (m.candidateId !== id) continue;
+        m.evidence = [];
+        m.concerns = [];
+      }
+
+      // 7. Candidate audit entry
+      repo.createAuditEntry({
+        entityType: "Candidate",
+        entityId: id,
         action: "anonymise",
-        changes: { fields: ["extractedText", "originalFilename", "safeFilename"], entityId: r.id },
+        changes: {
+          fields: [
+            "name",
+            "email",
+            "normalizedEmail",
+            "phone",
+            "normalizedPhone",
+            "currentTitle",
+            "location",
+            "erasedAt",
+          ],
+          entityId: id,
+        },
         actor,
       });
-    }
 
-    this.createAuditEntry({
-      entityType: "Candidate",
-      entityId: id,
-      action: "anonymise",
-      // Record only field names erased, never the actual values.
-      changes: { fields: ["name", "email", "normalizedEmail", "phone", "normalizedPhone", "currentTitle", "location"], entityId: id },
-      actor,
+      return {
+        candidate: clone(erased),
+        storagePathsToDelete,
+      };
     });
-
-    return clone(erased);
   }
 
   // --- Resumes ---
@@ -518,7 +573,7 @@ class InMemoryTalentRepository extends ITalentRepository {
       resumeId: skill.resumeId || null,
       skill: skill.skill,
       levelOfEvidence: skill.levelOfEvidence || "mentioned",
-      sourceLocation: skill.sourceLocation || "",
+      sourceLocation: skill.sourceLocation !== undefined ? skill.sourceLocation : null,
       createdAt: skill.createdAt || now,
       updatedAt: skill.updatedAt || now,
     };

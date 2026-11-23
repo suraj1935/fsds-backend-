@@ -42,7 +42,13 @@ function validateCandidateEntity(entity) {
   if (!entity.id || typeof entity.id !== "string" || !entity.id.trim()) errors.push("Candidate id is required.");
   if (!entity.name || typeof entity.name !== "string" || !entity.name.trim()) errors.push("Candidate name is required.");
 
-  const isErased = entity.name === "Erased";
+  const isErased = Boolean(entity.erasedAt && typeof entity.erasedAt === "string" && entity.erasedAt.trim());
+
+  if (entity.erasedAt !== undefined && entity.erasedAt !== null) {
+    if (!isIsoDate(entity.erasedAt)) {
+      errors.push("Candidate erasedAt must be a valid ISO date.");
+    }
+  }
 
   if (!isErased) {
     const hasEmail = Boolean(entity.email && typeof entity.email === "string" && entity.email.trim());

@@ -341,7 +341,106 @@ for (const { name, factory } of implementations) {
     }
   });
 
-  test(`${name} - anonymiseCandidate Blanks Personal Data while Preserving IDs and Reviews`, () => {
+  test(`${name} - Candidate Named 'Erased' without Contact is Rejected`, () => {
+    const repo = factory();
+
+    // 1. Validator rejection when erasedAt is not provided
+    assert.throws(() => {
+      repo.createCandidate({
+        name: "Erased",
+      });
+    }, /validation failed/i);
+
+    // 2. Database level rejection (for SqliteTalentRepository)
+    if (repo.db) {
+      assert.throws(() => {
+        const now = new Date().toISOString();
+        repo.db.prepare(`
+          INSERT INTO candidates (
+            id, name, status, created_at, updated_at
+          ) VALUES (?, ?, ?, ?, ?);
+        `).run("cand-name-bypass-test", "Erased", "active", now, now);
+      }, /CHECK constraint failed: chk_candidate_contact/i);
+    }
+  });
+
+  test(`${name} - anonymiseCandidate Atomicity and Rollback on Failure`, () => {
+    const repo = factory();
+    const cand = repo.createCandidate({
+      name: "Indira Roy",
+      email: "indira.roy@example.com",
+      phone: "9876543210",
+      currentTitle: "Engineering Lead",
+      location: "Bengaluru",
+    });
+
+    const res1 = repo.createResume({
+      candidateId: cand.id,
+      originalFilename: "indira_cv1.pdf",
+      safeFilename: "indira_cv1.pdf",
+      storagePath: "leads/indira_cv1.pdf",
+      mimeType: "application/pdf",
+      fileSizeBytes: 20000,
+      sha256: "a".repeat(64),
+      extractedText: "Original text from resume 1",
+      extractionHistory: [{ step: "parsed" }],
+      processingStatus: "Completed",
+    });
+
+    const res2 = repo.createResume({
+      candidateId: cand.id,
+      originalFilename: "indira_cv2.pdf",
+      safeFilename: "indira_cv2.pdf",
+      storagePath: "leads/indira_cv2.pdf",
+      mimeType: "application/pdf",
+      fileSizeBytes: 25000,
+      sha256: "b".repeat(64),
+      extractedText: "Original text from resume 2",
+      extractionHistory: [{ step: "parsed" }],
+      processingStatus: "Completed",
+    });
+
+    // Monkey-patch createAuditEntry to fail on the second resume anonymisation
+    const originalCreateAudit = repo.createAuditEntry.bind(repo);
+    let resumeAuditCount = 0;
+    repo.createAuditEntry = function (entry) {
+      if (entry.entityType === "Resume" && entry.action === "anonymise") {
+        resumeAuditCount++;
+        if (resumeAuditCount === 2) {
+          throw new Error("Simulated audit failure during second resume anonymisation");
+        }
+      }
+      return originalCreateAudit(entry);
+    };
+
+    // Anonymisation must fail and roll back completely
+    assert.throws(() => {
+      repo.anonymiseCandidate(cand.id, "compliance_dpo");
+    }, /Simulated audit failure/i);
+
+    // Restore original method
+    repo.createAuditEntry = originalCreateAudit;
+
+    // Verify candidate is completely untouched
+    const fetchedCand = repo.getCandidateById(cand.id);
+    assert.equal(fetchedCand.name, "Indira Roy");
+    assert.equal(fetchedCand.email, "indira.roy@example.com");
+    assert.equal(fetchedCand.normalizedEmail, "indira.roy@example.com");
+    assert.equal(fetchedCand.phone, "9876543210");
+    assert.equal(fetchedCand.erasedAt, null);
+
+    // Verify both resumes are completely untouched
+    const fetchedRes1 = repo.getResumeById(res1.id);
+    assert.equal(fetchedRes1.extractedText, "Original text from resume 1");
+    assert.equal(fetchedRes1.originalFilename, "indira_cv1.pdf");
+    assert.equal(fetchedRes1.extractionHistory.length, 1);
+
+    const fetchedRes2 = repo.getResumeById(res2.id);
+    assert.equal(fetchedRes2.extractedText, "Original text from resume 2");
+    assert.equal(fetchedRes2.originalFilename, "indira_cv2.pdf");
+  });
+
+  test(`${name} - anonymiseCandidate Widened Erasure and Storage Path Deletion List`, () => {
     const repo = factory();
     const cand = repo.createCandidate({
       name: "Aaditya Joshi",
@@ -360,57 +459,106 @@ for (const { name, factory } of implementations) {
       fileSizeBytes: 30000,
       sha256: "f".repeat(64),
       extractedText: "Secret proprietary code and Aaditya Joshi resume details",
+      extractionHistory: [{ tool: "extractor", parsedAt: "2026-01-01" }],
       processingStatus: "Extracted",
+    });
+
+    const skill = repo.createCandidateSkill({
+      candidateId: cand.id,
+      resumeId: resume.id,
+      skill: "Kubernetes",
+      levelOfEvidence: "shown_in_project",
+      sourceLocation: "Page 2, section 3 under architecture lead",
+    });
+
+    const job = repo.createJob({
+      title: "Platform Architect",
+      skills: ["Kubernetes"],
+    });
+
+    const match = repo.createMatchResult({
+      candidateId: cand.id,
+      jobId: job.id,
+      overallScore: 90,
+      matchedSkills: ["Kubernetes"],
+      evidence: ["5 years Kubernetes on page 2"],
+      concerns: ["Needs deeper networking experience"],
+      matcherVersion: "v1.0",
     });
 
     const stage = repo.createRecruitmentStage({
       candidateId: cand.id,
       stage: "shortlisted",
-      notes: "Met all qualifications",
+      notes: "Met all qualifications and gave great responses",
     });
 
     const review = repo.createRecruiterReview({
       candidateId: cand.id,
-      decision: "shortlist",
+      decision: "reject",
+      reason: "Salary expectation mismatch",
+      notes: "Requested double the budgeted range",
       reviewerId: "recruiter-1",
     });
 
     // Execute anonymisation
-    const anonymised = repo.anonymiseCandidate(cand.id, "compliance_dpo");
+    const result = repo.anonymiseCandidate(cand.id, "compliance_dpo");
 
-    // Candidate personal data blanked
-    assert.equal(anonymised.id, cand.id);
-    assert.equal(anonymised.name, "Erased");
-    assert.equal(anonymised.email, "");
-    assert.equal(anonymised.normalizedEmail, "");
-    assert.equal(anonymised.phone, "");
-    assert.equal(anonymised.normalizedPhone, "");
-    assert.equal(anonymised.currentTitle, "");
-    assert.equal(anonymised.location, "");
+    // Returns { candidate, storagePathsToDelete }
+    assert.ok(result.candidate);
+    assert.deepEqual(result.storagePathsToDelete, ["leads/aaditya_safe.pdf"]);
+
+    // Candidate personal data blanked & erasedAt set
+    assert.equal(result.candidate.id, cand.id);
+    assert.equal(result.candidate.name, "Erased");
+    assert.equal(result.candidate.email, "");
+    assert.equal(result.candidate.normalizedEmail, "");
+    assert.equal(result.candidate.phone, "");
+    assert.equal(result.candidate.normalizedPhone, "");
+    assert.equal(result.candidate.currentTitle, "");
+    assert.equal(result.candidate.location, "");
+    assert.ok(result.candidate.erasedAt, "erasedAt must be set to ISO timestamp");
 
     // Verify DB/repo state
     const fetchedCand = repo.getCandidateById(cand.id);
     assert.equal(fetchedCand.name, "Erased");
     assert.equal(fetchedCand.email, "");
-    assert.equal(fetchedCand.normalizedEmail, "");
     assert.equal(fetchedCand.phone, "");
-    assert.equal(fetchedCand.normalizedPhone, "");
+    assert.ok(fetchedCand.erasedAt);
 
-    // Resume text blanked
+    // Resume text, original filename, and extraction history blanked
     const fetchedResume = repo.getResumeById(resume.id);
     assert.equal(fetchedResume.extractedText, "");
     assert.equal(fetchedResume.originalFilename, "erased");
+    assert.deepEqual(fetchedResume.extractionHistory, []);
 
-    // Recruitment stage and reviews preserved
+    // Recruitment stage notes blanked
     const stages = repo.listRecruitmentStages(cand.id);
     assert.equal(stages.length, 1);
     assert.equal(stages[0].id, stage.id);
     assert.equal(stages[0].stage, "shortlisted");
+    assert.equal(stages[0].notes, "");
 
+    // Recruiter reviews notes blanked; reject/hold reason set to 'erased' per CHECK constraint
     const reviews = repo.listRecruiterReviews(cand.id);
     assert.equal(reviews.length, 1);
     assert.equal(reviews[0].id, review.id);
-    assert.equal(reviews[0].decision, "shortlist");
+    assert.equal(reviews[0].decision, "reject");
+    assert.equal(reviews[0].notes, "");
+    assert.equal(reviews[0].reason, "erased");
+
+    // CandidateSkills sourceLocation set to null
+    const skills = repo.listCandidateSkills(cand.id);
+    assert.equal(skills.length, 1);
+    assert.equal(skills[0].id, skill.id);
+    assert.equal(skills[0].skill, "Kubernetes");
+    assert.equal(skills[0].sourceLocation, null);
+
+    // MatchResults evidence and concerns blanked to []
+    const matchResults = repo.listMatchResultsByCandidateId(cand.id);
+    assert.equal(matchResults.length, 1);
+    assert.equal(matchResults[0].id, match.id);
+    assert.deepEqual(matchResults[0].evidence, []);
+    assert.deepEqual(matchResults[0].concerns, []);
 
     // Verify audit log for anonymisation does NOT contain personal values
     const candAudit = repo.listAuditEntries({ entityId: cand.id });
@@ -419,6 +567,7 @@ for (const { name, factory } of implementations) {
     const anonStr = JSON.stringify(anonEntry);
     assert.ok(!anonStr.includes("Aaditya"));
     assert.ok(!anonStr.includes("aaditya.joshi@example.com"));
+    assert.ok(!anonStr.includes("Salary expectation"));
   });
 
   test(`${name} - saveIntakeApplication Conflict Detection and Matching Rules`, () => {
