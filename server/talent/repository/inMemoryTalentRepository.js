@@ -17,6 +17,7 @@ const {
   validateRecruiterReviewEntity,
   validateAuditLogEntry,
   validateApplicationEntity,
+  validateCandidateLinkEntity,
 } = require("../schemas");
 
 function clone(obj) {
@@ -34,6 +35,7 @@ class InMemoryTalentRepository extends ITalentRepository {
     this.recruitmentStages = new Map();
     this.recruiterReviews = new Map();
     this.applications = new Map();
+    this.candidateLinks = new Map();
     this.auditLog = [];
   }
 
@@ -50,6 +52,7 @@ class InMemoryTalentRepository extends ITalentRepository {
       recruitmentStages: new Map([...this.recruitmentStages].map(([k, v]) => [k, clone(v)])),
       recruiterReviews: new Map([...this.recruiterReviews].map(([k, v]) => [k, clone(v)])),
       applications: new Map([...this.applications].map(([k, v]) => [k, clone(v)])),
+      candidateLinks: new Map([...this.candidateLinks].map(([k, v]) => [k, clone(v)])),
       auditLog: [...this.auditLog].map(clone),
     };
 
@@ -65,6 +68,7 @@ class InMemoryTalentRepository extends ITalentRepository {
       this.recruitmentStages = snapshot.recruitmentStages;
       this.recruiterReviews = snapshot.recruiterReviews;
       this.applications = snapshot.applications;
+      this.candidateLinks = snapshot.candidateLinks;
       this.auditLog = snapshot.auditLog;
       throw err;
     }
@@ -364,7 +368,14 @@ class InMemoryTalentRepository extends ITalentRepository {
         }
       }
 
-      // 8. Candidate audit entry
+      // 8. CandidateLinks: delete all links for this candidate
+      for (const [linkId, link] of repo.candidateLinks.entries()) {
+        if (link.candidateId === id) {
+          repo.candidateLinks.delete(linkId);
+        }
+      }
+
+      // 9. Candidate audit entry
       repo.createAuditEntry({
         entityType: "Candidate",
         entityId: id,
@@ -379,6 +390,7 @@ class InMemoryTalentRepository extends ITalentRepository {
             "currentTitle",
             "location",
             "erasedAt",
+            "candidateLinks",
           ],
           entityId: id,
         },
@@ -845,6 +857,61 @@ class InMemoryTalentRepository extends ITalentRepository {
     if (!leadId) return null;
     for (const a of this.applications.values()) {
       if (a.leadId === leadId) return clone(a);
+    }
+    return null;
+  }
+
+  // --- CandidateLinks ---
+  createCandidateLinkIfNew(link, actor = "system") {
+    for (const existing of this.candidateLinks.values()) {
+      if (existing.candidateId === link.candidateId && existing.url === link.url) {
+        return { link: clone(existing), created: false };
+      }
+    }
+
+    const now = new Date().toISOString();
+    const record = {
+      id: link.id || crypto.randomUUID(),
+      candidateId: link.candidateId,
+      resumeId: link.resumeId || null,
+      platform: link.platform,
+      kind: link.kind || "other",
+      url: link.url,
+      handle: link.handle || null,
+      source: link.source || "text",
+      createdAt: link.createdAt || now,
+    };
+
+    const val = validateCandidateLinkEntity(record);
+    if (!val.ok) {
+      throw new Error(`CandidateLink validation failed: ${val.errors.join("; ")}`);
+    }
+
+    this.candidateLinks.set(record.id, clone(record));
+
+    this.createAuditEntry({
+      entityType: "CandidateLink",
+      entityId: record.id,
+      action: "create",
+      changes: { candidateId: record.candidateId, platform: record.platform, kind: record.kind },
+      actor,
+    });
+
+    return { link: clone(record), created: true };
+  }
+
+  listCandidateLinks(candidateId) {
+    if (!candidateId) return [];
+    return Array.from(this.candidateLinks.values())
+      .filter((l) => l.candidateId === candidateId)
+      .map(clone)
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  }
+
+  findCandidateLinkByUrl(url) {
+    if (!url) return null;
+    for (const l of this.candidateLinks.values()) {
+      if (l.url === url) return clone(l);
     }
     return null;
   }

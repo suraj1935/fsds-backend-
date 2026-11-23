@@ -26,6 +26,7 @@ try {
     "recruiter_reviews",
     "audit_log",
     "applications",
+    "candidate_links",
   ];
 
   console.log("--- Talent Database Status ---");
@@ -55,6 +56,21 @@ try {
     }
   } catch {
     console.log("  (resumes table not found)");
+  }
+  console.log("\nCandidate Links by Platform:");
+  try {
+    const linkRows = db
+      .prepare("SELECT platform, COUNT(*) AS count FROM candidate_links GROUP BY platform ORDER BY count DESC;")
+      .all();
+    if (linkRows.length === 0) {
+      console.log("  (no candidate links)");
+    } else {
+      for (const row of linkRows) {
+        console.log(`  ${row.platform}: ${row.count}`);
+      }
+    }
+  } catch {
+    console.log("  (candidate_links table not found)");
   }
 } catch (err) {
   console.error("Error reading talent database:", err && err.message);

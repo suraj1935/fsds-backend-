@@ -222,6 +222,8 @@ function validateAuditLogEntry(entry) {
 }
 
 const APPLICATION_SOURCES = ["careers", "chatbot"];
+const CANDIDATE_LINK_KINDS = ["profile", "project", "other"];
+const CANDIDATE_LINK_SOURCES = ["text", "pdf_annotation", "docx_hyperlink"];
 
 /**
  * 9. Application Entity Validator
@@ -241,12 +243,57 @@ function validateApplicationEntity(entity) {
   return errors.length ? { ok: false, errors } : { ok: true, value: entity };
 }
 
+/**
+ * 10. CandidateLink Entity Validator
+ */
+function validateCandidateLinkEntity(entity) {
+  const errors = [];
+  if (!entity || typeof entity !== "object") return { ok: false, errors: ["CandidateLink must be an object."] };
+
+  if (!entity.id || typeof entity.id !== "string" || !entity.id.trim()) errors.push("CandidateLink id is required.");
+  if (!entity.candidateId || typeof entity.candidateId !== "string" || !entity.candidateId.trim()) errors.push("CandidateLink candidateId is required.");
+  if (!entity.platform || typeof entity.platform !== "string" || !entity.platform.trim()) errors.push("CandidateLink platform is required.");
+  if (!CANDIDATE_LINK_KINDS.includes(entity.kind)) {
+    errors.push(`CandidateLink kind must be one of: ${CANDIDATE_LINK_KINDS.join(", ")}.`);
+  }
+  if (!entity.url || typeof entity.url !== "string" || !entity.url.trim()) {
+    errors.push("CandidateLink url is required.");
+  } else if (entity.url.length > 300) {
+    errors.push("CandidateLink url must not exceed 300 characters.");
+  } else {
+    try {
+      const parsed = new URL(entity.url);
+      if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+        errors.push("CandidateLink url protocol must be http or https.");
+      }
+      if (parsed.username || parsed.password) {
+        errors.push("CandidateLink url must not contain credentials.");
+      }
+      const host = parsed.hostname.toLowerCase();
+      if (host === "localhost" || /^(\d{1,3}\.){3}\d{1,3}$/.test(host) || host.includes(":")) {
+        errors.push("CandidateLink host must not be localhost or an IP address.");
+      }
+    } catch {
+      errors.push("CandidateLink url must be a valid URL.");
+    }
+  }
+
+  if (!CANDIDATE_LINK_SOURCES.includes(entity.source)) {
+    errors.push(`CandidateLink source must be one of: ${CANDIDATE_LINK_SOURCES.join(", ")}.`);
+  }
+  if (!isIsoDate(entity.createdAt)) errors.push("CandidateLink createdAt must be a valid ISO date.");
+
+  return errors.length ? { ok: false, errors } : { ok: true, value: entity };
+}
+
 module.exports = {
   RESUME_PROCESSING_STATUSES,
   RECRUITMENT_STAGES,
   RECRUITER_DECISIONS,
   SKILL_EVIDENCE_LEVELS,
   APPLICATION_SOURCES,
+  CANDIDATE_LINK_KINDS,
+  CANDIDATE_LINK_SOURCES,
   validateCandidateEntity,
   validateResumeEntity,
   validateJobEntity,
@@ -256,4 +303,5 @@ module.exports = {
   validateRecruiterReviewEntity,
   validateAuditLogEntry,
   validateApplicationEntity,
+  validateCandidateLinkEntity,
 };

@@ -859,4 +859,53 @@ for (const { name, factory } of implementations) {
     // Subsequent calls to close are idempotent and do not throw
     assert.doesNotThrow(() => repo.close());
   });
+
+  test(`${name} - CandidateLinks CRUD, Idempotency, and Anonymisation Deletion`, () => {
+    const repo = factory();
+    const cand = repo.createCandidate({
+      name: "Link Applicant",
+      email: "link.app@example.com",
+    });
+
+    // 1. Create link
+    const res1 = repo.createCandidateLinkIfNew({
+      candidateId: cand.id,
+      platform: "github",
+      kind: "profile",
+      url: "https://github.com/linkapplicant",
+      handle: "linkapplicant",
+      source: "text",
+    });
+    assert.equal(res1.created, true);
+    assert.equal(res1.link.candidateId, cand.id);
+    assert.equal(res1.link.url, "https://github.com/linkapplicant");
+
+    // 2. Idempotent second create changes nothing
+    const res2 = repo.createCandidateLinkIfNew({
+      candidateId: cand.id,
+      platform: "github",
+      kind: "profile",
+      url: "https://github.com/linkapplicant",
+      handle: "linkapplicant",
+      source: "text",
+    });
+    assert.equal(res2.created, false);
+    assert.equal(res2.link.id, res1.link.id);
+
+    // 3. List candidate links
+    const links = repo.listCandidateLinks(cand.id);
+    assert.equal(links.length, 1);
+    assert.equal(links[0].platform, "github");
+
+    // 4. Anonymisation deletes candidate links
+    repo.anonymiseCandidate(cand.id, "compliance_officer");
+    const afterAnon = repo.listCandidateLinks(cand.id);
+    assert.equal(afterAnon.length, 0);
+
+    // Verify audit entry for anonymisation records candidateLinks in fields list
+    const audits = repo.listAuditEntries({ entityType: "Candidate", entityId: cand.id });
+    const anonAudit = audits.find((a) => a.action === "anonymise");
+    assert.ok(anonAudit);
+    assert.ok(anonAudit.changes.fields.includes("candidateLinks"));
+  });
 }

@@ -15,6 +15,7 @@ const {
   validateRecruiterReviewEntity,
   validateAuditLogEntry,
   validateApplicationEntity,
+  validateCandidateLinkEntity,
 } = require("../schemas");
 
 function parseJson(str, fallback) {
@@ -164,6 +165,21 @@ function rowToApplication(r) {
     jobId: r.job_id || null,
     resumeId: r.resume_id || null,
     appliedAt: r.applied_at,
+    createdAt: r.created_at,
+  };
+}
+
+function rowToCandidateLink(r) {
+  if (!r) return null;
+  return {
+    id: r.id,
+    candidateId: r.candidate_id,
+    resumeId: r.resume_id || null,
+    platform: r.platform,
+    kind: r.kind,
+    url: r.url,
+    handle: r.handle || null,
+    source: r.source,
     createdAt: r.created_at,
   };
 }
@@ -544,7 +560,12 @@ class SqliteTalentRepository extends ITalentRepository {
         `).run(app.id);
       }
 
-      // 8. Audit entry for candidate
+      // 8. CandidateLinks: delete all profile links for this candidate
+      repo.db.prepare(`
+        DELETE FROM candidate_links WHERE candidate_id = ?;
+      `).run(id);
+
+      // 9. Audit entry for candidate
       repo.createAuditEntry({
         entityType: "Candidate",
         entityId: id,
@@ -559,6 +580,7 @@ class SqliteTalentRepository extends ITalentRepository {
             "currentTitle",
             "location",
             "erasedAt",
+            "candidateLinks",
           ],
           entityId: id,
         },
@@ -1196,6 +1218,75 @@ class SqliteTalentRepository extends ITalentRepository {
     if (!leadId) return null;
     const row = this.db.prepare("SELECT * FROM applications WHERE lead_id = ? LIMIT 1;").get(leadId);
     return rowToApplication(row);
+  }
+
+  // --- CandidateLinks ---
+  createCandidateLinkIfNew(link, actor = "system") {
+    const existing = this.db.prepare(`
+      SELECT * FROM candidate_links WHERE candidate_id = ? AND url = ? LIMIT 1;
+    `).get(link.candidateId, link.url);
+    if (existing) {
+      return { link: rowToCandidateLink(existing), created: false };
+    }
+
+    const now = new Date().toISOString();
+    const record = {
+      id: link.id || crypto.randomUUID(),
+      candidateId: link.candidateId,
+      resumeId: link.resumeId || null,
+      platform: link.platform,
+      kind: link.kind || "other",
+      url: link.url,
+      handle: link.handle || null,
+      source: link.source || "text",
+      createdAt: link.createdAt || now,
+    };
+
+    const val = validateCandidateLinkEntity(record);
+    if (!val.ok) {
+      throw new Error(`CandidateLink validation failed: ${val.errors.join("; ")}`);
+    }
+
+    this.db.prepare(`
+      INSERT INTO candidate_links (id, candidate_id, resume_id, platform, kind, url, handle, source, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
+    `).run(
+      record.id,
+      record.candidateId,
+      record.resumeId,
+      record.platform,
+      record.kind,
+      record.url,
+      record.handle,
+      record.source,
+      record.createdAt
+    );
+
+    this.createAuditEntry({
+      entityType: "CandidateLink",
+      entityId: record.id,
+      action: "create",
+      changes: { candidateId: record.candidateId, platform: record.platform, kind: record.kind },
+      actor,
+    });
+
+    return { link: record, created: true };
+  }
+
+  listCandidateLinks(candidateId) {
+    if (!candidateId) return [];
+    const rows = this.db.prepare(`
+      SELECT * FROM candidate_links WHERE candidate_id = ? ORDER BY created_at ASC;
+    `).all(candidateId);
+    return rows.map(rowToCandidateLink);
+  }
+
+  findCandidateLinkByUrl(url) {
+    if (!url) return null;
+    const row = this.db.prepare(`
+      SELECT * FROM candidate_links WHERE url = ? LIMIT 1;
+    `).get(url);
+    return rowToCandidateLink(row);
   }
 
   // --- Transactional Intake Operation ---
