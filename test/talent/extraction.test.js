@@ -105,7 +105,8 @@ test("ExtractorQueue - Hard Timeout Terminates Worker Cleanly", async () => {
 
   assert.equal(outcome.ok, false);
   assert.equal(outcome.status, "Failed");
-  assert.equal(outcome.error, "worker_timeout");
+  assert.equal(outcome.error, "timeout");
+  assert.equal(outcome.errorClass, "TimeoutError");
 });
 
 // 4. End-to-End Extraction Pipeline with Repository
@@ -294,7 +295,12 @@ test("Extraction Pipeline - Corrupt and Zip Bomb DOCX Rejected as Failed", async
 
   const res1 = await extractResumeText(resume1.id, { repository: repo, leadsDir: tempDir });
   assert.equal(res1.status, "Failed");
-  assert.equal(repo.getResumeById(resume1.id).processingStatus, "Failed");
+  const updated1 = repo.getResumeById(resume1.id);
+  assert.equal(updated1.processingStatus, "Failed");
+  const hist1 = updated1.extractionHistory[updated1.extractionHistory.length - 1];
+  assert.equal(hist1.error, "corrupt_zip");
+  assert.equal(hist1.error_class, "Error");
+  assert.ok(!JSON.stringify(hist1).includes("corrupt.docx"));
 
   // 2. Zip bomb DOCX
   const bombPath = path.join(tempDir, "bomb.docx");
@@ -313,12 +319,17 @@ test("Extraction Pipeline - Corrupt and Zip Bomb DOCX Rejected as Failed", async
 
   const res2 = await extractResumeText(resume2.id, { repository: repo, leadsDir: tempDir });
   assert.equal(res2.status, "Failed");
-  assert.equal(repo.getResumeById(resume2.id).processingStatus, "Failed");
+  const updated2 = repo.getResumeById(resume2.id);
+  assert.equal(updated2.processingStatus, "Failed");
+  const hist2 = updated2.extractionHistory[updated2.extractionHistory.length - 1];
+  assert.equal(hist2.error, "zip_bomb");
+  assert.equal(hist2.error_class, "Error");
+  assert.ok(!JSON.stringify(hist2).includes("bomb.docx"));
 
   fs.rmSync(tempDir, { recursive: true, force: true });
 });
 
-test("Extraction Pipeline - Mocked DOC Extractor Path", async () => {
+test("Extraction Pipeline - MOCKED DOC Extractor Path", async () => {
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "talent-extract-doc-"));
   const repo = new InMemoryTalentRepository();
 
@@ -351,6 +362,37 @@ test("Extraction Pipeline - Mocked DOC Extractor Path", async () => {
   assert.ok(updated.extractedText.includes("Principal Distributed Systems Architect"));
 
   fs.rmSync(tempDir, { recursive: true, force: true });
+});
+
+test("Extraction Pipeline - Real .doc File Extracted via word-extractor", async (t) => {
+  const sampleDocPath = path.join(__dirname, "..", "fixtures", "sample.doc");
+  if (!fs.existsSync(sampleDocPath)) {
+    t.skip("sample.doc not present in test/fixtures/ (place a real .doc file to run this test)");
+    return;
+  }
+
+  const repo = new InMemoryTalentRepository();
+  const cand = repo.createCandidate({ name: "Real Doc Candidate", email: "realdoc@example.com" });
+  const resume = repo.createResume({
+    candidateId: cand.id,
+    originalFilename: "sample.doc",
+    safeFilename: "sample.doc",
+    storagePath: sampleDocPath,
+    mimeType: "application/msword",
+    fileSizeBytes: fs.statSync(sampleDocPath).size,
+    sha256: "9".repeat(64),
+    processingStatus: "Uploaded",
+  });
+
+  const res = await extractResumeText(resume.id, {
+    repository: repo,
+    leadsDir: path.dirname(sampleDocPath),
+  });
+
+  assert.equal(res.status, "Extracted");
+  const updated = repo.getResumeById(resume.id);
+  assert.equal(updated.processingStatus, "Extracted");
+  assert.ok(updated.extractedText.length > 0);
 });
 
 test("Extraction Pipeline - RTF Flags Review Required with needs manual conversion", async () => {
@@ -404,7 +446,10 @@ test("Extraction Pipeline - Missing File on Disk Fails Gracefully", async () => 
   const updated = repo.getResumeById(resume.id);
   assert.equal(updated.processingStatus, "Failed");
   const lastHistory = updated.extractionHistory[updated.extractionHistory.length - 1];
-  assert.equal(lastHistory.error, "file_not_found");
+  assert.equal(lastHistory.error, "file_missing");
+  assert.equal(lastHistory.error_class, "Error");
+  assert.ok(!JSON.stringify(lastHistory).includes("ghost.pdf"));
+  assert.ok(!JSON.stringify(lastHistory).includes("non_existent_file"));
 
   fs.rmSync(tempDir, { recursive: true, force: true });
 });
@@ -510,6 +555,43 @@ test("CLI Script - Dry Run and Real Run Against Temp Database", async () => {
     assert.ok(!logMsg.includes("CLI Applicant"));
     assert.ok(!logMsg.includes("cli@example.com"));
   }
+
+  fs.rmSync(tempDir, { recursive: true, force: true });
+});
+
+test("CLI Script - talent-try-extract Runs DB-Free and Prints Anonymized Summary", async () => {
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "talent-try-extract-cli-"));
+  const pdfPath = path.join(tempDir, "sample_cv.pdf");
+  fs.writeFileSync(pdfPath, fixtures.createNormalPdf());
+  const docxPath = path.join(tempDir, "sample_cv.docx");
+  fs.writeFileSync(docxPath, fixtures.createNormalDocx());
+  const rtfPath = path.join(tempDir, "sample_cv.rtf");
+  fs.writeFileSync(rtfPath, fixtures.createRtf());
+
+  const { runTryExtract } = require("../../scripts/talent-try-extract");
+  const logs = [];
+  const customLogger = {
+    log: (msg) => logs.push(msg),
+    error: (msg) => logs.push(msg),
+  };
+
+  const res = await runTryExtract(tempDir, { logger: customLogger });
+  assert.equal(res.ok, true);
+  assert.equal(res.total, 3);
+
+  // Check that logs NEVER contain file names or resume text
+  for (const log of logs) {
+    assert.ok(!log.includes("sample_cv.pdf"), "Log must not contain file names");
+    assert.ok(!log.includes("sample_cv.docx"), "Log must not contain file names");
+    assert.ok(!log.includes("sample_cv.rtf"), "Log must not contain file names");
+    assert.ok(!log.includes("Senior Full Stack Software Engineer"), "Log must not contain extracted text");
+    assert.ok(!log.includes("Lead Full Stack Engineer"), "Log must not contain extracted text");
+  }
+
+  // Check that logs contain formatted lines with running numbers
+  assert.ok(logs.some((l) => l.includes("[#1]") && l.includes("ext:")));
+  assert.ok(logs.some((l) => l.includes("[#2]") && l.includes("ext:")));
+  assert.ok(logs.some((l) => l.includes("[#3]") && l.includes("ext:")));
 
   fs.rmSync(tempDir, { recursive: true, force: true });
 });

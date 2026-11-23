@@ -83,8 +83,9 @@ class ExtractorQueue {
           finish({
             ok: false,
             status: "Failed",
-            error: "worker_timeout",
-            reason: `Extraction timed out after ${Math.round(this.timeoutMs / 1000)} seconds`,
+            error: "timeout",
+            errorClass: "TimeoutError",
+            reason: "Extraction timed out",
             text: "",
           });
         }, this.timeoutMs);
@@ -100,8 +101,9 @@ class ExtractorQueue {
           finish({
             ok: false,
             status: "Failed",
-            error: "worker_error",
-            reason: err ? err.message : "Worker thread error",
+            error: "worker_crash",
+            errorClass: err && err.constructor ? err.constructor.name : "WorkerError",
+            reason: "Worker thread crashed or threw an error",
             text: "",
           });
         });
@@ -112,7 +114,8 @@ class ExtractorQueue {
               ok: false,
               status: "Failed",
               error: "worker_crash",
-              reason: `Worker stopped with exit code ${code}`,
+              errorClass: "WorkerError",
+              reason: `Worker stopped with non-zero exit code ${code}`,
               text: "",
             });
           }
@@ -123,8 +126,9 @@ class ExtractorQueue {
         finish({
           ok: false,
           status: "Failed",
-          error: "worker_spawn_error",
-          reason: err ? err.message : "Failed to spawn worker",
+          error: "worker_crash",
+          errorClass: err && err.constructor ? err.constructor.name : "WorkerError",
+          reason: "Failed to spawn worker thread",
           text: "",
         });
       }
