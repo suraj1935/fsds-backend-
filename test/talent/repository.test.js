@@ -420,4 +420,139 @@ for (const { name, factory } of implementations) {
     assert.ok(!anonStr.includes("Aaditya"));
     assert.ok(!anonStr.includes("aaditya.joshi@example.com"));
   });
+
+  test(`${name} - saveIntakeApplication Conflict Detection and Matching Rules`, () => {
+    const repo = factory();
+
+    // 1. Create two distinct candidates
+    const candA = repo.createCandidate({
+      name: "Candidate Alpha",
+      email: "alpha@example.com",
+      phone: "9876543201",
+    });
+
+    const candB = repo.createCandidate({
+      name: "Candidate Beta",
+      email: "beta@example.com",
+      phone: "9876543202",
+    });
+
+    // 2. Conflict: intake with Alpha's email AND Beta's phone
+    const conflictResult = repo.saveIntakeApplication({
+      candidate: {
+        name: "Conflicted Applicant",
+        email: "alpha@example.com",
+        phone: "9876543202",
+      },
+      resume: {
+        originalFilename: "conflict.pdf",
+        safeFilename: "conflict.pdf",
+        storagePath: "leads/conflict.pdf",
+        mimeType: "application/pdf",
+        fileSizeBytes: 12000,
+        sha256: "1".repeat(64),
+      },
+    });
+
+    assert.equal(conflictResult.status, "conflict");
+    assert.deepEqual(conflictResult.candidateIds.sort(), [candA.id, candB.id].sort());
+
+    // Verify nothing created or modified during conflict
+    assert.equal(repo.findResumeBySha256("1".repeat(64)), null);
+    const fetchedAlpha = repo.getCandidateById(candA.id);
+    assert.equal(fetchedAlpha.name, "Candidate Alpha"); // Unchanged
+
+    // 3. Email-only match: merges with Alpha
+    const mergeEmailResult = repo.saveIntakeApplication({
+      candidate: {
+        name: "Alpha Updated Name",
+        email: "alpha@example.com",
+        location: "Mysuru",
+      },
+      resume: {
+        originalFilename: "alpha2.pdf",
+        safeFilename: "alpha2.pdf",
+        storagePath: "leads/alpha2.pdf",
+        mimeType: "application/pdf",
+        fileSizeBytes: 15000,
+        sha256: "2".repeat(64),
+      },
+    });
+
+    assert.equal(mergeEmailResult.status, "ok");
+    assert.equal(mergeEmailResult.candidate.id, candA.id);
+    assert.equal(mergeEmailResult.candidate.name, "Alpha Updated Name");
+    assert.equal(mergeEmailResult.candidate.location, "Mysuru");
+
+    // 4. Phone-only match: merges with Beta
+    const mergePhoneResult = repo.saveIntakeApplication({
+      candidate: {
+        name: "Beta Updated Name",
+        phone: "9876543202",
+        currentTitle: "Senior Consultant",
+      },
+      resume: {
+        originalFilename: "beta2.pdf",
+        safeFilename: "beta2.pdf",
+        storagePath: "leads/beta2.pdf",
+        mimeType: "application/pdf",
+        fileSizeBytes: 16000,
+        sha256: "3".repeat(64),
+      },
+    });
+
+    assert.equal(mergePhoneResult.status, "ok");
+    assert.equal(mergePhoneResult.candidate.id, candB.id);
+    assert.equal(mergePhoneResult.candidate.currentTitle, "Senior Consultant");
+
+    // 5. Both email and phone match the same candidate: merges cleanly
+    const mergeBothResult = repo.saveIntakeApplication({
+      candidate: {
+        name: "Alpha Renamed Again",
+        email: "alpha@example.com",
+        phone: "9876543201",
+        location: "Bengaluru Central",
+      },
+      resume: {
+        originalFilename: "alpha3.pdf",
+        safeFilename: "alpha3.pdf",
+        storagePath: "leads/alpha3.pdf",
+        mimeType: "application/pdf",
+        fileSizeBytes: 18000,
+        sha256: "5".repeat(64),
+      },
+    });
+
+    assert.equal(mergeBothResult.status, "ok");
+    assert.equal(mergeBothResult.candidate.id, candA.id);
+    assert.equal(mergeBothResult.candidate.name, "Alpha Renamed Again");
+    assert.equal(mergeBothResult.candidate.location, "Bengaluru Central");
+
+    // 6. Fill missing phone on candidate who had only email
+    const candC = repo.createCandidate({
+      name: "Candidate Gamma",
+      email: "gamma@example.com",
+      // No phone initially
+    });
+
+    const fillPhoneResult = repo.saveIntakeApplication({
+      candidate: {
+        name: "Candidate Gamma",
+        email: "gamma@example.com",
+        phone: "9876543203", // New phone
+      },
+      resume: {
+        originalFilename: "gamma.pdf",
+        safeFilename: "gamma.pdf",
+        storagePath: "leads/gamma.pdf",
+        mimeType: "application/pdf",
+        fileSizeBytes: 17000,
+        sha256: "4".repeat(64),
+      },
+    });
+
+    assert.equal(fillPhoneResult.status, "ok");
+    assert.equal(fillPhoneResult.candidate.id, candC.id);
+    assert.equal(fillPhoneResult.candidate.normalizedPhone, "+919876543203");
+  });
 }

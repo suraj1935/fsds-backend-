@@ -707,19 +707,51 @@ class InMemoryTalentRepository extends ITalentRepository {
   // --- Transactional Intake Operation ---
   saveIntakeApplication({ candidate, resume, skills = [], stage = null, auditActor = "intake" }) {
     return this.withTransaction((repo) => {
+      const normEmail = normalizeEmail(candidate.email);
+      const normPhone = normalizePhone(candidate.phone);
+
+      // Look up email and phone SEPARATELY to detect conflicts.
+      const byEmail = normEmail ? repo._findByNormEmail(normEmail) : null;
+      const byPhone = normPhone ? repo._findByNormPhone(normPhone) : null;
+
+      // Conflict: email and phone match DIFFERENT candidates.
+      if (byEmail && byPhone && byEmail.id !== byPhone.id) {
+        repo.createAuditEntry({
+          entityType: "Candidate",
+          entityId: byEmail.id,
+          action: "intake_conflict",
+          changes: { conflictCandidateIds: [byEmail.id, byPhone.id] },
+          actor: auditActor,
+        });
+        return {
+          status: "conflict",
+          candidateIds: [byEmail.id, byPhone.id],
+        };
+      }
+
       let savedCandidate;
-      const existing = repo.findCandidateByEmailOrPhone({
-        email: candidate.email,
-        phone: candidate.phone,
-      });
+      const existing = byEmail || byPhone;
 
       if (existing) {
-        savedCandidate = repo.updateCandidate(existing.id, {
+        const updates = {
           name: candidate.name || existing.name,
           currentTitle: candidate.currentTitle || existing.currentTitle,
           experienceYears: candidate.experienceYears !== undefined ? candidate.experienceYears : existing.experienceYears,
           location: candidate.location || existing.location,
-        }, auditActor);
+        };
+
+        // Fill missing email if the new one is valid and not owned by another candidate.
+        if (normEmail && !existing.normalizedEmail) {
+          updates.email = candidate.email;
+          updates.normalizedEmail = normEmail;
+        }
+        // Fill missing phone if the new one is valid and not owned by another candidate.
+        if (normPhone && !existing.normalizedPhone) {
+          updates.phone = candidate.phone;
+          updates.normalizedPhone = normPhone;
+        }
+
+        savedCandidate = repo.updateCandidate(existing.id, updates, auditActor);
       } else {
         savedCandidate = repo.createCandidate(candidate, auditActor);
       }
@@ -748,6 +780,7 @@ class InMemoryTalentRepository extends ITalentRepository {
       }
 
       return {
+        status: "ok",
         candidate: savedCandidate,
         resume: resumeRecord,
         skills: savedSkills,
