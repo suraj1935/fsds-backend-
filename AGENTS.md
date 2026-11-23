@@ -68,7 +68,9 @@ All entities carry unique IDs (`crypto.randomUUID()`) and ISO `createdAt` / `upd
 - **No Automated Rejection**: A human recruiter makes all final hiring decisions. Nothing is ever rejected automatically.
 - **Unverified Skill Default**: Skills parsed from resumes default to `mentioned` or `shown_in_project`. Only a recruiter can mark a skill `verified_by_recruiter`.
 - **Deduplication Boundary & Conflict Detection**: Candidates are merged only by normalized email or normalized phone. Email and phone are looked up separately in `saveIntakeApplication`. If an incoming application has an email matching candidate A and a phone matching candidate B, it is flagged as a `conflict`, no modifications are made, and an audit entry is written.
-- **Non-Breaking Intake Hook**: The careers form hook into talent intake must run inside a safe try/catch block behind a feature flag so intake failures never interrupt candidate applications.
+- **Intake Hook Isolation**: Only `topic === "Jobs"` leads reach talent code. Resources and Projects leads must NEVER reach talent code.
+- **Resume Deduplication**: Same SHA-256 for the same candidate produces no second resume row (logs `duplicate_resume_ignored`). Same SHA-256 for different candidates never merges them (logs `duplicate_hash_different_candidate` with both candidate IDs).
+- **Non-Breaking Intake Hook**: The careers and chatbot hooks into talent intake execute after the HTTP response is sent, inside a safe try/catch block behind `TALENT_INTAKE_ENABLED`, so intake failures never interrupt candidate applications. Resume is optional in `saveIntakeApplication`. Format is detected via magic bytes; applicants are never rejected based on detected format. RTF and unknown formats are tagged as `Review Required`.
 
 ## Version Control & Git Rules
 - Work exclusively on the `talent-foundation` branch.

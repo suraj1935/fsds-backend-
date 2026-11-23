@@ -276,12 +276,56 @@ All data access is encapsulated behind `ITalentRepository` (`server/talent/repos
 
 ---
 
-## 6. Implementation Roadmap
+## 6. Resume Upload & Intake Hook (Step 5)
+
+### Intake Architecture & Feature Flag
+- **Feature Flag**: `TALENT_INTAKE_ENABLED` in `config.js` (default `false`) and `.env.example`. When false, talent code is not loaded and does not run.
+- **Lazy Database Initialization**: When the flag is on, SQLite database creation and migrations execute lazily on the first received Jobs lead. If initialization fails, the error is logged and the lead intake is skipped without crashing the server.
+- **Non-Blocking Hook**: The intake hook is integrated into both Jobs paths in `server/app.js` (`/api/apply` for careers applications and `/api/submit-lead` / `/api/lead` for chatbot submissions) *after* the HTTP 200 response is sent. A failure during intake is logged and never breaks lead submission for the user.
+- **Scope Restriction**: Only `topic === "Jobs"` submissions reach the intake service. Resources and Projects leads are strictly filtered out and never touch talent code.
+
+### Format Detection via Magic Bytes
+- Incoming resume buffers are inspected by magic bytes (independent of extension):
+  - **PDF**: `%PDF-` (`0x25, 0x50, 0x44, 0x46, 0x2d`) -> `application/pdf`
+  - **DOCX**: `PK` (`0x50, 0x4b`) -> `application/vnd.openxmlformats-officedocument.wordprocessingml.document`
+  - **DOC**: `0xd0, 0xcf, 0x11, 0xe0` -> `application/msword`
+  - **RTF**: `{\rtf` (`0x7b, 0x5c, 0x72, 0x74, 0x66`) -> `application/rtf`
+  - **Unknown**: any other bytes -> `application/octet-stream`
+- **Non-Rejection Policy**: Applicants are never rejected based on detected format.
+- **Processing Status**:
+  - `Uploaded` for PDF, DOC, and DOCX.
+  - `Review Required` for RTF and unknown formats, with a note appended to `extraction_history`.
+- `extracted_text` defaults to empty string (pending Step 6 extraction pipeline).
+
+### Contact Mapping & Deduplication Rules
+- **Email & Phone Resolution**:
+  - `email` extracted from `record.email` or `record.contact` (if containing `@`).
+  - `phone` extracted from `record.phone` or `record.contact` (if not an email).
+  - Both normalized via `normalizeEmail` and `normalizePhone`.
+  - If neither yields a non-empty normalized value, intake writes an audit entry `intake_skipped_no_contact` and stops without creating a candidate.
+- **Experience Years**: Parsed via `parseExperienceYears`: accepts plain numbers (`0`, `5`, `5.5`) or `"N years"` / `"N yrs"` / `"N+ years"`; otherwise `null`.
+- **Duplicate Resumes (Same Candidate)**: If a resume with the same SHA-256 already exists for the matching candidate, no duplicate resume row is created, and an audit entry `duplicate_resume_ignored` is recorded.
+- **Duplicate Resumes (Different Candidate)**: If the same SHA-256 belongs to a different candidate, the candidates are strictly NOT merged. An audit entry `duplicate_hash_different_candidate` is recorded with both candidate IDs.
+- **Intake Conflict**: If an intake application contains an email matching Candidate A and a phone matching Candidate B, the lead remains in the existing lead store, an `intake_conflict` audit entry is recorded, and no candidate data is mutated.
+- **Optional Resume**: `saveIntakeApplication` supports `resume: null`, allowing careers applicants to submit profiles without an attached CV.
+
+---
+
+## 7. Open Decisions
+
+1. **Lead File Retention vs. Candidate Retention**:
+   - The existing website retention policy (`config.LEADS_RETENTION_DAYS`, default 90 days or 100 years in development) deletes lead files by age in `fileStore.cleanup()`.
+   - Talent Intelligence candidate profiles and resume rows outlive this cleanup by design, meaning `resumes.storage_path` may eventually point to a file that was removed by lead cleanup.
+   - The platform owner must establish a comprehensive candidate data retention policy (e.g. archiving files before lead purge or defining a synchronized candidate retention schedule).
+
+---
+
+## 8. Implementation Roadmap
 - **Step 1**: Git, environment, and foundational directory structure (Completed)
 - **Step 2**: Agent rules (`AGENTS.md`), architecture specifications, and workflow skills (Completed)
 - **Step 3**: Domain schemas, normalizers, and entity validators (Completed)
 - **Step 4**: Storage and repository layer with `node:sqlite`, migrations, and atomic backups (Completed & Hardened)
-- **Step 5**: Resume upload and intake hook in `server/app.js` (Multer memory storage, upload validation, transactional intake)
+- **Step 5**: Resume upload and intake hook in `server/app.js` (Multer memory storage, format detection, deduplication, non-blocking hook) (Completed)
 - **Step 6**: Text extraction pipeline (`pdf-parse`, `mammoth`, binary `.doc` fallback, OCR detection flag)
 - **Step 7**: Job requirement profiles and baseline matcher engine
 - **Step 8**: Idempotent migration of existing leads into candidates (with `--dry-run` flag)
