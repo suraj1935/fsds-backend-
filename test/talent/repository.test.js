@@ -908,4 +908,121 @@ for (const { name, factory } of implementations) {
     assert.ok(anonAudit);
     assert.ok(anonAudit.changes.fields.includes("candidateLinks"));
   });
+
+  test(`${name} - CandidateProfiles CRUD, Skills Sync, and Anonymisation Deletion`, () => {
+    const repo = factory();
+    const cand = repo.createCandidate({
+      name: "Profile Applicant",
+      email: "profile.app@example.com",
+    });
+
+    const resume = repo.createResume({
+      candidateId: cand.id,
+      originalFilename: "resume.pdf",
+      storagePath: "leads/resume.pdf",
+      mimeType: "application/pdf",
+      fileSizeBytes: 15000,
+      sha256: "a".repeat(64),
+      extractedText: "Some text",
+    });
+
+    // 1. Save candidate profile
+    const saved = repo.saveCandidateProfile({
+      candidateId: cand.id,
+      resumeId: resume.id,
+      taxonomyVersion: "1.0.0",
+      extractorVersion: "1.0.0",
+      profileJson: {
+        skills: [
+          { skill: "SailPoint IdentityIQ", levelOfEvidence: "shown_in_project", sourceLocation: "Experience" },
+          { skill: "Python", levelOfEvidence: "mentioned", sourceLocation: "Skills" },
+        ],
+        experience: 6,
+        education: ["B.Tech"],
+        certifications: ["CISSP"],
+      },
+    }, "system");
+
+    assert.ok(saved.id);
+    assert.equal(saved.candidateId, cand.id);
+    assert.equal(saved.resumeId, resume.id);
+    assert.equal(saved.skillsFound, 2);
+    assert.equal(saved.taxonomyVersion, "1.0.0");
+
+    // Candidate experienceYears updated because it was initially null
+    const candUpdated = repo.getCandidateById(cand.id);
+    assert.equal(candUpdated.experienceYears, 6);
+
+    // Candidate skills table populated
+    const candSkills = repo.listCandidateSkills(cand.id);
+    assert.equal(candSkills.length, 2);
+    const spSkill = candSkills.find((s) => s.skill === "SailPoint IdentityIQ");
+    assert.ok(spSkill);
+    assert.equal(spSkill.levelOfEvidence, "shown_in_project");
+
+    // 2. Querying methods
+    const byResume = repo.getCandidateProfileByResumeId(resume.id);
+    assert.equal(byResume.id, saved.id);
+
+    const byCand = repo.getCandidateProfileByCandidateId(cand.id);
+    assert.equal(byCand.id, saved.id);
+
+    const allProfiles = repo.listCandidateProfiles(cand.id);
+    assert.equal(allProfiles.length, 1);
+    assert.equal(allProfiles[0].id, saved.id);
+
+    // 3. verified_by_recruiter protection
+    // Manually elevate Python to verified_by_recruiter
+    const pySkill = candSkills.find((s) => s.skill === "Python");
+    repo.updateCandidateSkill(pySkill.id, {
+      levelOfEvidence: "verified_by_recruiter",
+      sourceLocation: "Interview",
+    }, "recruiter");
+
+    // Re-run profile with lower or omitted evidence for Python
+    repo.saveCandidateProfile({
+      candidateId: cand.id,
+      resumeId: resume.id,
+      taxonomyVersion: "1.0.0",
+      extractorVersion: "1.0.0",
+      profileJson: {
+        skills: [
+          { skill: "SailPoint IdentityIQ", levelOfEvidence: "mentioned", sourceLocation: "Skills" },
+          { skill: "Python", levelOfEvidence: "mentioned", sourceLocation: "Skills" },
+          { skill: "AWS", levelOfEvidence: "shown_in_project", sourceLocation: "Projects" },
+        ],
+        experience: 10, // candidate already has experienceYears=6, should NOT overwrite
+        education: ["B.Tech"],
+        certifications: [],
+      },
+    }, "system");
+
+    const reSkills = repo.listCandidateSkills(cand.id);
+    const pyRe = reSkills.find((s) => s.skill === "Python");
+    assert.equal(pyRe.levelOfEvidence, "verified_by_recruiter", "verified_by_recruiter must NEVER be lowered");
+
+    // Experience was not overwritten
+    const candStill6 = repo.getCandidateById(cand.id);
+    assert.equal(candStill6.experienceYears, 6);
+
+    // AWS added
+    const awsRe = reSkills.find((s) => s.skill === "AWS");
+    assert.ok(awsRe);
+    assert.equal(awsRe.levelOfEvidence, "shown_in_project");
+
+    // Profile list count stays 1 (upserted for same resume)
+    const profsAfterRe = repo.listCandidateProfiles(cand.id);
+    assert.equal(profsAfterRe.length, 1);
+    assert.equal(profsAfterRe[0].skillsFound, 3);
+
+    // 4. Anonymisation deletes candidate profile rows
+    repo.anonymiseCandidate(cand.id, "dpo");
+    const profsAfterAnon = repo.listCandidateProfiles(cand.id);
+    assert.equal(profsAfterAnon.length, 0);
+
+    const audits = repo.listAuditEntries({ entityType: "Candidate", entityId: cand.id });
+    const anonAudit = audits.find((a) => a.action === "anonymise");
+    assert.ok(anonAudit);
+    assert.ok(anonAudit.changes.fields.includes("candidateProfiles"));
+  });
 }
