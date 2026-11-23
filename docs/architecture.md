@@ -12,6 +12,7 @@ erDiagram
     CANDIDATE ||--o{ RESUME : "has many"
     CANDIDATE ||--o{ APPLICATION : "submits"
     CANDIDATE ||--o{ CANDIDATE_SKILL : "possesses"
+    CANDIDATE ||--o{ CANDIDATE_LINK : "has"
     CANDIDATE ||--o{ RECRUITMENT_STAGE : "progresses through"
     CANDIDATE ||--o{ RECRUITER_REVIEW : "evaluated by"
     CANDIDATE ||--o{ MATCH_RESULT : "matched in"
@@ -20,6 +21,7 @@ erDiagram
     JOB ||--o{ RECRUITMENT_STAGE : "associates"
     JOB ||--o{ RECRUITER_REVIEW : "scoped to"
     RESUME ||--o{ APPLICATION : "attaches"
+    RESUME ||--o{ CANDIDATE_LINK : "extracted from"
     CANDIDATE ||--o{ AUDIT_LOG : "tracked by"
     RESUME ||--o{ AUDIT_LOG : "tracked by"
     APPLICATION ||--o{ AUDIT_LOG : "tracked by"
@@ -139,6 +141,18 @@ erDiagram
         datetime createdAt
     }
 
+    CANDIDATE_LINK {
+        string id PK
+        string candidateId FK
+        string resumeId FK
+        string platform
+        string kind
+        string url
+        string handle
+        string source
+        datetime createdAt
+    }
+
     AUDIT_LOG {
         string id PK
         string entityType
@@ -152,6 +166,7 @@ erDiagram
 
 ### Key Cardinalities (One-to-Many Links)
 - **1 Candidate -> Many Resumes**: A candidate may submit updated resumes over time or apply to multiple positions.
+- **1 Candidate -> Many CandidateLinks**: Professional and portfolio links extracted across resumes (LinkedIn, GitHub, portfolio, etc.) with unique constraint `(candidate_id, url)`.
 - **1 Candidate -> Many CandidateSkills**: Skills extracted across resumes with granular evidence levels (`mentioned`, `shown_in_project`, `verified_by_recruiter`).
 - **1 Candidate -> Many MatchResults**: Evaluated against multiple open job requisitions across different matcher versions.
 - **1 Candidate -> Many RecruitmentStages**: Complete stage lifecycle tracking (`screening` -> `shortlisted` -> `interview` -> `offer` -> `joined` / `rejected`).
@@ -386,14 +401,71 @@ Extracted text is processed through `cleanText`:
   Strictly excludes resume text, candidate names, and PII.
 - **Atomic Transactions & Audit Log**: Status, extracted text, and extraction history updates execute inside a single transaction with an immutable audit entry recording field names only (`changes: { fields: ['processingStatus', 'extractedText', 'extractionHistory'], entityId }`).
 
-### CLI Utility (`scripts/talent-extract-pending.js`)
-- Runs batch extraction for pending resumes in `Uploaded` status.
-- Arguments:
-  - `--limit=N`: Maximum resumes to process.
-  - `--concurrency=N`: Worker queue concurrency (default 1).
-  - `--dry-run`: Counts pending resumes without mutating database records.
-- Refuses to create a database if none exists (exits cleanly with status 0).
-- Outputs summary counts (`total`, `extracted`, `reviewRequired`, `failed`). Never prints extracted text or candidate PII.
+### Candidate Profile Links & No-Fetch Rule (Step 6b)
+
+#### Strict No-Fetch Rule
+- **Zero Outbound Requests**: Links extracted from resumes are stored, NEVER fetched. The system must make NO outbound request about a candidate or to any URL found in a resume:
+  - No `fetch`, HTTP, or HTTPS requests
+  - No web scraping or page rendering
+  - No redirect following or URL unwinding
+  - No DNS lookups or host availability checks
+  - No automated enrichment or data mining
+- **Security & Privacy Rationale**:
+  1. **SSRF Prevention**: Untrusted resume documents could contain malicious URLs pointing to cloud metadata endpoints (`169.254.169.254`), internal microservices, loopback adapters, or private network appliances.
+  2. **Platform Terms Compliance**: Bypasses automated scraping against platforms like LinkedIn whose Terms of Service strictly forbid bot access.
+  3. **Candidate Privacy**: Prevents passive telemetry, tracking pixel pings, or notifying third parties when a candidate's resume is reviewed.
+  Recruiters inspect and open links manually.
+
+#### Three Extraction Sources
+1. **Plain Text Pass**:
+   - Tokenizes extracted text and identifies bare domains (e.g. `linkedin.com/in/username`, `github.com/developer`) and HTTPS URLs.
+   - Strips leading and trailing punctuation (`,`, `.`, `;`, `!`, `?`, quotes, parentheses, brackets).
+   - Technical library tokens like `Node.js`, `React.js`, and `Vue.js` without path slashes or web protocols are explicitly excluded.
+   - Email addresses (e.g. `name@github.com`, `applicant@linkedin.com`) NEVER produce a link.
+2. **PDF Link Annotations**:
+   - Inspects PDF page annotations via PDF.js in the worker thread (`page.getAnnotations({ intent: 'display' })`).
+   - Reads annotations where `subtype === 'Link'` and captures the destination URL (`annot.url`).
+   - Ensures URLs hidden behind clickable anchor words (e.g. visible text displaying only "LinkedIn") are captured accurately without requiring the URL to be visible in the page text layer.
+3. **DOCX Hyperlinks**:
+   - Inspects OpenXML relationship targets via `mammoth.convertToHtml` inside the isolated worker thread solely to harvest `href` attributes, immediately discarding the generated HTML.
+   - For legacy `.doc` files, text extraction pass alone is used (documented design choice).
+
+#### Sanitization, Normalization, & Safety
+- **Protocols**: Only `http:` and `https:` schemes are allowed (bare domains are prepended with `https://`).
+- **Forbidden Schemes & Content**:
+  - Rejects `javascript:`, `data:`, `file:`, `mailto:`, `tel:`.
+  - Rejects URLs containing inline user credentials (`username:password@host`).
+  - Rejects URLs exceeding 300 characters.
+  - Rejects loopback addresses (`localhost`), IP addresses (IPv4 and IPv6), and invalid hosts.
+- **URL Normalization**:
+  - Hostnames are lowercased and stored in standard punycode ASCII representation.
+  - Tracking query parameters (`utm_*`, `fbclid`, `gclid`, `trk`, `ref`, `ref_src`, `source`, `original_referer`, `sc_channel`, `mc_cid`, `mc_eid`) are stripped.
+  - Hash fragments (`#...`) are removed.
+  - Trailing slashes are stripped.
+- **Link Cap**: Maximum 25 candidate links per resume.
+- **Shortened URLs**: Common URL shorteners (`bit.ly`, `lnkd.in`, `tinyurl.com`, `t.co`, etc.) are classified as platform `"website"`, kind `"other"`, and are never followed.
+
+#### Platform Classification
+- **LinkedIn**:
+  - `/in/<username>` -> platform `"linkedin"`, kind `"profile"`, handle `<username>`.
+  - `/company/...` or `/pub/...` -> platform `"linkedin"`, kind `"other"`, handle `null`.
+- **GitHub**:
+  - `github.com/<user>` -> platform `"github"`, kind `"profile"`, handle `<user>`.
+  - `github.com/<user>/<repo>` -> platform `"github"`, kind `"project"`, handle `<user>`.
+- **Other Platforms**: GitLab, Bitbucket, Kaggle, StackOverflow, LeetCode, HackerRank, CodeChef, CodeForces, HuggingFace, Medium, Behance, Dribbble, X/Twitter are mapped to their respective platform identifier.
+- **General Websites**: Any unclassified domain is stored as platform `"website"` with kind `"other"`.
+
+#### Storage, Deduplication, & Anonymisation
+- **Atomic Persistence**: Candidate links are stored in the `candidate_links` table in the exact same transaction as the resume status transition.
+- **Deduplication & Idempotency**: Deduplicated across plain text and document annotations. Unique constraint on `(candidate_id, url)` ensures re-running extraction produces no duplicate rows.
+- **Cross-Candidate Shared Links**: If the exact same URL is found on two different candidate profiles (e.g. shared repository or lab project), the candidates are **NOT** merged (candidate merging is strictly governed by normalized email and phone). The system records the link for both candidates and writes an audit entry with `action: "shared_profile_link"` containing both candidate IDs only.
+- **Audit & History Privacy**: `extraction_history` records `links_found` count, never URLs.
+- **Anonymisation**: `anonymiseCandidate` erases all `candidate_links` rows belonging to that candidate inside its transaction, recording `"candidateLinks"` in the audit entry changes field list.
+- **Note for Step 9**: When rendering links in the recruiter UI, links must be output with `target="_blank" rel="noopener noreferrer nofollow"` and only after re-verifying the scheme (`http:` or `https:` only).
+
+### CLI Utilities
+- `node scripts/talent-extract-pending.js [--limit=N] [--concurrency=N] [--dry-run]`: Batch worker for pending resumes in the talent database.
+- `node scripts/talent-try-extract.js <folder>`: Database-free extraction inspector that runs the pipeline on all PDF, DOCX, DOC, and RTF files in a target directory. Emits running numbers, detected formats, page counts, character counts, status, and link counts. Never writes to a database, never outputs file names, and never logs resume text.
 
 ---
 
@@ -413,6 +485,7 @@ Extracted text is processed through `cleanText`:
 - **Step 4**: Storage and repository layer with `node:sqlite`, migrations, and atomic backups (Completed & Hardened)
 - **Step 5**: Resume upload, applications tracking, and intake hook in `server/app.js` (Multer memory storage, format detection, deduplication, non-blocking hook) (Completed)
 - **Step 6**: Text extraction pipeline (`unpdf`, `mammoth`, `word-extractor`, worker threads, 20s timeout, safety checks, CLI script) (Completed)
+- **Step 6b**: Candidate profile links (no-fetch rule, sanitization, classification, idempotency, cross-candidate shared link audits) (Completed)
 - **Step 7**: Job requirement profiles and baseline matcher engine
 - **Step 8**: Idempotent migration of existing leads into candidates (with `--dry-run` flag; matches leads by `lead_id` to prevent duplicate ingestion of existing leads)
 - **Step 9**: Admin API endpoints and recruiter dashboard review workflow
