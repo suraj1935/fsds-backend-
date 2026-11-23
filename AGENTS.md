@@ -2,10 +2,10 @@
 
 ## Stack & Environment
 - **Runtime**: Node.js >= 22.13 (enforces native `node:sqlite`).
-- **Backend**: Express 4, native `node:sqlite` (`DatabaseSync`), Multer for in-memory file validation.
+- **Backend**: Express 4, native `node:sqlite` (`DatabaseSync` with `PRAGMA journal_mode=WAL` and `PRAGMA foreign_keys=ON`), Multer for in-memory file validation.
 - **Text Extraction**: `pdf-parse`, `mammoth`, binary/RTF stream parsers.
 - **Frontend / Client**: Vanilla HTML5/CSS3/JavaScript (Careers page, Chatbot widget, Admin panel).
-- **Testing**: Node.js native test runner (`node --test`), Supertest.
+- **Testing**: Node.js native test runner (`node --test --test-reporter=spec`), Supertest.
 
 ## Project Layout
 ```
@@ -18,9 +18,10 @@ fsds-website (2)/fsds-website/
 │   ├── openings.js           # Existing job openings management
 │   ├── storage/              # Existing fileStore and memoryStore for leads
 │   └── talent/               # ALL new Talent Intelligence code
+│       ├── db/               # SQLite connection, migrator, migrations (001_init.sql)
+│       ├── repository/       # ITalentRepository, SqliteTalentRepository, InMemoryTalentRepository
 │       ├── models/           # Entity definitions & types
 │       ├── schemas/          # Versioned JSON schemas & validators (v1.0)
-│       ├── storage/          # ITalentRepository, SQLite implementation, audit log
 │       ├── intake/           # Deduplication, upload validation, intake hooks
 │       ├── extraction/       # Resume text extraction (PDF, DOCX, DOC) & OCR detection
 │       ├── jobs/             # Job requirement profiling
@@ -33,6 +34,8 @@ fsds-website (2)/fsds-website/
 │   ├── resources.json        # Resource options (tracked)
 │   ├── knowledge/            # Knowledge base markdown/text files (tracked)
 │   └── talent/               # SQLite database & talent artifacts (IGNORED in git)
+├── scripts/
+│   └── backup-talent-db.js   # Atomic VACUUM INTO backup script
 ├── leads/                    # Incoming lead submissions & uploaded files (IGNORED in git)
 ├── site/                     # Static site pages (index.html, careers.html, leads.html)
 ├── public/                   # Chatbot client bundle and validation scripts
@@ -74,4 +77,6 @@ All entities carry unique IDs (`crypto.randomUUID()`) and ISO `createdAt` / `upd
 ## Commands
 - **Install dependencies**: `npm install`
 - **Start development server**: `node server/server.js` (or `npm start`)
+- **Start staging server on 3039**: `npm run start:stage`
 - **Run test suite**: `npm test`
+- **Backup talent database**: `node scripts/backup-talent-db.js`

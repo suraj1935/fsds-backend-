@@ -208,3 +208,45 @@ flowchart TD
    - Algorithms produce scores, matched evidence, and identified concerns.
    - No applicant is ever rejected automatically.
    - Recruiter review records require an explicit reason string for reject and hold decisions, establishing the gold-standard supervised dataset for subsequent iterations.
+
+---
+
+## 5. Storage Architecture & Repository Layer
+
+### Database Engine & Configuration
+- **Engine**: Node.js native `node:sqlite` (`DatabaseSync`), requiring Node >= 22.13 with zero external npm dependencies.
+- **File Location**: `data/talent/talent.sqlite` (isolated from git via `.gitignore`).
+- **Connection Flags**:
+  - `PRAGMA journal_mode = WAL;` (Write-Ahead Logging for non-blocking concurrent reads and atomic writes).
+  - `PRAGMA foreign_keys = ON;` (Strict relational integrity across candidates, resumes, reviews, and stages).
+
+### Migrations Architecture
+- Numbered migrations live in `server/talent/db/migrations/` (e.g. `001_init.sql`).
+- The migration runner (`server/talent/db/migrator.js`) tracks applied versions in `schema_version (version, name, applied_at)`.
+- Each migration executes within an isolated transaction.
+- Completely idempotent: running the migrator multiple times applies nothing if the database is already up to date.
+
+### Repository Pattern & Implementations
+All data access is encapsulated behind `ITalentRepository` (`server/talent/repository/ITalentRepository.js`):
+1. **`SqliteTalentRepository`**: Production SQLite implementation mapping JSON arrays/objects to text columns, enforcing partial unique indexes, and appending audit log entries.
+2. **`InMemoryTalentRepository`**: In-memory Map-based implementation providing deep-clone snapshot isolation for sub-second, hermetic unit tests.
+
+### Atomic Multi-Row Transactions
+- Multi-row operations (such as `saveIntakeApplication`) run inside `repo.withTransaction(workFn)`.
+- If any entity validation or insert fails (e.g., candidate, resume, skills, stage), the transaction immediately rolls back 100%, leaving no partial data.
+
+### Immutability of AuditLog
+- Direct updates and deletions on `audit_log` are strictly blocked at the database engine level via triggers:
+  - `trg_audit_log_no_update`
+  - `trg_audit_log_no_delete`
+- Any attempt to execute `UPDATE` or `DELETE` on `audit_log` aborts with an error.
+
+### Database Backups (`scripts/backup-talent-db.js`)
+- Online, non-blocking backups are performed using SQLite's native `VACUUM INTO` command.
+- Backups are written to timestamped files in `data/talent/backups/`.
+- The backup script verifies target paths and strictly refuses to overwrite existing files.
+
+### Operational Commands
+- **Run Full Test Suite**: `npm test`
+- **Create Database Backup**: `node scripts/backup-talent-db.js`
+
