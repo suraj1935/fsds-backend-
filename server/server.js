@@ -30,7 +30,37 @@ const store = createStore({ type: config.STORAGE, dir: leadsDir });
 const knowledge = createKnowledge({ dir: config.KNOWLEDGE_DIR });
 const ask = Object.assign(createAsk({ knowledge, llm: createLlm(), dailyLimit: config.LLM_DAILY_LIMIT }), { enabled: knowledge.enabled });
 
-const { app, resumePending, cleanup, stop } = createApp({ config, mailer, validateLead, store, ask });
+let talentIntake = null;
+if (config.TALENT_INTAKE_ENABLED) {
+  const { createTalentIntake } = require("./talent/intake");
+  let talentRepo = null;
+  const getRepository = () => {
+    if (!talentRepo) {
+      const fs = require("fs");
+      const { DatabaseSync } = require("node:sqlite");
+      const { SqliteTalentRepository } = require("./talent/repository/sqliteTalentRepository");
+      const { runMigrations } = require("./talent/db/migrator");
+
+      const dbDir = path.join(__dirname, "..", "data", "talent");
+      fs.mkdirSync(dbDir, { recursive: true });
+      const dbPath = path.join(dbDir, "talent.sqlite");
+      const db = new DatabaseSync(dbPath);
+      db.exec("PRAGMA journal_mode = WAL;");
+      db.exec("PRAGMA foreign_keys = ON;");
+      runMigrations(db);
+      talentRepo = new SqliteTalentRepository(db);
+    }
+    return talentRepo;
+  };
+
+  talentIntake = createTalentIntake({
+    getRepository,
+    leadsDir,
+    logger: console,
+  });
+}
+
+const { app, resumePending, cleanup, stop } = createApp({ config, mailer, validateLead, store, ask, talentIntake });
 
 const server = app.listen(config.PORT, () => {
   console.log(`Chatbot listening on port ${config.PORT} (mail: ${mailer ? "on" : "off"}, llm: ${process.env.LLM_API_KEY ? "on" : "off"}, storage: ${store.kind}, ask: ${knowledge.enabled ? knowledge.size + " passages" : "off"})`);

@@ -47,14 +47,16 @@ function fileLooksValid(f) {
  * Build the Express app. Everything outside world-facing is injected so it can be tested:
  *   config, mailer ({ send(mailOptions) } or null), validateLead, leadsDir, retryDelaysMs
  */
-function createApp({ config, mailer, validateLead, leadsDir, store: givenStore, content: givenContent, ask = null, retryDelaysMs = [30_000, 120_000, 600_000] }) {
+function createApp({ config, mailer, validateLead, leadsDir, store: givenStore, content: givenContent, ask = null, retryDelaysMs = [30_000, 120_000, 600_000], talentIntake = null }) {
   const store = givenStore || createStore({ type: config.STORAGE || "file", dir: leadsDir });
   const content = givenContent || loadContent(path.join(__dirname, "..", "data"));
   const askEnabled = !!(ask && ask.enabled);
   const timers = new Set();
+  let lastIntakePromise = Promise.resolve();
 
   const app = express();
   app.disable("x-powered-by");
+  app.getLastIntakePromise = () => lastIntakePromise;
   const tp = String(config.TRUST_PROXY ?? "1");
   app.set("trust proxy", /^\d+$/.test(tp) ? Number(tp) : tp === "true" ? true : tp === "false" ? false : tp);
   // The site (inline styles and scripts, Google Fonts, hosted logos, the map) needs a looser policy than a bare API.
@@ -209,6 +211,23 @@ function createApp({ config, mailer, validateLead, leadsDir, store: givenStore, 
 
         res.json({ ok: true, success: true, agentReply: ai.agent_reply || null });
         deliver(id); // after the reply; a failure is retried and recorded, the visitor is not affected
+
+        if (talentIntake && topic === "Jobs") {
+          const resumeMulterFile = files.find((f) => RESUME_EXT.includes(extOf(f.originalname)));
+          const storedFile = (saved.files || []).find((f) => resumeMulterFile && f.name === safeName(resumeMulterFile.originalname)) || (saved.files || [])[0];
+          const resumePayload = resumeMulterFile ? {
+            buffer: resumeMulterFile.buffer,
+            size: resumeMulterFile.size || resumeMulterFile.buffer.length,
+            mimetype: resumeMulterFile.mimetype,
+            originalname: resumeMulterFile.originalname,
+            safeName: safeName(resumeMulterFile.originalname),
+            stored: storedFile ? storedFile.stored : `${id}_0${extOf(resumeMulterFile.originalname)}`,
+          } : null;
+
+          lastIntakePromise = Promise.resolve()
+            .then(() => talentIntake.ingestJobsLead(saved, resumePayload))
+            .catch((e) => console.error("Talent intake error:", e && e.message));
+        }
       } catch (e) {
         console.error("lead error:", e.message);
         res.status(500).json({ ok: false, success: false, error: "Could not send. Please try again.", reason: "Could not send. Please try again." });
@@ -268,6 +287,23 @@ function createApp({ config, mailer, validateLead, leadsDir, store: givenStore, 
         console.log(JSON.stringify({ evt: "lead_saved", id, topic: "Jobs", source: "careers", files: files.length }));
         res.json({ ok: true, success: true });
         deliver(id);
+
+        if (talentIntake) {
+          const resumeMulterFile = files[0] || null;
+          const storedFile = (record.files || [])[0] || null;
+          const resumePayload = resumeMulterFile ? {
+            buffer: resumeMulterFile.buffer,
+            size: resumeMulterFile.size || resumeMulterFile.buffer.length,
+            mimetype: resumeMulterFile.mimetype,
+            originalname: resumeMulterFile.originalname,
+            safeName: safeName(resumeMulterFile.originalname),
+            stored: storedFile ? storedFile.stored : `${id}_0${extOf(resumeMulterFile.originalname)}`,
+          } : null;
+
+          lastIntakePromise = Promise.resolve()
+            .then(() => talentIntake.ingestJobsLead(record, resumePayload))
+            .catch((e) => console.error("Talent intake error:", e && e.message));
+        }
       } catch (e) {
         console.error("apply error:", e.message);
         res.status(500).json({ ok: false, success: false, error: "Could not send. Please try again.", reason: "Could not send. Please try again." });
@@ -368,7 +404,7 @@ function createApp({ config, mailer, validateLead, leadsDir, store: givenStore, 
 
   function stop() { timers.forEach(clearTimeout); timers.clear(); }
 
-  return { app, deliver, resumePending, cleanup, stop, store };
+  return { app, deliver, resumePending, cleanup, stop, store, getLastIntakePromise: () => lastIntakePromise };
 }
 
 module.exports = { createApp, fileLooksValid, safeName };

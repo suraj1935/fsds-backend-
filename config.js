@@ -38,6 +38,8 @@ const config = {
   KNOWLEDGE_DIR: env.KNOWLEDGE_DIR || path.join(__dirname, "data", "knowledge"),
   // Most language-model calls per day for answering questions (the free plan has a quota).
   LLM_DAILY_LIMIT: Number(env.LLM_DAILY_LIMIT) || 200,
+  // Talent Intelligence Foundation: enables resume intake hook from Jobs leads. Default is false.
+  TALENT_INTAKE_ENABLED: env.TALENT_INTAKE_ENABLED === "true" || env.TALENT_INTAKE_ENABLED === "1",
 };
 
 if (isProd) {
