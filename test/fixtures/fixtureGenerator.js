@@ -177,6 +177,69 @@ function createRtf() {
 }
 
 /**
+ * Creates a valid PDF with a Link annotation (/Annots with /URI action)
+ * where the visible text says only "LinkedIn".
+ */
+function createPdfWithLinkAnnotation(url = "https://www.linkedin.com/in/suraj-sharma") {
+  const line1 = "Senior Full Stack Software Engineer with extensive experience in Node.js, distributed databases, cloud architecture, performance optimization.";
+  const line2 = "Proven track record of designing high-throughput REST APIs, implementing microservices, scaling web platforms, and mentoring junior engineers.";
+  const line3 = "LinkedIn";
+  const content = `BT /F1 12 Tf 50 700 Td (${line1}) Tj T* (${line2}) Tj T* (${line3}) Tj ET`;
+  const streamLen = Buffer.byteLength(content);
+
+  const header = "%PDF-1.4\n";
+  const obj1 = "1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n";
+  const obj2 = "2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n";
+  const obj3 = "3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Annots [5 0 R] >> endobj\n";
+  const obj4 = `4 0 obj << /Length ${streamLen} >> stream\n${content}\nendstream\nendobj\n`;
+  const obj5 = `5 0 obj << /Type /Annot /Subtype /Link /Rect [50 680 150 720] /A << /Type /Action /S /URI /URI (${url}) >> >> endobj\n`;
+
+  const off1 = header.length;
+  const off2 = off1 + obj1.length;
+  const off3 = off2 + obj2.length;
+  const off4 = off3 + obj3.length;
+  const off5 = off4 + obj4.length;
+  const xrefOff = off5 + obj5.length;
+
+  const pad10 = (n) => String(n).padStart(10, "0");
+  const xref =
+    "xref\n0 6\n" +
+    "0000000000 65535 f \n" +
+    `${pad10(off1)} 00000 n \n` +
+    `${pad10(off2)} 00000 n \n` +
+    `${pad10(off3)} 00000 n \n` +
+    `${pad10(off4)} 00000 n \n` +
+    `${pad10(off5)} 00000 n \n` +
+    `trailer << /Size 6 /Root 1 0 R >>\nstartxref\n${xrefOff}\n%%EOF`;
+
+  return Buffer.from(header + obj1 + obj2 + obj3 + obj4 + obj5 + xref);
+}
+
+/**
+ * Creates a valid DOCX with a hyperlink whose visible text is "Portfolio".
+ */
+function createDocxWithHyperlink(url = "https://portfolio.example.com/mywork") {
+  return makeZip([
+    {
+      name: "[Content_Types].xml",
+      content: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="xml" ContentType="application/xml"/><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',
+    },
+    {
+      name: "_rels/.rels",
+      content: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
+    },
+    {
+      name: "word/_rels/document.xml.rels",
+      content: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="${url}" TargetMode="External"/></Relationships>`,
+    },
+    {
+      name: "word/document.xml",
+      content: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body><w:p><w:hyperlink r:id="rId2"><w:r><w:t>Portfolio</w:t></w:r></w:hyperlink></w:p></w:body></w:document>',
+    },
+  ]);
+}
+
+/**
  * Creates a dummy .doc binary.
  */
 function createMockDoc() {
@@ -187,9 +250,11 @@ module.exports = {
   createNormalPdf,
   createScannedPdf,
   createEncryptedPdf,
+  createPdfWithLinkAnnotation,
   createNormalDocx,
   createCorruptDocx,
   createZipBombDocx,
+  createDocxWithHyperlink,
   createRtf,
   createMockDoc,
   makeZip,

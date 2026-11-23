@@ -1,6 +1,7 @@
 const path = require("path");
 const { checkFileExists } = require("./safetyChecks");
 const { ExtractorQueue } = require("./extractorQueue");
+const { extractLinks } = require("./linkExtractor");
 
 // Global shared singleton queue for extraction
 let sharedQueue = null;
@@ -10,6 +11,19 @@ function getSharedQueue() {
     sharedQueue = new ExtractorQueue({ concurrency: 1 });
   }
   return sharedQueue;
+}
+
+function toFixedErrorCode(error) {
+  if (!error) return null;
+  const s = String(error).toLowerCase();
+  if (s.includes("timeout")) return "timeout";
+  if (s.includes("crash") || s.includes("worker")) return "worker_crash";
+  if (s.includes("corrupt")) return "corrupt_zip";
+  if (s.includes("bomb")) return "zip_bomb";
+  if (s.includes("not_found") || s.includes("missing")) return "file_missing";
+  if (s.includes("empty")) return "file_empty";
+  if (s.includes("parse") || s.includes("extract")) return "parse_error";
+  return "unexpected_error";
 }
 
 /**
@@ -112,25 +126,67 @@ async function extractResumeText(resumeId, {
 
   const durationMs = Date.now() - startTime;
 
-  // 5. Final transition history (NO text or PII in history)
+  // 5. Extract, clean, and classify profile links (Part B)
+  const links = extractLinks({
+    text: outcome.text || "",
+    rawLinks: outcome.rawLinks || [],
+  });
+
+  // 6. Final transition history (NO text or PII in history)
+  const fixedErrorCode = toFixedErrorCode(outcome.error);
+  const errorClass = outcome.errorClass || (fixedErrorCode ? "Error" : null);
+
   const finalHistoryEntry = {
     timestamp: new Date().toISOString(),
     from_status: "Processing",
     to_status: outcome.status,
     duration_ms: durationMs,
     reason: outcome.reason || null,
-    error: outcome.error || null,
+    error: fixedErrorCode,
+    error_class: errorClass,
+    links_found: links.length,
   };
 
   const finalHistory = [...midHistory, finalHistoryEntry];
 
-  // 6. Update resume and create audit entry in a single atomic transaction
+  // 7. Update resume, persist links, and create audit entries in a single atomic transaction
   repository.withTransaction((tx) => {
     tx.updateResume(resume.id, {
       processingStatus: outcome.status,
       extractedText: outcome.text || "",
       extractionHistory: finalHistory,
     }, actor);
+
+    // Save profile links and detect cross-candidate shared links
+    for (const linkItem of links) {
+      if (typeof tx.findCandidateLinkByUrl === "function") {
+        const existingByUrl = tx.findCandidateLinkByUrl(linkItem.url);
+        if (existingByUrl && existingByUrl.candidateId !== resume.candidateId) {
+          // Do NOT merge candidates. Write audit entry recording both candidate IDs only.
+          tx.createAuditEntry({
+            entityType: "Candidate",
+            entityId: resume.candidateId,
+            action: "shared_profile_link",
+            changes: {
+              candidateId: resume.candidateId,
+              otherCandidateId: existingByUrl.candidateId,
+              platform: linkItem.platform,
+            },
+            actor,
+          });
+        }
+      }
+
+      tx.createCandidateLinkIfNew({
+        candidateId: resume.candidateId,
+        resumeId: resume.id,
+        platform: linkItem.platform,
+        kind: linkItem.kind,
+        url: linkItem.url,
+        handle: linkItem.handle,
+        source: linkItem.source,
+      }, actor);
+    }
   });
 
   return {
@@ -138,6 +194,7 @@ async function extractResumeText(resumeId, {
     resumeId: resume.id,
     durationMs,
     textLength: (outcome.text || "").length,
+    linksFound: links.length,
   };
 }
 

@@ -27,9 +27,12 @@ parentPort.on("message", async (job) => {
         id,
         ok: false,
         status: "Failed",
-        error: "file_not_found",
+        error: "file_missing",
+        errorClass: "Error",
         reason: "File not found on disk",
         text: "",
+        rawLinks: [],
+        pageCount: 0,
       });
       return;
     }
@@ -41,8 +44,11 @@ parentPort.on("message", async (job) => {
         ok: false,
         status: "Failed",
         error: "file_empty",
+        errorClass: "Error",
         reason: "File is empty (0 bytes)",
         text: "",
+        rawLinks: [],
+        pageCount: 0,
       });
       return;
     }
@@ -62,6 +68,8 @@ parentPort.on("message", async (job) => {
         status: "Review Required",
         reason: "needs manual conversion",
         text: "",
+        rawLinks: [],
+        pageCount: 1,
       });
       return;
     }
@@ -75,6 +83,7 @@ parentPort.on("message", async (job) => {
           isEvalSupported: false,
           maxImageSize: 16_777_216,
           useSystemFonts: true,
+          verbosity: 0, // A2: Errors only, suppresses warnings in logs
         });
       } catch (err) {
         if (err && (err.name === "PasswordException" || /password/i.test(err.message) || /encrypted/i.test(err.message))) {
@@ -84,6 +93,8 @@ parentPort.on("message", async (job) => {
             status: "Review Required",
             reason: "password protected",
             text: "",
+            rawLinks: [],
+            pageCount: 0,
           });
           return;
         }
@@ -91,9 +102,12 @@ parentPort.on("message", async (job) => {
           id,
           ok: false,
           status: "Failed",
-          error: "pdf_parse_error",
-          reason: err.message || "Failed to parse PDF",
+          error: "parse_error",
+          errorClass: err && err.constructor ? err.constructor.name : "Error",
+          reason: "Failed to parse PDF structure",
           text: "",
+          rawLinks: [],
+          pageCount: 0,
         });
         return;
       }
@@ -106,6 +120,8 @@ parentPort.on("message", async (job) => {
           status: "Review Required",
           reason: "exceeds maximum page limit (30 pages)",
           text: "",
+          rawLinks: [],
+          pageCount: totalPages,
         });
         return;
       }
@@ -119,11 +135,30 @@ parentPort.on("message", async (job) => {
           id,
           ok: false,
           status: "Failed",
-          error: "pdf_extraction_error",
-          reason: err.message,
+          error: "parse_error",
+          errorClass: err && err.constructor ? err.constructor.name : "Error",
+          reason: "Failed to extract text from PDF pages",
           text: "",
+          rawLinks: [],
+          pageCount: totalPages,
         });
         return;
+      }
+
+      // Collect link annotations from PDF pages (Part B)
+      const rawLinks = [];
+      try {
+        for (let i = 1; i <= totalPages; i++) {
+          const page = await pdf.getPage(i);
+          const annotations = await page.getAnnotations({ intent: "display" });
+          for (const annot of annotations) {
+            if (annot && annot.subtype === "Link" && annot.url) {
+              rawLinks.push({ url: annot.url, source: "pdf_annotation" });
+            }
+          }
+        }
+      } catch {
+        /* ignore link extraction error */
       }
 
       // Scanned PDF detection: if total characters / pages < 100 on average or total characters < 200 -> needs OCR
@@ -136,6 +171,8 @@ parentPort.on("message", async (job) => {
           status: "Review Required",
           reason: "needs OCR",
           text: "",
+          rawLinks,
+          pageCount: totalPages,
         });
         return;
       }
@@ -145,6 +182,8 @@ parentPort.on("message", async (job) => {
         ok: true,
         status: "Extracted",
         text: cleanText(text),
+        rawLinks,
+        pageCount: totalPages,
       });
       return;
     }
@@ -158,29 +197,51 @@ parentPort.on("message", async (job) => {
           id,
           ok: false,
           status: "Failed",
-          error: zipCheck.error,
+          error: zipCheck.error === "zip_bomb" ? "zip_bomb" : "corrupt_zip",
+          errorClass: "Error",
           reason: zipCheck.reason,
           text: "",
+          rawLinks: [],
+          pageCount: 1,
         });
         return;
       }
 
       try {
         const result = await mammoth.extractRawText({ buffer });
+        // Collect hyperlinks from DOCX HTML rendering, then discard HTML (Part B)
+        const rawLinks = [];
+        try {
+          const htmlResult = await mammoth.convertToHtml({ buffer });
+          const html = htmlResult.value || "";
+          const hrefRegex = /href=["']([^"']+)["']/gi;
+          let m;
+          while ((m = hrefRegex.exec(html)) !== null) {
+            rawLinks.push({ url: m[1], source: "docx_hyperlink" });
+          }
+        } catch {
+          /* ignore link extraction error */
+        }
+
         parentPort.postMessage({
           id,
           ok: true,
           status: "Extracted",
           text: cleanText(result.value),
+          rawLinks,
+          pageCount: 1,
         });
       } catch (err) {
         parentPort.postMessage({
           id,
           ok: false,
           status: "Failed",
-          error: "docx_extraction_error",
-          reason: err.message || "Mammoth DOCX extraction failed",
+          error: "parse_error",
+          errorClass: err && err.constructor ? err.constructor.name : "Error",
+          reason: "Mammoth DOCX extraction failed",
           text: "",
+          rawLinks: [],
+          pageCount: 1,
         });
       }
       return;
@@ -194,6 +255,8 @@ parentPort.on("message", async (job) => {
           ok: true,
           status: "Extracted",
           text: cleanText(mockDocText),
+          rawLinks: [],
+          pageCount: 1,
         });
         return;
       }
@@ -205,15 +268,20 @@ parentPort.on("message", async (job) => {
           ok: true,
           status: "Extracted",
           text: cleanText(extracted.getBody()),
+          rawLinks: [],
+          pageCount: 1,
         });
       } catch (err) {
         parentPort.postMessage({
           id,
           ok: false,
           status: "Failed",
-          error: "doc_extraction_error",
-          reason: err.message || "WordExtractor DOC extraction failed",
+          error: "parse_error",
+          errorClass: err && err.constructor ? err.constructor.name : "Error",
+          reason: "WordExtractor DOC extraction failed",
           text: "",
+          rawLinks: [],
+          pageCount: 1,
         });
       }
       return;
@@ -226,15 +294,20 @@ parentPort.on("message", async (job) => {
       status: "Review Required",
       reason: "unsupported file format",
       text: "",
+      rawLinks: [],
+      pageCount: 1,
     });
   } catch (err) {
     parentPort.postMessage({
       id,
       ok: false,
       status: "Failed",
-      error: "unexpected_worker_error",
-      reason: err && err.message ? err.message : String(err),
+      error: "unexpected_error",
+      errorClass: err && err.constructor ? err.constructor.name : "Error",
+      reason: "Unexpected extraction worker error",
       text: "",
+      rawLinks: [],
+      pageCount: 0,
     });
   }
 });
