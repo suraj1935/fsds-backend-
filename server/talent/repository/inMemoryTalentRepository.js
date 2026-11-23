@@ -18,6 +18,7 @@ const {
   validateAuditLogEntry,
   validateApplicationEntity,
   validateCandidateLinkEntity,
+  validateCandidateProfileEntity,
 } = require("../schemas");
 
 function clone(obj) {
@@ -36,6 +37,7 @@ class InMemoryTalentRepository extends ITalentRepository {
     this.recruiterReviews = new Map();
     this.applications = new Map();
     this.candidateLinks = new Map();
+    this.candidateProfiles = new Map();
     this.auditLog = [];
   }
 
@@ -53,6 +55,7 @@ class InMemoryTalentRepository extends ITalentRepository {
       recruiterReviews: new Map([...this.recruiterReviews].map(([k, v]) => [k, clone(v)])),
       applications: new Map([...this.applications].map(([k, v]) => [k, clone(v)])),
       candidateLinks: new Map([...this.candidateLinks].map(([k, v]) => [k, clone(v)])),
+      candidateProfiles: new Map([...this.candidateProfiles].map(([k, v]) => [k, clone(v)])),
       auditLog: [...this.auditLog].map(clone),
     };
 
@@ -69,6 +72,7 @@ class InMemoryTalentRepository extends ITalentRepository {
       this.recruiterReviews = snapshot.recruiterReviews;
       this.applications = snapshot.applications;
       this.candidateLinks = snapshot.candidateLinks;
+      this.candidateProfiles = snapshot.candidateProfiles;
       this.auditLog = snapshot.auditLog;
       throw err;
     }
@@ -375,7 +379,14 @@ class InMemoryTalentRepository extends ITalentRepository {
         }
       }
 
-      // 9. Candidate audit entry
+      // 9. CandidateProfiles: delete all profiles for this candidate
+      for (const [profId, prof] of repo.candidateProfiles.entries()) {
+        if (prof.candidateId === id) {
+          repo.candidateProfiles.delete(profId);
+        }
+      }
+
+      // 10. Candidate audit entry
       repo.createAuditEntry({
         entityType: "Candidate",
         entityId: id,
@@ -391,6 +402,7 @@ class InMemoryTalentRepository extends ITalentRepository {
             "location",
             "erasedAt",
             "candidateLinks",
+            "candidateProfiles",
           ],
           entityId: id,
         },
@@ -665,6 +677,41 @@ class InMemoryTalentRepository extends ITalentRepository {
     return true;
   }
 
+  updateCandidateSkill(id, updates, actor = "system") {
+    const existing = this.candidateSkills.get(id);
+    if (!existing) return null;
+
+    const updated = {
+      ...existing,
+      ...updates,
+      id: existing.id,
+      candidateId: existing.candidateId,
+      skill: existing.skill,
+      createdAt: existing.createdAt,
+      updatedAt: new Date().toISOString(),
+    };
+
+    const val = validateCandidateSkillEntity(updated);
+    if (!val.ok) {
+      throw new Error(`CandidateSkill validation failed: ${val.errors.join("; ")}`);
+    }
+
+    this.candidateSkills.set(id, clone(updated));
+
+    this.createAuditEntry({
+      entityType: "CandidateSkill",
+      entityId: id,
+      action: "update",
+      changes: {
+        fields: Object.keys(updates),
+        entityId: id,
+      },
+      actor,
+    });
+
+    return clone(updated);
+  }
+
   // --- MatchResults ---
   createMatchResult(matchResult, actor = "system") {
     const now = new Date().toISOString();
@@ -914,6 +961,143 @@ class InMemoryTalentRepository extends ITalentRepository {
       if (l.url === url) return clone(l);
     }
     return null;
+  }
+
+  // --- CandidateProfiles ---
+  saveCandidateProfile(profileData, actor = "system") {
+    return this.withTransaction((repo) => {
+      const now = new Date().toISOString();
+      const profileJson = typeof profileData.profileJson === "string"
+        ? JSON.parse(profileData.profileJson)
+        : (profileData.profileJson || {});
+
+      // 1. Upsert candidate_profiles by resumeId
+      let existing = null;
+      for (const p of repo.candidateProfiles.values()) {
+        if (p.resumeId === profileData.resumeId) {
+          existing = p;
+          break;
+        }
+      }
+
+      const record = {
+        id: existing ? existing.id : (profileData.id || crypto.randomUUID()),
+        candidateId: profileData.candidateId,
+        resumeId: profileData.resumeId,
+        taxonomyVersion: profileData.taxonomyVersion || "1.0.0",
+        extractorVersion: profileData.extractorVersion || "1.0.0",
+        profileJson: clone(profileJson),
+        skillsFound: Number(profileData.skillsFound !== undefined ? profileData.skillsFound : (profileJson.skills ? profileJson.skills.length : 0)),
+        createdAt: existing ? existing.createdAt : (profileData.createdAt || now),
+      };
+
+      const val = validateCandidateProfileEntity(record);
+      if (!val.ok) {
+        throw new Error(`CandidateProfile validation failed: ${val.errors.join("; ")}`);
+      }
+
+      repo.candidateProfiles.set(record.id, clone(record));
+
+      // 2. Candidate skills: atomic sync
+      // Re-running on the same resume replaces that resume's non-verified skills
+      for (const [sId, s] of Array.from(repo.candidateSkills.entries())) {
+        if (s.candidateId === record.candidateId && s.resumeId === record.resumeId && s.levelOfEvidence !== "verified_by_recruiter") {
+          repo.candidateSkills.delete(sId);
+        }
+      }
+
+      const existingSkills = repo.listCandidateSkills(record.candidateId);
+      const existingMap = new Map();
+      for (const s of existingSkills) {
+        existingMap.set(s.skill.toLowerCase(), s);
+      }
+
+      const rank = {
+        mentioned: 1,
+        shown_in_project: 2,
+        verified_by_recruiter: 3,
+      };
+
+      const extractedSkills = Array.isArray(profileJson.skills) ? profileJson.skills : [];
+      for (const item of extractedSkills) {
+        const skillName = item.skill;
+        const newEvidence = item.levelOfEvidence || "mentioned";
+        const sourceLoc = item.sourceLocation || "Skills";
+        const key = skillName.toLowerCase();
+
+        if (existingMap.has(key)) {
+          const current = existingMap.get(key);
+          if (current.levelOfEvidence === "verified_by_recruiter") {
+            continue;
+          }
+          if (rank[newEvidence] > rank[current.levelOfEvidence]) {
+            repo.updateCandidateSkill(current.id, {
+              levelOfEvidence: newEvidence,
+              sourceLocation: sourceLoc,
+              resumeId: record.resumeId,
+            }, actor);
+            existingMap.set(key, { ...current, levelOfEvidence: newEvidence, sourceLocation: sourceLoc, resumeId: record.resumeId });
+          }
+        } else {
+          const created = repo.createCandidateSkill({
+            candidateId: record.candidateId,
+            resumeId: record.resumeId,
+            skill: skillName,
+            levelOfEvidence: newEvidence,
+            sourceLocation: sourceLoc,
+          }, actor);
+          existingMap.set(key, created);
+        }
+      }
+
+      // 3. Update candidate experience_years if candidate.experienceYears is null/undefined
+      if (profileJson.experience !== null && profileJson.experience !== undefined && typeof profileJson.experience === "number") {
+        const cand = repo.getCandidateById(record.candidateId);
+        if (cand && (cand.experienceYears === null || cand.experienceYears === undefined)) {
+          repo.updateCandidate(cand.id, { experienceYears: profileJson.experience }, actor);
+        }
+      }
+
+      // 4. Audit entry for CandidateProfile (ids only)
+      repo.createAuditEntry({
+        entityType: "CandidateProfile",
+        entityId: record.id,
+        action: existing ? "update" : "create",
+        changes: {
+          candidateId: record.candidateId,
+          resumeId: record.resumeId,
+          skillsFound: record.skillsFound,
+          taxonomyVersion: record.taxonomyVersion,
+        },
+        actor,
+      });
+
+      return clone(record);
+    });
+  }
+
+  getCandidateProfileByResumeId(resumeId) {
+    if (!resumeId) return null;
+    for (const p of this.candidateProfiles.values()) {
+      if (p.resumeId === resumeId) return clone(p);
+    }
+    return null;
+  }
+
+  getCandidateProfileByCandidateId(candidateId) {
+    if (!candidateId) return null;
+    const matches = Array.from(this.candidateProfiles.values())
+      .filter((p) => p.candidateId === candidateId)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    return matches.length > 0 ? clone(matches[0]) : null;
+  }
+
+  listCandidateProfiles(candidateId) {
+    if (!candidateId) return [];
+    return Array.from(this.candidateProfiles.values())
+      .filter((p) => p.candidateId === candidateId)
+      .map(clone)
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   }
 
   // --- Transactional Intake Operation ---

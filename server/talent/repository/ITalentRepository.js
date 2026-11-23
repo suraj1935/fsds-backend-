@@ -28,8 +28,15 @@ class ITalentRepository {
 
   // CandidateSkills
   createCandidateSkill(skill, actor) { throw new Error("Not implemented"); }
+  updateCandidateSkill(id, updates, actor) { throw new Error("Not implemented"); }
   listCandidateSkills(candidateId) { throw new Error("Not implemented"); }
   deleteCandidateSkill(id, actor) { throw new Error("Not implemented"); }
+
+  // CandidateProfiles
+  saveCandidateProfile(profile, actor) { throw new Error("Not implemented"); }
+  getCandidateProfileByResumeId(resumeId) { throw new Error("Not implemented"); }
+  getCandidateProfileByCandidateId(candidateId) { throw new Error("Not implemented"); }
+  listCandidateProfiles(candidateId) { throw new Error("Not implemented"); }
 
   // MatchResults
   createMatchResult(matchResult, actor) { throw new Error("Not implemented"); }

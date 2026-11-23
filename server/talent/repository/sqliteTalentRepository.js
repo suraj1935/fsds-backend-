@@ -16,6 +16,7 @@ const {
   validateAuditLogEntry,
   validateApplicationEntity,
   validateCandidateLinkEntity,
+  validateCandidateProfileEntity,
 } = require("../schemas");
 
 function parseJson(str, fallback) {
@@ -184,6 +185,20 @@ function rowToCandidateLink(r) {
   };
 }
 
+function rowToCandidateProfile(r) {
+  if (!r) return null;
+  return {
+    id: r.id,
+    candidateId: r.candidate_id,
+    resumeId: r.resume_id,
+    taxonomyVersion: r.taxonomy_version,
+    extractorVersion: r.extractor_version,
+    profileJson: parseJson(r.profile_json, {}),
+    skillsFound: Number(r.skills_found || 0),
+    createdAt: r.created_at,
+  };
+}
+
 function rowToAuditEntry(r) {
   if (!r) return null;
   return {
@@ -220,6 +235,10 @@ class SqliteTalentRepository extends ITalentRepository {
 
   // --- Transactions ---
   withTransaction(workFn) {
+    if (this._inTransaction) {
+      return workFn(this);
+    }
+    this._inTransaction = true;
     this.db.exec("BEGIN IMMEDIATE;");
     try {
       const result = workFn(this);
@@ -232,6 +251,8 @@ class SqliteTalentRepository extends ITalentRepository {
         /* ignore rollback error */
       }
       throw err;
+    } finally {
+      this._inTransaction = false;
     }
   }
 
@@ -565,7 +586,12 @@ class SqliteTalentRepository extends ITalentRepository {
         DELETE FROM candidate_links WHERE candidate_id = ?;
       `).run(id);
 
-      // 9. Audit entry for candidate
+      // 9. CandidateProfiles: delete all profiles for this candidate
+      repo.db.prepare(`
+        DELETE FROM candidate_profiles WHERE candidate_id = ?;
+      `).run(id);
+
+      // 10. Audit entry for candidate
       repo.createAuditEntry({
         entityType: "Candidate",
         entityId: id,
@@ -581,6 +607,7 @@ class SqliteTalentRepository extends ITalentRepository {
             "location",
             "erasedAt",
             "candidateLinks",
+            "candidateProfiles",
           ],
           entityId: id,
         },
@@ -979,6 +1006,51 @@ class SqliteTalentRepository extends ITalentRepository {
     return true;
   }
 
+  updateCandidateSkill(id, updates, actor = "system") {
+    const row = this.db.prepare("SELECT * FROM candidate_skills WHERE id = ?;").get(id);
+    if (!row) return null;
+
+    const current = rowToCandidateSkill(row);
+    const updated = {
+      ...current,
+      ...updates,
+      updatedAt: new Date().toISOString(),
+    };
+
+    const val = validateCandidateSkillEntity(updated);
+    if (!val.ok) {
+      throw new Error(`CandidateSkill validation failed: ${val.errors.join("; ")}`);
+    }
+
+    this.db.prepare(`
+      UPDATE candidate_skills SET
+        resume_id = ?,
+        level_of_evidence = ?,
+        source_location = ?,
+        updated_at = ?
+      WHERE id = ?;
+    `).run(
+      updated.resumeId || null,
+      updated.levelOfEvidence,
+      updated.sourceLocation !== undefined ? updated.sourceLocation : null,
+      updated.updatedAt,
+      id
+    );
+
+    this.createAuditEntry({
+      entityType: "CandidateSkill",
+      entityId: id,
+      action: "update",
+      changes: {
+        fields: Object.keys(updates),
+        entityId: id,
+      },
+      actor,
+    });
+
+    return updated;
+  }
+
   // --- MatchResults ---
   createMatchResult(matchResult, actor = "system") {
     const now = new Date().toISOString();
@@ -1287,6 +1359,170 @@ class SqliteTalentRepository extends ITalentRepository {
       SELECT * FROM candidate_links WHERE url = ? LIMIT 1;
     `).get(url);
     return rowToCandidateLink(row);
+  }
+
+  // --- CandidateProfiles ---
+  saveCandidateProfile(profileData, actor = "system") {
+    return this.withTransaction((repo) => {
+      const now = new Date().toISOString();
+      const profileJson = typeof profileData.profileJson === "string"
+        ? parseJson(profileData.profileJson, {})
+        : (profileData.profileJson || {});
+
+      const skillsFound = Array.isArray(profileJson.skills) ? profileJson.skills.length : 0;
+
+      const record = {
+        id: profileData.id || crypto.randomUUID(),
+        candidateId: profileData.candidateId,
+        resumeId: profileData.resumeId,
+        taxonomyVersion: profileData.taxonomyVersion,
+        extractorVersion: profileData.extractorVersion,
+        profileJson: typeof profileData.profileJson === "string" ? profileData.profileJson : JSON.stringify(profileJson),
+        skillsFound: profileData.skillsFound !== undefined ? profileData.skillsFound : skillsFound,
+        createdAt: profileData.createdAt || now,
+      };
+
+      const val = validateCandidateProfileEntity(record);
+      if (!val.ok) {
+        throw new Error(`CandidateProfile validation failed: ${val.errors.join("; ")}`);
+      }
+
+      // 1. Insert or update candidate_profiles
+      const existing = repo.getCandidateProfileByResumeId(record.resumeId);
+      if (existing) {
+        repo.db.prepare(`
+          UPDATE candidate_profiles SET
+            taxonomy_version = ?,
+            extractor_version = ?,
+            profile_json = ?,
+            skills_found = ?
+          WHERE resume_id = ?;
+        `).run(
+          record.taxonomyVersion,
+          record.extractorVersion,
+          record.profileJson,
+          record.skillsFound,
+          record.resumeId
+        );
+        record.id = existing.id;
+        record.createdAt = existing.createdAt;
+      } else {
+        repo.db.prepare(`
+          INSERT INTO candidate_profiles (id, candidate_id, resume_id, taxonomy_version, extractor_version, profile_json, skills_found, created_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+        `).run(
+          record.id,
+          record.candidateId,
+          record.resumeId,
+          record.taxonomyVersion,
+          record.extractorVersion,
+          record.profileJson,
+          record.skillsFound,
+          record.createdAt
+        );
+      }
+
+      // 2. Candidate skills: atomic sync
+      // Re-running on the same resume replaces that resume's non-verified skills atomically.
+      repo.db.prepare(`
+        DELETE FROM candidate_skills
+        WHERE candidate_id = ? AND resume_id = ? AND level_of_evidence != 'verified_by_recruiter';
+      `).run(record.candidateId, record.resumeId);
+
+      // Fetch all candidate skills currently stored for candidate
+      const existingSkills = repo.listCandidateSkills(record.candidateId);
+      const existingMap = new Map();
+      for (const s of existingSkills) {
+        existingMap.set(s.skill.toLowerCase(), s);
+      }
+
+      const rank = {
+        mentioned: 1,
+        shown_in_project: 2,
+        verified_by_recruiter: 3,
+      };
+
+      const extractedSkills = Array.isArray(profileJson.skills) ? profileJson.skills : [];
+      for (const item of extractedSkills) {
+        const skillName = item.skill;
+        const newEvidence = item.levelOfEvidence || "mentioned";
+        const sourceLoc = item.sourceLocation || "Skills";
+        const key = skillName.toLowerCase();
+
+        if (existingMap.has(key)) {
+          const current = existingMap.get(key);
+          if (current.levelOfEvidence === "verified_by_recruiter") {
+            // Never overwrite or lower verified_by_recruiter!
+            continue;
+          }
+          if (rank[newEvidence] > rank[current.levelOfEvidence]) {
+            repo.updateCandidateSkill(current.id, {
+              levelOfEvidence: newEvidence,
+              sourceLocation: sourceLoc,
+              resumeId: record.resumeId,
+            }, actor);
+            existingMap.set(key, { ...current, levelOfEvidence: newEvidence, sourceLocation: sourceLoc, resumeId: record.resumeId });
+          }
+        } else {
+          const created = repo.createCandidateSkill({
+            candidateId: record.candidateId,
+            resumeId: record.resumeId,
+            skill: skillName,
+            levelOfEvidence: newEvidence,
+            sourceLocation: sourceLoc,
+          }, actor);
+          existingMap.set(key, created);
+        }
+      }
+
+      // 3. Update candidate experience_years if candidate.experienceYears is null/undefined
+      if (profileJson.experience !== null && profileJson.experience !== undefined && typeof profileJson.experience === "number") {
+        const cand = repo.getCandidateById(record.candidateId);
+        if (cand && (cand.experienceYears === null || cand.experienceYears === undefined)) {
+          repo.updateCandidate(cand.id, { experienceYears: profileJson.experience }, actor);
+        }
+      }
+
+      // 4. Audit entry for CandidateProfile (ids only)
+      repo.createAuditEntry({
+        entityType: "CandidateProfile",
+        entityId: record.id,
+        action: existing ? "update" : "create",
+        changes: {
+          candidateId: record.candidateId,
+          resumeId: record.resumeId,
+          skillsFound: record.skillsFound,
+          taxonomyVersion: record.taxonomyVersion,
+        },
+        actor,
+      });
+
+      return repo.getCandidateProfileByResumeId(record.resumeId);
+    });
+  }
+
+  getCandidateProfileByResumeId(resumeId) {
+    if (!resumeId) return null;
+    const row = this.db.prepare(`
+      SELECT * FROM candidate_profiles WHERE resume_id = ? LIMIT 1;
+    `).get(resumeId);
+    return rowToCandidateProfile(row);
+  }
+
+  getCandidateProfileByCandidateId(candidateId) {
+    if (!candidateId) return null;
+    const row = this.db.prepare(`
+      SELECT * FROM candidate_profiles WHERE candidate_id = ? ORDER BY created_at DESC LIMIT 1;
+    `).get(candidateId);
+    return rowToCandidateProfile(row);
+  }
+
+  listCandidateProfiles(candidateId) {
+    if (!candidateId) return [];
+    const rows = this.db.prepare(`
+      SELECT * FROM candidate_profiles WHERE candidate_id = ? ORDER BY created_at ASC;
+    `).all(candidateId);
+    return rows.map(rowToCandidateProfile);
   }
 
   // --- Transactional Intake Operation ---

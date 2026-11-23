@@ -286,6 +286,70 @@ function validateCandidateLinkEntity(entity) {
   return errors.length ? { ok: false, errors } : { ok: true, value: entity };
 }
 
+/**
+ * 10. Candidate Profile Entity Validator
+ * Validates candidate_profiles row and profile_json payload.
+ * profile_json must contain skills, experience, education, certifications only.
+ * Must NOT contain name, email, phone, or links.
+ */
+function validateCandidateProfileEntity(entity) {
+  const errors = [];
+  if (!entity || typeof entity !== "object") return { ok: false, errors: ["CandidateProfile must be an object."] };
+
+  if (!entity.id || typeof entity.id !== "string" || !entity.id.trim()) errors.push("CandidateProfile id is required.");
+  if (!entity.candidateId || typeof entity.candidateId !== "string" || !entity.candidateId.trim()) {
+    errors.push("CandidateProfile candidateId is required.");
+  }
+  if (!entity.resumeId || typeof entity.resumeId !== "string" || !entity.resumeId.trim()) {
+    errors.push("CandidateProfile resumeId is required.");
+  }
+  if (!entity.taxonomyVersion || typeof entity.taxonomyVersion !== "string" || !entity.taxonomyVersion.trim()) {
+    errors.push("CandidateProfile taxonomyVersion is required.");
+  }
+  if (!entity.extractorVersion || typeof entity.extractorVersion !== "string" || !entity.extractorVersion.trim()) {
+    errors.push("CandidateProfile extractorVersion is required.");
+  }
+
+  let profile = entity.profileJson;
+  if (typeof profile === "string") {
+    try {
+      profile = JSON.parse(profile);
+    } catch {
+      errors.push("CandidateProfile profileJson must be valid JSON.");
+    }
+  }
+
+  if (profile && typeof profile === "object") {
+    // Must NOT contain personal data or links
+    if ("name" in profile) errors.push("CandidateProfile profileJson must not contain name.");
+    if ("email" in profile) errors.push("CandidateProfile profileJson must not contain email.");
+    if ("phone" in profile) errors.push("CandidateProfile profileJson must not contain phone.");
+    if ("links" in profile) errors.push("CandidateProfile profileJson must not contain links.");
+
+    if (!Array.isArray(profile.skills)) {
+      errors.push("CandidateProfile profileJson.skills must be an array.");
+    }
+    if (profile.experience !== null && profile.experience !== undefined && typeof profile.experience !== "number") {
+      errors.push("CandidateProfile profileJson.experience must be a number or null.");
+    }
+    if (!Array.isArray(profile.education)) {
+      errors.push("CandidateProfile profileJson.education must be an array.");
+    }
+    if (!Array.isArray(profile.certifications)) {
+      errors.push("CandidateProfile profileJson.certifications must be an array.");
+    }
+  } else if (!errors.length) {
+    errors.push("CandidateProfile profileJson must be an object.");
+  }
+
+  if (entity.skillsFound !== undefined && (typeof entity.skillsFound !== "number" || entity.skillsFound < 0)) {
+    errors.push("CandidateProfile skillsFound must be a non-negative integer.");
+  }
+  if (!isIsoDate(entity.createdAt)) errors.push("CandidateProfile createdAt must be a valid ISO date.");
+
+  return errors.length ? { ok: false, errors } : { ok: true, value: entity };
+}
+
 module.exports = {
   RESUME_PROCESSING_STATUSES,
   RECRUITMENT_STAGES,
@@ -304,4 +368,5 @@ module.exports = {
   validateAuditLogEntry,
   validateApplicationEntity,
   validateCandidateLinkEntity,
+  validateCandidateProfileEntity,
 };
