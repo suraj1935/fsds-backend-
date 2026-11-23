@@ -811,17 +811,20 @@ class InMemoryTalentRepository extends ITalentRepository {
         savedCandidate = repo.createCandidate(candidate, auditActor);
       }
 
-      const resumeRecord = repo.createResume({
-        ...resume,
-        candidateId: savedCandidate.id,
-      }, auditActor);
+      let resumeRecord = null;
+      if (resume) {
+        resumeRecord = repo.createResume({
+          ...resume,
+          candidateId: savedCandidate.id,
+        }, auditActor);
+      }
 
       const savedSkills = [];
       for (const skill of skills) {
         const s = repo.createCandidateSkill({
           ...skill,
           candidateId: savedCandidate.id,
-          resumeId: resumeRecord.id,
+          resumeId: resumeRecord ? resumeRecord.id : null,
         }, auditActor);
         savedSkills.push(s);
       }

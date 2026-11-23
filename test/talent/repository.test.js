@@ -704,4 +704,49 @@ for (const { name, factory } of implementations) {
     assert.equal(fillPhoneResult.candidate.id, candC.id);
     assert.equal(fillPhoneResult.candidate.normalizedPhone, "+919876543203");
   });
+
+  test(`${name} - saveIntakeApplication with resume: null (optional resume)`, () => {
+    const repo = factory();
+
+    const result = repo.saveIntakeApplication({
+      candidate: {
+        name: "No Resume Candidate",
+        email: "no.resume@example.com",
+        phone: "9876543204",
+      },
+      resume: null,
+      skills: [
+        {
+          skill: "Node.js",
+          levelOfEvidence: "mentioned",
+        },
+      ],
+      stage: {
+        stage: "screening",
+        notes: "Direct application without CV",
+      },
+      auditActor: "careers_intake",
+    });
+
+    assert.equal(result.status, "ok");
+    assert.ok(result.candidate);
+    assert.equal(result.candidate.name, "No Resume Candidate");
+    assert.equal(result.resume, null);
+    assert.equal(result.skills.length, 1);
+    assert.equal(result.skills[0].skill, "Node.js");
+    assert.equal(result.skills[0].resumeId, null);
+    assert.ok(result.stage);
+    assert.equal(result.stage.stage, "screening");
+
+    // Verify DB/repo state
+    const fetchedResumes = repo.listResumesByCandidateId(result.candidate.id);
+    assert.equal(fetchedResumes.length, 0);
+
+    const fetchedSkills = repo.listCandidateSkills(result.candidate.id);
+    assert.equal(fetchedSkills.length, 1);
+    assert.equal(fetchedSkills[0].resumeId, null);
+
+    const fetchedStages = repo.listRecruitmentStages(result.candidate.id);
+    assert.equal(fetchedStages.length, 1);
+  });
 }

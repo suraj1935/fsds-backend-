@@ -1127,11 +1127,14 @@ class SqliteTalentRepository extends ITalentRepository {
         savedCandidate = repo.createCandidate(candidate, auditActor);
       }
 
-      // Create Resume linked to candidate
-      const resumeRecord = repo.createResume({
-        ...resume,
-        candidateId: savedCandidate.id,
-      }, auditActor);
+      // Create Resume linked to candidate if provided
+      let resumeRecord = null;
+      if (resume) {
+        resumeRecord = repo.createResume({
+          ...resume,
+          candidateId: savedCandidate.id,
+        }, auditActor);
+      }
 
       // Create CandidateSkills linked to candidate and resume
       const savedSkills = [];
@@ -1139,7 +1142,7 @@ class SqliteTalentRepository extends ITalentRepository {
         const s = repo.createCandidateSkill({
           ...skill,
           candidateId: savedCandidate.id,
-          resumeId: resumeRecord.id,
+          resumeId: resumeRecord ? resumeRecord.id : null,
         }, auditActor);
         savedSkills.push(s);
       }
