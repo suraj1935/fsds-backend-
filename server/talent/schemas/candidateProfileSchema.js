@@ -3,11 +3,13 @@
  * Decoupled candidate representation consumed by the matching engine.
  */
 
+const { normalizeEmail, normalizePhone } = require("../utils/normalizers");
+
 const CANDIDATE_PROFILE_VERSION = "1.0";
 const EVIDENCE_LEVELS = ["mentioned", "shown_in_project", "verified_by_recruiter"];
 
 const CandidateProfileSchema_v1 = {
-  $id: "https://fsdss.com/schemas/talent/CandidateProfile_v1.0.json",
+  $id: "urn:fsds:talent:CandidateProfile:1.0",
   type: "object",
   required: [
     "schemaVersion",
@@ -24,7 +26,6 @@ const CandidateProfileSchema_v1 = {
     fullName: { type: "string", minLength: 1, maxLength: 200 },
     contact: {
       type: "object",
-      required: ["email"],
       properties: {
         email: { type: "string" },
         normalizedEmail: { type: "string" },
@@ -84,6 +85,7 @@ const CandidateProfileSchema_v1 = {
 
 /**
  * Validates a candidate profile object against v1.0 specifications.
+ * Enforces that at least one of normalized email or normalized phone is provided.
  * Returns { ok: true, value } or { ok: false, errors: string[] }
  */
 function validateCandidateProfile(profile) {
@@ -107,8 +109,10 @@ function validateCandidateProfile(profile) {
   if (!profile.contact || typeof profile.contact !== "object") {
     errors.push("contact object is required.");
   } else {
-    if (!profile.contact.email || typeof profile.contact.email !== "string") {
-      errors.push("contact.email is required.");
+    const normEmail = profile.contact.normalizedEmail || normalizeEmail(profile.contact.email);
+    const normPhone = profile.contact.normalizedPhone || normalizePhone(profile.contact.phone);
+    if (!normEmail && !normPhone) {
+      errors.push("contact must include at least one valid normalized email or phone number.");
     }
   }
 

@@ -43,13 +43,13 @@ fsds-website (2)/fsds-website/
 
 ## Data Entities (Seven Entities + Audit Log)
 All entities carry unique IDs (`crypto.randomUUID()`) and ISO `createdAt` / `updatedAt` timestamps:
-1. **Candidates**: Core profile, contact info, normalized email/phone, current title, experience.
+1. **Candidates**: Core profile, contact info (requires at least one normalized email or phone), current title, experience.
 2. **Resumes**: Uploaded file metadata, SHA-256 hash, extracted text, extraction history, processing status.
-3. **Jobs**: Built on opening fields plus mandatory/preferred skills, min/max experience, education, priority.
+3. **Jobs**: Built on opening fields plus mandatory/preferred skills, min/max experience (number or null), education, priority.
 4. **CandidateSkills**: Extracted skills with evidence level (`mentioned`, `shown_in_project`, `verified_by_recruiter`) and source location.
 5. **MatchResults**: Candidate-to-Job score breakdown, matched skills, missing mandatory skills, evidence, concerns, matcher version.
 6. **RecruitmentStages**: Stage history (`screening`, `shortlisted`, `interview`, `offer`, `joined`, `rejected`).
-7. **RecruiterReviews**: Human decisions (`shortlist`, `reject`, `hire`), mandatory reasons, reviewer identity, timestamp.
+7. **RecruiterReviews**: Human decisions (`shortlist`, `reject`, `hold`, `hire`), mandatory reason for reject and hold (training labels, optional for shortlist/hire), reviewer identity, timestamp.
 - **AuditLog**: Immutable ledger of changes (entity type, entity ID, action, diff, actor, timestamp).
 
 ## Strict Privacy & Compliance Rules

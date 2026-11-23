@@ -10,14 +10,13 @@ const WORK_MODES = ["", "Onsite", "Hybrid", "Remote"];
 const JOB_TYPES = ["", "Full time", "Contract", "Contract to hire", "Part time", "Internship"];
 
 const JobRequirementProfileSchema_v1 = {
-  $id: "https://fsdss.com/schemas/talent/JobRequirementProfile_v1.0.json",
+  $id: "urn:fsds:talent:JobRequirementProfile:1.0",
   type: "object",
   required: [
     "schemaVersion",
     "jobId",
     "title",
     "mandatorySkills",
-    "minimumExperience",
     "status",
     "lastUpdatedAt"
   ],
@@ -33,13 +32,18 @@ const JobRequirementProfileSchema_v1 = {
       type: "array",
       items: { type: "string", maxLength: 100 }
     },
-    experience: {
-      type: "object",
-      properties: {
-        raw: { type: "string" },
-        minimumYears: { type: "number", minimum: 0 },
-        maximumYears: { type: "number", minimum: 0 }
-      }
+    experienceText: { type: "string", maxLength: 200 },
+    minimumExperience: {
+      oneOf: [
+        { type: "number", minimum: 0 },
+        { type: "null" }
+      ]
+    },
+    maximumExperience: {
+      oneOf: [
+        { type: "number", minimum: 0 },
+        { type: "null" }
+      ]
     },
     mandatorySkills: {
       type: "array",
@@ -78,6 +82,7 @@ const JobRequirementProfileSchema_v1 = {
 
 /**
  * Validates a job requirement profile object against v1.0 specifications.
+ * Supports numeric minimum/maximum experience (0 or more) or null (unknown).
  * Returns { ok: true, value } or { ok: false, errors: string[] }
  */
 function validateJobRequirementProfile(profile) {
@@ -102,8 +107,31 @@ function validateJobRequirementProfile(profile) {
     errors.push("mandatorySkills must be an array of strings.");
   }
 
-  if (profile.minimumExperience !== undefined && (typeof profile.minimumExperience !== "number" || isNaN(profile.minimumExperience) || profile.minimumExperience < 0)) {
-    errors.push("minimumExperience must be a non-negative number.");
+  // minimumExperience: number (>= 0) or null
+  if (profile.minimumExperience !== undefined && profile.minimumExperience !== null) {
+    if (typeof profile.minimumExperience !== "number" || isNaN(profile.minimumExperience) || profile.minimumExperience < 0) {
+      errors.push("minimumExperience must be a non-negative number or null (unknown).");
+    }
+  }
+
+  // maximumExperience: number (>= 0) or null
+  if (profile.maximumExperience !== undefined && profile.maximumExperience !== null) {
+    if (typeof profile.maximumExperience !== "number" || isNaN(profile.maximumExperience) || profile.maximumExperience < 0) {
+      errors.push("maximumExperience must be a non-negative number or null (unknown).");
+    }
+  }
+
+  // If both are numbers, max cannot be less than min
+  if (
+    typeof profile.minimumExperience === "number" &&
+    typeof profile.maximumExperience === "number" &&
+    profile.maximumExperience < profile.minimumExperience
+  ) {
+    errors.push("maximumExperience cannot be less than minimumExperience.");
+  }
+
+  if (profile.experienceText !== undefined && typeof profile.experienceText !== "string") {
+    errors.push("experienceText must be a string.");
   }
 
   if (profile.jobPriority && !JOB_PRIORITIES.includes(profile.jobPriority)) {

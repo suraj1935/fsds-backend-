@@ -21,7 +21,7 @@ const RECRUITMENT_STAGES = [
   "rejected"
 ];
 
-const RECRUITER_DECISIONS = ["shortlist", "reject", "hire"];
+const RECRUITER_DECISIONS = ["shortlist", "reject", "hold", "hire"];
 const SKILL_EVIDENCE_LEVELS = ["mentioned", "shown_in_project", "verified_by_recruiter"];
 
 // Helper for validating ISO 8601 strings
@@ -33,15 +33,27 @@ function isIsoDate(str) {
 
 /**
  * 1. Candidate Entity Validator
+ * Requires at least one normalized email or normalized phone for deduplication.
  */
 function validateCandidateEntity(entity) {
   const errors = [];
   if (!entity || typeof entity !== "object") return { ok: false, errors: ["Candidate must be an object."] };
 
-  if (!entity.id || typeof entity.id !== "string") errors.push("Candidate id is required.");
+  if (!entity.id || typeof entity.id !== "string" || !entity.id.trim()) errors.push("Candidate id is required.");
   if (!entity.name || typeof entity.name !== "string" || !entity.name.trim()) errors.push("Candidate name is required.");
-  if (!entity.email || typeof entity.email !== "string" || !entity.email.trim()) errors.push("Candidate email is required.");
-  if (!entity.normalizedEmail || typeof entity.normalizedEmail !== "string") errors.push("Candidate normalizedEmail is required.");
+
+  const hasEmail = Boolean(entity.email && typeof entity.email === "string" && entity.email.trim());
+  const hasPhone = Boolean(entity.phone && typeof entity.phone === "string" && entity.phone.trim());
+  if (!hasEmail && !hasPhone) {
+    errors.push("Candidate must have at least one of email or phone.");
+  }
+
+  const hasNormEmail = Boolean(entity.normalizedEmail && typeof entity.normalizedEmail === "string" && entity.normalizedEmail.trim());
+  const hasNormPhone = Boolean(entity.normalizedPhone && typeof entity.normalizedPhone === "string" && entity.normalizedPhone.trim());
+  if (!hasNormEmail && !hasNormPhone) {
+    errors.push("Candidate must have at least one valid normalizedEmail or normalizedPhone.");
+  }
+
   if (!isIsoDate(entity.createdAt)) errors.push("Candidate createdAt must be a valid ISO date.");
   if (!isIsoDate(entity.updatedAt)) errors.push("Candidate updatedAt must be a valid ISO date.");
 
@@ -55,10 +67,10 @@ function validateResumeEntity(entity) {
   const errors = [];
   if (!entity || typeof entity !== "object") return { ok: false, errors: ["Resume must be an object."] };
 
-  if (!entity.id || typeof entity.id !== "string") errors.push("Resume id is required.");
-  if (!entity.candidateId || typeof entity.candidateId !== "string") errors.push("Resume candidateId is required.");
-  if (!entity.originalFilename || typeof entity.originalFilename !== "string") errors.push("Resume originalFilename is required.");
-  if (!entity.storagePath || typeof entity.storagePath !== "string") errors.push("Resume storagePath is required.");
+  if (!entity.id || typeof entity.id !== "string" || !entity.id.trim()) errors.push("Resume id is required.");
+  if (!entity.candidateId || typeof entity.candidateId !== "string" || !entity.candidateId.trim()) errors.push("Resume candidateId is required.");
+  if (!entity.originalFilename || typeof entity.originalFilename !== "string" || !entity.originalFilename.trim()) errors.push("Resume originalFilename is required.");
+  if (!entity.storagePath || typeof entity.storagePath !== "string" || !entity.storagePath.trim()) errors.push("Resume storagePath is required.");
   if (!entity.sha256 || typeof entity.sha256 !== "string" || entity.sha256.length !== 64) errors.push("Resume sha256 hash must be 64 characters.");
   if (!RESUME_PROCESSING_STATUSES.includes(entity.processingStatus)) {
     errors.push(`Resume processingStatus must be one of: ${RESUME_PROCESSING_STATUSES.join(", ")}.`);
@@ -77,11 +89,16 @@ function validateJobEntity(entity) {
   const errors = [];
   if (!entity || typeof entity !== "object") return { ok: false, errors: ["Job must be an object."] };
 
-  if (!entity.id || typeof entity.id !== "string") errors.push("Job id is required.");
+  if (!entity.id || typeof entity.id !== "string" || !entity.id.trim()) errors.push("Job id is required.");
   if (!entity.title || typeof entity.title !== "string" || !entity.title.trim()) errors.push("Job title is required.");
   if (!Array.isArray(entity.mandatorySkills)) errors.push("Job mandatorySkills must be an array.");
   if (!Array.isArray(entity.preferredSkills)) errors.push("Job preferredSkills must be an array.");
-  if (entity.minimumExperience !== undefined && typeof entity.minimumExperience !== "number") errors.push("Job minimumExperience must be a number.");
+  if (entity.minimumExperience !== undefined && entity.minimumExperience !== null && typeof entity.minimumExperience !== "number") {
+    errors.push("Job minimumExperience must be a number or null.");
+  }
+  if (entity.maximumExperience !== undefined && entity.maximumExperience !== null && typeof entity.maximumExperience !== "number") {
+    errors.push("Job maximumExperience must be a number or null.");
+  }
   if (!isIsoDate(entity.lastUpdatedAt)) errors.push("Job lastUpdatedAt must be a valid ISO date.");
   if (!isIsoDate(entity.createdAt)) errors.push("Job createdAt must be a valid ISO date.");
   if (!isIsoDate(entity.updatedAt)) errors.push("Job updatedAt must be a valid ISO date.");
@@ -96,8 +113,8 @@ function validateCandidateSkillEntity(entity) {
   const errors = [];
   if (!entity || typeof entity !== "object") return { ok: false, errors: ["CandidateSkill must be an object."] };
 
-  if (!entity.id || typeof entity.id !== "string") errors.push("CandidateSkill id is required.");
-  if (!entity.candidateId || typeof entity.candidateId !== "string") errors.push("CandidateSkill candidateId is required.");
+  if (!entity.id || typeof entity.id !== "string" || !entity.id.trim()) errors.push("CandidateSkill id is required.");
+  if (!entity.candidateId || typeof entity.candidateId !== "string" || !entity.candidateId.trim()) errors.push("CandidateSkill candidateId is required.");
   if (!entity.skill || typeof entity.skill !== "string" || !entity.skill.trim()) errors.push("CandidateSkill skill name is required.");
   if (!SKILL_EVIDENCE_LEVELS.includes(entity.levelOfEvidence)) {
     errors.push(`CandidateSkill levelOfEvidence must be one of: ${SKILL_EVIDENCE_LEVELS.join(", ")}.`);
@@ -115,16 +132,16 @@ function validateMatchResultEntity(entity) {
   const errors = [];
   if (!entity || typeof entity !== "object") return { ok: false, errors: ["MatchResult must be an object."] };
 
-  if (!entity.id || typeof entity.id !== "string") errors.push("MatchResult id is required.");
-  if (!entity.candidateId || typeof entity.candidateId !== "string") errors.push("MatchResult candidateId is required.");
-  if (!entity.jobId || typeof entity.jobId !== "string") errors.push("MatchResult jobId is required.");
+  if (!entity.id || typeof entity.id !== "string" || !entity.id.trim()) errors.push("MatchResult id is required.");
+  if (!entity.candidateId || typeof entity.candidateId !== "string" || !entity.candidateId.trim()) errors.push("MatchResult candidateId is required.");
+  if (!entity.jobId || typeof entity.jobId !== "string" || !entity.jobId.trim()) errors.push("MatchResult jobId is required.");
   if (typeof entity.overallScore !== "number" || entity.overallScore < 0 || entity.overallScore > 100) {
     errors.push("MatchResult overallScore must be a number between 0 and 100.");
   }
   if (!entity.scoreBreakdown || typeof entity.scoreBreakdown !== "object") errors.push("MatchResult scoreBreakdown must be an object.");
   if (!Array.isArray(entity.matchedSkills)) errors.push("MatchResult matchedSkills must be an array.");
   if (!Array.isArray(entity.missingMandatorySkills)) errors.push("MatchResult missingMandatorySkills must be an array.");
-  if (!entity.matcherVersion || typeof entity.matcherVersion !== "string") errors.push("MatchResult matcherVersion is required.");
+  if (!entity.matcherVersion || typeof entity.matcherVersion !== "string" || !entity.matcherVersion.trim()) errors.push("MatchResult matcherVersion is required.");
   if (!isIsoDate(entity.createdAt)) errors.push("MatchResult createdAt must be a valid ISO date.");
 
   return errors.length ? { ok: false, errors } : { ok: true, value: entity };
@@ -137,8 +154,8 @@ function validateRecruitmentStageEntity(entity) {
   const errors = [];
   if (!entity || typeof entity !== "object") return { ok: false, errors: ["RecruitmentStage must be an object."] };
 
-  if (!entity.id || typeof entity.id !== "string") errors.push("RecruitmentStage id is required.");
-  if (!entity.candidateId || typeof entity.candidateId !== "string") errors.push("RecruitmentStage candidateId is required.");
+  if (!entity.id || typeof entity.id !== "string" || !entity.id.trim()) errors.push("RecruitmentStage id is required.");
+  if (!entity.candidateId || typeof entity.candidateId !== "string" || !entity.candidateId.trim()) errors.push("RecruitmentStage candidateId is required.");
   if (!RECRUITMENT_STAGES.includes(entity.stage)) {
     errors.push(`RecruitmentStage stage must be one of: ${RECRUITMENT_STAGES.join(", ")}.`);
   }
@@ -150,20 +167,25 @@ function validateRecruitmentStageEntity(entity) {
 
 /**
  * 7. RecruiterReview Entity Validator
- * NOTE: Every decision requires a non-empty reason because these serve as future training labels.
+ * NOTE: Reason is mandatory for 'reject' and 'hold' (training labels), and optional for other decisions.
  */
 function validateRecruiterReviewEntity(entity) {
   const errors = [];
   if (!entity || typeof entity !== "object") return { ok: false, errors: ["RecruiterReview must be an object."] };
 
-  if (!entity.id || typeof entity.id !== "string") errors.push("RecruiterReview id is required.");
-  if (!entity.candidateId || typeof entity.candidateId !== "string") errors.push("RecruiterReview candidateId is required.");
+  if (!entity.id || typeof entity.id !== "string" || !entity.id.trim()) errors.push("RecruiterReview id is required.");
+  if (!entity.candidateId || typeof entity.candidateId !== "string" || !entity.candidateId.trim()) errors.push("RecruiterReview candidateId is required.");
   if (!RECRUITER_DECISIONS.includes(entity.decision)) {
     errors.push(`RecruiterReview decision must be one of: ${RECRUITER_DECISIONS.join(", ")}.`);
   }
-  if (!entity.reason || typeof entity.reason !== "string" || !entity.reason.trim()) {
-    errors.push("RecruiterReview reason is mandatory for all recruiter decisions (training label).");
+
+  // Reason is mandatory for reject and hold
+  if (entity.decision === "reject" || entity.decision === "hold") {
+    if (!entity.reason || typeof entity.reason !== "string" || !entity.reason.trim()) {
+      errors.push(`RecruiterReview reason is mandatory for decision "${entity.decision}" (training label).`);
+    }
   }
+
   if (!entity.reviewerId || typeof entity.reviewerId !== "string" || !entity.reviewerId.trim()) {
     errors.push("RecruiterReview reviewerId is required.");
   }
@@ -180,10 +202,10 @@ function validateAuditLogEntry(entry) {
   const errors = [];
   if (!entry || typeof entry !== "object") return { ok: false, errors: ["AuditLogEntry must be an object."] };
 
-  if (!entry.id || typeof entry.id !== "string") errors.push("AuditLogEntry id is required.");
-  if (!entry.entityType || typeof entry.entityType !== "string") errors.push("AuditLogEntry entityType is required.");
-  if (!entry.entityId || typeof entry.entityId !== "string") errors.push("AuditLogEntry entityId is required.");
-  if (!entry.action || typeof entry.action !== "string") errors.push("AuditLogEntry action is required.");
+  if (!entry.id || typeof entry.id !== "string" || !entry.id.trim()) errors.push("AuditLogEntry id is required.");
+  if (!entry.entityType || typeof entry.entityType !== "string" || !entry.entityType.trim()) errors.push("AuditLogEntry entityType is required.");
+  if (!entry.entityId || typeof entry.entityId !== "string" || !entry.entityId.trim()) errors.push("AuditLogEntry entityId is required.");
+  if (!entry.action || typeof entry.action !== "string" || !entry.action.trim()) errors.push("AuditLogEntry action is required.");
   if (!isIsoDate(entry.timestamp)) errors.push("AuditLogEntry timestamp must be a valid ISO date.");
 
   return errors.length ? { ok: false, errors } : { ok: true, value: entry };

@@ -56,6 +56,7 @@ erDiagram
         string title
         string summary
         string experience
+        string experienceText
         number minimumExperience
         number maximumExperience
         json locations
@@ -138,7 +139,7 @@ erDiagram
 - **1 Candidate -> Many CandidateSkills**: Skills extracted across resumes with granular evidence levels (`mentioned`, `shown_in_project`, `verified_by_recruiter`).
 - **1 Candidate -> Many MatchResults**: Evaluated against multiple open job requisitions across different matcher versions.
 - **1 Candidate -> Many RecruitmentStages**: Complete stage lifecycle tracking (`screening` -> `shortlisted` -> `interview` -> `offer` -> `joined` / `rejected`).
-- **1 Candidate -> Many RecruiterReviews**: Human decisions recorded per job application with mandatory reasons (serving as benchmark training labels for future model fine-tuning).
+- **1 Candidate -> Many RecruiterReviews**: Human decisions recorded per job application with mandatory reasons for reject and hold (serving as benchmark training labels for future model fine-tuning) and optional reasons for shortlist and hire.
 - **1 Entity -> Many AuditLog entries**: Append-only change history recording every mutation.
 
 ---
@@ -186,8 +187,8 @@ flowchart TD
 
     subgraph Dashboard["5. Recruiter Review & Decision Capture"]
         V --> W[Admin API: /api/admin/talent/]
-        W --> X[Human Recruiter Decision: Shortlist / Reject / Interview]
-        X --> Y[Capture RecruiterReview with Mandatory Reason - Training Labels]
+        W --> X[Human Recruiter Decision: Shortlist / Reject / Hold / Hire]
+        X --> Y[Capture RecruiterReview: Mandatory Reason for Reject/Hold - Training Labels]
         Y --> Z[Append AuditLog & Update RecruitmentStage]
     end
 ```
@@ -206,4 +207,4 @@ flowchart TD
 3. **Strict Human-in-the-Loop**:
    - Algorithms produce scores, matched evidence, and identified concerns.
    - No applicant is ever rejected automatically.
-   - Recruiter review records require an explicit reason string, establishing the gold-standard supervised dataset for subsequent iterations.
+   - Recruiter review records require an explicit reason string for reject and hold decisions, establishing the gold-standard supervised dataset for subsequent iterations.

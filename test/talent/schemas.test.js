@@ -7,7 +7,9 @@ const {
 } = require("../../server/talent/utils/normalizers");
 
 const {
+  CandidateProfileSchema_v1,
   validateCandidateProfile,
+  JobRequirementProfileSchema_v1,
   validateJobRequirementProfile,
   validateCandidateEntity,
   validateResumeEntity,
@@ -21,235 +23,326 @@ const {
 
 test("Normalizers - normalizeEmail", () => {
   assert.equal(normalizeEmail("  Candidate.Test@Gmail.COM  "), "candidate.test@gmail.com");
+  assert.equal(normalizeEmail("user@domain.co.in"), "user@domain.co.in");
   assert.equal(normalizeEmail("invalid-email"), "");
+  assert.equal(normalizeEmail("@missing-user.com"), "");
   assert.equal(normalizeEmail(""), "");
   assert.equal(normalizeEmail(null), "");
+  assert.equal(normalizeEmail(undefined), "");
 });
 
-test("Normalizers - normalizePhone (India-first)", () => {
-  // 10 digits mobile
-  assert.equal(normalizePhone("9876543210"), "+919876543210");
-  assert.equal(normalizePhone("  98765-43210  "), "+919876543210");
-  // 11 digits with leading 0
-  assert.equal(normalizePhone("09876543210"), "+919876543210");
-  // 12 digits with 91
-  assert.equal(normalizePhone("919876543210"), "+919876543210");
-  // With +91
-  assert.equal(normalizePhone("+91 98765 43210"), "+919876543210");
-  // Other international formats
-  assert.equal(normalizePhone("+1 (555) 019-2834"), "+15550192834");
-  // Invalid
-  assert.equal(normalizePhone("123"), "");
-  assert.equal(normalizePhone(null), "");
+test("Normalizers - normalizePhone (Strict Table-Driven Test)", () => {
+  const table = [
+    // Expected to normalize to +919876543210
+    { input: "9876543210", expected: "+919876543210" },
+    { input: "+91 98765-43210", expected: "+919876543210" },
+    { input: "09876543210", expected: "+919876543210" },
+    { input: "919876543210", expected: "+919876543210" },
+    { input: "+919876543210", expected: "+919876543210" },
+
+    // Expected to remain unchanged
+    { input: "+14155552671", expected: "+14155552671" },
+
+    // Expected to return "" (never guess, reject invalid/unsupported)
+    { input: "1234567890", expected: "" },
+    { input: "5876543210", expected: "" },
+    { input: "98765", expected: "" },
+    { input: "2233445", expected: "" },
+    { input: "22334455", expected: "" },
+    { input: "abcdefghij", expected: "" },
+    { input: "", expected: "" },
+    { input: null, expected: "" },
+    { input: undefined, expected: "" },
+    { input: "+1234", expected: "" },
+    { input: "+1234567890123456", expected: "" } // > 15 digits
+  ];
+
+  for (const { input, expected } of table) {
+    const actual = normalizePhone(input);
+    assert.equal(actual, expected, `Failed for input: ${JSON.stringify(input)}`);
+  }
 });
 
-test("CandidateProfile_v1.0 Validation", () => {
-  const validProfile = {
+test("Neutral Schema $id Identifiers", () => {
+  assert.equal(CandidateProfileSchema_v1.$id, "urn:fsds:talent:CandidateProfile:1.0");
+  assert.equal(JobRequirementProfileSchema_v1.$id, "urn:fsds:talent:JobRequirementProfile:1.0");
+});
+
+test("CandidateProfile_v1.0 - Flexible Contact (Email-Only, Phone-Only, Neither)", () => {
+  const base = {
     schemaVersion: "1.0",
-    candidateId: "c-12345",
+    candidateId: "c-100",
     fullName: "Aarav Sharma",
-    contact: {
-      email: "aarav@example.com",
-      normalizedEmail: "aarav@example.com",
-      phone: "+919876543210",
-      normalizedPhone: "+919876543210",
-      location: "Bengaluru, India"
-    },
-    headline: "Senior Backend Engineer",
-    summary: "Experienced in Node.js and distributed systems.",
-    totalExperienceYears: 5.5,
-    skills: [
-      { name: "Node.js", evidenceLevel: "verified_by_recruiter", context: "5 years building microservices" },
-      { name: "SQLite", evidenceLevel: "shown_in_project", context: "Built local storage engine" }
-    ],
-    experience: [
-      { title: "Backend Lead", company: "TechCorp", duration: "2021-Present", description: "Led core API team" }
-    ],
-    education: [
-      { degree: "B.Tech in Computer Science", institution: "VTU", year: "2019" }
-    ],
-    certifications: ["AWS Certified Solutions Architect"],
+    headline: "Backend Developer",
+    skills: [{ name: "Node.js", evidenceLevel: "mentioned" }],
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString()
   };
 
-  const res = validateCandidateProfile(validProfile);
-  assert.equal(res.ok, true);
-
-  // Invalid cases
-  const badVersion = { ...validProfile, schemaVersion: "2.0" };
-  assert.equal(validateCandidateProfile(badVersion).ok, false);
-
-  const missingSkills = { ...validProfile, skills: "not-an-array" };
-  assert.equal(validateCandidateProfile(missingSkills).ok, false);
-
-  const invalidEvidence = {
-    ...validProfile,
-    skills: [{ name: "Java", evidenceLevel: "unsupported_level" }]
+  // 1. Email-only: valid
+  const emailOnly = {
+    ...base,
+    contact: { email: "aarav@example.com", normalizedEmail: "aarav@example.com" }
   };
-  assert.equal(validateCandidateProfile(invalidEvidence).ok, false);
+  assert.equal(validateCandidateProfile(emailOnly).ok, true);
+
+  // 2. Phone-only: valid
+  const phoneOnly = {
+    ...base,
+    contact: { phone: "9876543210", normalizedPhone: "+919876543210" }
+  };
+  assert.equal(validateCandidateProfile(phoneOnly).ok, true);
+
+  // 3. Both email and phone: valid
+  const both = {
+    ...base,
+    contact: {
+      email: "aarav@example.com",
+      normalizedEmail: "aarav@example.com",
+      phone: "9876543210",
+      normalizedPhone: "+919876543210"
+    }
+  };
+  assert.equal(validateCandidateProfile(both).ok, true);
+
+  // 4. Neither email nor phone (or unnormalizable): rejected
+  const neither = {
+    ...base,
+    contact: { email: "bad-email", phone: "12345" }
+  };
+  const resNeither = validateCandidateProfile(neither);
+  assert.equal(resNeither.ok, false);
+  assert.match(resNeither.errors[0], /valid normalized email or phone/);
 });
 
-test("JobRequirementProfile_v1.0 Validation", () => {
-  const validJob = {
+test("JobRequirementProfile_v1.0 - Experience Bounds (0, Number, Null, experienceText)", () => {
+  const base = {
     schemaVersion: "1.0",
-    jobId: "j-98765",
-    title: "Senior Node.js Engineer",
-    summary: "Build high-throughput APIs for digital enterprise clients.",
-    category: "data-ai",
-    jobType: "Full time",
-    workMode: "Hybrid",
-    locations: ["Bengaluru", "Remote"],
-    experience: {
-      raw: "4-7 years",
-      minimumYears: 4,
-      maximumYears: 7
-    },
-    minimumExperience: 4,
-    mandatorySkills: ["Node.js", "Express", "SQL"],
-    preferredSkills: ["Docker", "TypeScript"],
-    allSkills: ["Node.js", "Express", "SQL", "Docker", "TypeScript"],
-    educationRequirements: ["Bachelor's in Engineering or related"],
-    certifications: [],
-    roleResponsibilities: ["Design RESTful APIs", "Maintain candidate matching engines"],
-    jobPriority: "high",
+    jobId: "j-200",
+    title: "Salesforce Marketing Cloud Lead",
+    mandatorySkills: ["Salesforce", "Pardot"],
     status: "open",
-    keywords: ["node", "express", "backend"],
-    createdAt: new Date().toISOString(),
     lastUpdatedAt: new Date().toISOString()
   };
 
-  const res = validateJobRequirementProfile(validJob);
-  assert.equal(res.ok, true);
+  // 1. Zero experience (no experience required): valid
+  const zeroExp = { ...base, minimumExperience: 0, maximumExperience: 2 };
+  assert.equal(validateJobRequirementProfile(zeroExp).ok, true);
 
-  // Invalid cases
-  const missingMandatory = { ...validJob, mandatorySkills: null };
-  assert.equal(validateJobRequirementProfile(missingMandatory).ok, false);
+  // 2. Specific range with experienceText: valid
+  const rangeExp = {
+    ...base,
+    minimumExperience: 4,
+    maximumExperience: 7,
+    experienceText: "4+ years Pardot and Marketing Cloud"
+  };
+  assert.equal(validateJobRequirementProfile(rangeExp).ok, true);
 
-  const badPriority = { ...validJob, jobPriority: "critical_unknown" };
-  assert.equal(validateJobRequirementProfile(badPriority).ok, false);
+  // 3. Null experience (unknown): valid
+  const nullExp = {
+    ...base,
+    minimumExperience: null,
+    maximumExperience: null,
+    experienceText: "Experience not specified"
+  };
+  assert.equal(validateJobRequirementProfile(nullExp).ok, true);
+
+  // 4. Invalid negative experience: rejected
+  const negativeExp = { ...base, minimumExperience: -1 };
+  assert.equal(validateJobRequirementProfile(negativeExp).ok, false);
+
+  // 5. Invalid max < min: rejected
+  const invertedExp = { ...base, minimumExperience: 5, maximumExperience: 3 };
+  assert.equal(validateJobRequirementProfile(invertedExp).ok, false);
 });
 
-test("Core Entities Validation", () => {
+test("Schema and Validator Agreement on Required Fields", () => {
   const now = new Date().toISOString();
 
-  // 1. Candidate
-  const candidate = {
-    id: "cand-1",
-    name: "Priya Patel",
-    email: "priya@example.com",
-    normalizedEmail: "priya@example.com",
-    phone: "+919876543211",
-    normalizedPhone: "+919876543211",
+  // Test CandidateProfileSchema_v1
+  const validCandidateProfile = {
+    schemaVersion: "1.0",
+    candidateId: "cand-test",
+    fullName: "Priya Rao",
+    contact: { normalizedEmail: "priya@example.com" },
+    skills: [{ name: "Java", evidenceLevel: "shown_in_project" }],
     createdAt: now,
     updatedAt: now
   };
-  assert.equal(validateCandidateEntity(candidate).ok, true);
-  assert.equal(validateCandidateEntity({ ...candidate, email: "" }).ok, false);
+  assert.equal(validateCandidateProfile(validCandidateProfile).ok, true);
 
-  // 2. Resume
-  const resume = {
-    id: "res-1",
-    candidateId: "cand-1",
+  for (const field of CandidateProfileSchema_v1.required) {
+    const copy = { ...validCandidateProfile };
+    delete copy[field];
+    const res = validateCandidateProfile(copy);
+    assert.equal(res.ok, false, `CandidateProfile validator should reject when required field "${field}" is missing`);
+  }
+
+  // Test JobRequirementProfileSchema_v1
+  const validJobProfile = {
+    schemaVersion: "1.0",
+    jobId: "job-test",
+    title: "DevOps Engineer",
+    mandatorySkills: ["Kubernetes", "Terraform"],
+    status: "open",
+    lastUpdatedAt: now
+  };
+  assert.equal(validateJobRequirementProfile(validJobProfile).ok, true);
+
+  for (const field of JobRequirementProfileSchema_v1.required) {
+    const copy = { ...validJobProfile };
+    delete copy[field];
+    const res = validateJobRequirementProfile(copy);
+    assert.equal(res.ok, false, `JobRequirementProfile validator should reject when required field "${field}" is missing`);
+  }
+});
+
+test("Entity Validators - 1 Accepting and >=2 Rejecting Cases Per Entity", () => {
+  const now = new Date().toISOString();
+
+  // 1. Candidate Entity
+  const candValid = {
+    id: "c-1",
+    name: "Rohan Varma",
+    email: "rohan@example.com",
+    normalizedEmail: "rohan@example.com",
+    createdAt: now,
+    updatedAt: now
+  };
+  assert.equal(validateCandidateEntity(candValid).ok, true);
+  // Rejection 1: missing id
+  assert.equal(validateCandidateEntity({ ...candValid, id: "" }).ok, false);
+  // Rejection 2: missing both email and phone
+  assert.equal(validateCandidateEntity({ ...candValid, email: "", phone: "", normalizedEmail: "", normalizedPhone: "" }).ok, false);
+  // Rejection 3: invalid date
+  assert.equal(validateCandidateEntity({ ...candValid, createdAt: "bad-date" }).ok, false);
+
+  // 2. Resume Entity
+  const resumeValid = {
+    id: "r-1",
+    candidateId: "c-1",
     originalFilename: "resume.pdf",
-    safeFilename: "res-1.pdf",
-    storagePath: "leads/res-1.pdf",
-    mimeType: "application/pdf",
-    fileSizeBytes: 51200,
-    sha256: "a".repeat(64),
-    extractedText: "Sample resume text with Node.js and SQL skills",
-    extractionHistory: [{ timestamp: now, status: "Extracted", details: "Initial parse" }],
-    processingStatus: "Extracted",
+    storagePath: "leads/r-1.pdf",
+    sha256: "b".repeat(64),
+    processingStatus: "Uploaded",
+    extractionHistory: [],
     createdAt: now,
     updatedAt: now
   };
-  assert.equal(validateResumeEntity(resume).ok, true);
-  assert.equal(validateResumeEntity({ ...resume, processingStatus: "InvalidStatus" }).ok, false);
+  assert.equal(validateResumeEntity(resumeValid).ok, true);
+  // Rejection 1: invalid sha256 length
+  assert.equal(validateResumeEntity({ ...resumeValid, sha256: "short" }).ok, false);
+  // Rejection 2: invalid processingStatus
+  assert.equal(validateResumeEntity({ ...resumeValid, processingStatus: "UNKNOWN" }).ok, false);
 
-  // 3. Job
-  const job = {
-    id: "job-1",
-    title: "Full Stack Developer",
-    mandatorySkills: ["React", "Node.js"],
-    preferredSkills: ["GraphQL"],
-    minimumExperience: 3,
+  // 3. Job Entity
+  const jobValid = {
+    id: "j-1",
+    title: "Security Architect",
+    mandatorySkills: ["OAuth", "SAML"],
+    preferredSkills: ["Penetration Testing"],
+    minimumExperience: null,
+    maximumExperience: null,
     lastUpdatedAt: now,
     createdAt: now,
     updatedAt: now
   };
-  assert.equal(validateJobEntity(job).ok, true);
+  assert.equal(validateJobEntity(jobValid).ok, true);
+  // Rejection 1: missing title
+  assert.equal(validateJobEntity({ ...jobValid, title: "" }).ok, false);
+  // Rejection 2: non-array mandatorySkills
+  assert.equal(validateJobEntity({ ...jobValid, mandatorySkills: "OAuth" }).ok, false);
 
-  // 4. CandidateSkill
-  const skill = {
-    id: "sk-1",
-    candidateId: "cand-1",
-    resumeId: "res-1",
-    skill: "Node.js",
-    levelOfEvidence: "shown_in_project",
-    sourceLocation: "Projects Section",
+  // 4. CandidateSkill Entity
+  const skillValid = {
+    id: "cs-1",
+    candidateId: "c-1",
+    skill: "PostgreSQL",
+    levelOfEvidence: "verified_by_recruiter",
     createdAt: now,
     updatedAt: now
   };
-  assert.equal(validateCandidateSkillEntity(skill).ok, true);
-  assert.equal(validateCandidateSkillEntity({ ...skill, levelOfEvidence: "rumored" }).ok, false);
+  assert.equal(validateCandidateSkillEntity(skillValid).ok, true);
+  // Rejection 1: missing skill name
+  assert.equal(validateCandidateSkillEntity({ ...skillValid, skill: "" }).ok, false);
+  // Rejection 2: invalid levelOfEvidence
+  assert.equal(validateCandidateSkillEntity({ ...skillValid, levelOfEvidence: "unverified_rumor" }).ok, false);
 
-  // 5. MatchResult
-  const matchResult = {
+  // 5. MatchResult Entity
+  const matchValid = {
     id: "m-1",
-    candidateId: "cand-1",
-    jobId: "job-1",
-    overallScore: 85,
-    scoreBreakdown: { skillScore: 90, experienceScore: 80 },
-    matchedSkills: ["Node.js"],
-    missingMandatorySkills: [],
-    evidence: ["Demonstrated in project"],
-    concerns: [],
+    candidateId: "c-1",
+    jobId: "j-1",
+    overallScore: 88,
+    scoreBreakdown: { skills: 90 },
+    matchedSkills: ["OAuth"],
+    missingMandatorySkills: ["SAML"],
     matcherVersion: "baseline-tfidf-v1.0",
     createdAt: now
   };
-  assert.equal(validateMatchResultEntity(matchResult).ok, true);
+  assert.equal(validateMatchResultEntity(matchValid).ok, true);
+  // Rejection 1: score out of bounds
+  assert.equal(validateMatchResultEntity({ ...matchValid, overallScore: 105 }).ok, false);
+  // Rejection 2: missing matcherVersion
+  assert.equal(validateMatchResultEntity({ ...matchValid, matcherVersion: "" }).ok, false);
 
-  // 6. RecruitmentStage
-  const stage = {
-    id: "st-1",
-    candidateId: "cand-1",
-    jobId: "job-1",
-    stage: "shortlisted",
-    notes: "Passed resume screening",
-    createdBy: "recruiter_1",
+  // 6. RecruitmentStage Entity
+  const stageValid = {
+    id: "stg-1",
+    candidateId: "c-1",
+    jobId: "j-1",
+    stage: "interview",
     timestamp: now,
     createdAt: now
   };
-  assert.equal(validateRecruitmentStageEntity(stage).ok, true);
-  assert.equal(validateRecruitmentStageEntity({ ...stage, stage: "disqualified_unknown" }).ok, false);
+  assert.equal(validateRecruitmentStageEntity(stageValid).ok, true);
+  // Rejection 1: invalid stage enum
+  assert.equal(validateRecruitmentStageEntity({ ...stageValid, stage: "on_probation" }).ok, false);
+  // Rejection 2: invalid timestamp
+  assert.equal(validateRecruitmentStageEntity({ ...stageValid, timestamp: "invalid" }).ok, false);
 
-  // 7. RecruiterReview (Mandatory Reason Rule!)
-  const review = {
+  // 7. RecruiterReview Entity (Rules for Reason: reject/hold require reason, shortlist/hire optional)
+  const reviewBase = {
     id: "rev-1",
-    candidateId: "cand-1",
-    jobId: "job-1",
-    decision: "shortlist",
-    reason: "Strong Node.js background and relevant cloud experience",
-    notes: "Schedule technical interview round",
-    reviewerId: "lead_recruiter",
+    candidateId: "c-1",
+    jobId: "j-1",
+    reviewerId: "recruiter_lead",
     timestamp: now,
     createdAt: now
   };
-  assert.equal(validateRecruiterReviewEntity(review).ok, true);
-  // Decision without reason MUST fail
-  assert.equal(validateRecruiterReviewEntity({ ...review, reason: "" }).ok, false);
-  assert.equal(validateRecruiterReviewEntity({ ...review, reason: "   " }).ok, false);
+
+  // Accepting cases
+  assert.equal(validateRecruiterReviewEntity({ ...reviewBase, decision: "reject", reason: "Lacks required SAML experience" }).ok, true);
+  assert.equal(validateRecruiterReviewEntity({ ...reviewBase, decision: "hold", reason: "Awaiting client requisition confirmation" }).ok, true);
+  assert.equal(validateRecruiterReviewEntity({ ...reviewBase, decision: "shortlist" }).ok, true); // reason optional
+  assert.equal(validateRecruiterReviewEntity({ ...reviewBase, decision: "shortlist", reason: "Solid background" }).ok, true);
+  assert.equal(validateRecruiterReviewEntity({ ...reviewBase, decision: "hire" }).ok, true); // reason optional
+
+  // Rejecting cases
+  // Rejection 1: reject without reason
+  const resRejectNoReason = validateRecruiterReviewEntity({ ...reviewBase, decision: "reject", reason: "" });
+  assert.equal(resRejectNoReason.ok, false);
+  assert.match(resRejectNoReason.errors[0], /reason is mandatory for decision "reject"/);
+
+  // Rejection 2: hold without reason
+  const resHoldNoReason = validateRecruiterReviewEntity({ ...reviewBase, decision: "hold", reason: "   " });
+  assert.equal(resHoldNoReason.ok, false);
+  assert.match(resHoldNoReason.errors[0], /reason is mandatory for decision "hold"/);
+
+  // Rejection 3: invalid decision enum
+  assert.equal(validateRecruiterReviewEntity({ ...reviewBase, decision: "unknown_decision" }).ok, false);
 
   // 8. AuditLogEntry
-  const audit = {
+  const auditValid = {
     id: "aud-1",
-    entityType: "Candidate",
-    entityId: "cand-1",
+    entityType: "RecruiterReview",
+    entityId: "rev-1",
     action: "create",
-    changes: { name: "Priya Patel" },
-    actor: "system_intake",
     timestamp: now
   };
-  assert.equal(validateAuditLogEntry(audit).ok, true);
-  assert.equal(validateAuditLogEntry({ ...audit, action: "" }).ok, false);
+  assert.equal(validateAuditLogEntry(auditValid).ok, true);
+  // Rejection 1: missing action
+  assert.equal(validateAuditLogEntry({ ...auditValid, action: "" }).ok, false);
+  // Rejection 2: missing entityType
+  assert.equal(validateAuditLogEntry({ ...auditValid, entityType: "" }).ok, false);
 });

@@ -18,52 +18,47 @@ function normalizeEmail(email) {
 }
 
 /**
- * Normalizes a phone number (India-first E.164 formatting):
- * - Strips non-digit and non-plus characters
- * - If 10 digits starting with 6, 7, 8, or 9 -> prepends +91
- * - If 11 digits starting with 0 followed by 6-9 -> converts 0 to +91
- * - If 12 digits starting with 91 -> prepends +
- * - If starts with + -> preserves international format
- * - Returns empty string if invalid or fewer than 7 digits
+ * Normalizes a phone number (India-first, no guessing):
+ * - If starting with '+': accepted only if it has 8 to 15 digits. Otherwise returns "".
+ * - Without '+':
+ *   - 10 digits: accepted only if it starts with 6, 7, 8 or 9; returns "+91" + digits.
+ *   - 11 digits: accepted only if starting with 0 followed by 6, 7, 8 or 9; returns "+91" + digits.slice(1).
+ *   - 12 digits: accepted only if starting with 91 followed by 6, 7, 8 or 9; returns "+91" + digits.slice(2).
+ * - Anything else returns "". Never adds '+' to arbitrary 7-15 digit strings.
  */
 function normalizePhone(phone) {
   if (!phone || typeof phone !== "string") return "";
   const raw = phone.trim();
   if (!raw) return "";
 
-  // Strip all whitespace, dashes, parentheses, dots
-  let cleaned = raw.replace(/[\s\-\(\)\.]/g, "");
-
-  // If already starts with '+', keep '+' and strip any internal non-digits
-  if (cleaned.startsWith("+")) {
-    cleaned = "+" + cleaned.slice(1).replace(/\D/g, "");
-    if (cleaned.length >= 8 && cleaned.length <= 16) return cleaned;
+  // 1. Starts with '+'
+  if (raw.startsWith("+")) {
+    const digits = raw.slice(1).replace(/\D/g, "");
+    if (digits.length >= 8 && digits.length <= 15) {
+      return "+" + digits;
+    }
     return "";
   }
 
-  // Remove any remaining non-digit characters
-  const digitsOnly = cleaned.replace(/\D/g, "");
+  // 2. Without '+'
+  const digits = raw.replace(/\D/g, "");
 
-  // India 10-digit mobile check (usually starts with 6-9)
-  if (digitsOnly.length === 10) {
-    return "+91" + digitsOnly;
+  // 10-digit Indian mobile starting with 6, 7, 8, 9
+  if (/^[6-9]\d{9}$/.test(digits)) {
+    return "+91" + digits;
   }
 
-  // India 11-digit starting with 0 (e.g., 09876543210)
-  if (digitsOnly.length === 11 && digitsOnly.startsWith("0")) {
-    return "+91" + digitsOnly.slice(1);
+  // 11-digit starting with 0 followed by 6, 7, 8, 9
+  if (/^0[6-9]\d{9}$/.test(digits)) {
+    return "+91" + digits.slice(1);
   }
 
-  // India 12-digit starting with 91 (e.g., 919876543210)
-  if (digitsOnly.length === 12 && digitsOnly.startsWith("91")) {
-    return "+" + digitsOnly;
+  // 12-digit starting with 91 followed by 6, 7, 8, 9
+  if (/^91[6-9]\d{9}$/.test(digits)) {
+    return "+91" + digits.slice(2);
   }
 
-  // Fallback for general numbers with country code or standard phone
-  if (digitsOnly.length >= 7 && digitsOnly.length <= 15) {
-    return "+" + digitsOnly;
-  }
-
+  // Anything else: do not guess
   return "";
 }
 
