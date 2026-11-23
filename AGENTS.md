@@ -44,7 +44,7 @@ fsds-website (2)/fsds-website/
 └── .agents/skills/           # Agent workflow skills
 ```
 
-## Data Entities (Seven Entities + Audit Log)
+## Data Entities (Eight Entities + Audit Log)
 All entities carry unique IDs (`crypto.randomUUID()`) and ISO `createdAt` / `updatedAt` timestamps:
 1. **Candidates**: Core profile, contact info (requires at least one normalized email or phone), current title, experience.
 2. **Resumes**: Uploaded file metadata, SHA-256 hash, extracted text, extraction history, processing status.
@@ -53,6 +53,7 @@ All entities carry unique IDs (`crypto.randomUUID()`) and ISO `createdAt` / `upd
 5. **MatchResults**: Candidate-to-Job score breakdown, matched skills, missing mandatory skills, evidence, concerns, matcher version.
 6. **RecruitmentStages**: Stage history (`screening`, `shortlisted`, `interview`, `offer`, `joined`, `rejected`).
 7. **RecruiterReviews**: Human decisions (`shortlist`, `reject`, `hold`, `hire`), mandatory reason for reject and hold (training labels, optional for shortlist/hire), reviewer identity, timestamp.
+8. **Applications**: Submissions linking candidate, lead ID, source (`careers` or `chatbot`), role text, applied at timestamp, and optional job and resume IDs. Partial unique index on non-empty `lead_id`.
 - **AuditLog**: Immutable append-only ledger of changes (`entityType`, `entityId`, `action`, `changes`, `actor`, `timestamp`). `changes` stores only field names and entity IDs, never personal data values.
 
 ## Strict Privacy & Compliance Rules
@@ -64,12 +65,12 @@ All entities carry unique IDs (`crypto.randomUUID()`) and ISO `createdAt` / `upd
 - **Restricted Access**: Resume files and contact details are accessible only by authenticated admins with Bearer `ADMIN_KEY`.
 
 ## Strict Behavioral Rules
-- **Schema Migration Freeze**: `001_init.sql` is permanently frozen. All future database schema changes must be added as `002_*.sql` and subsequent numbered migration scripts.
+- **Schema Migration Freeze**: `001_init.sql` is permanently frozen; `002_applications.sql` adds the `applications` table. All future database schema changes must be added as `003_*.sql` and subsequent numbered migration scripts.
 - **No Automated Rejection**: A human recruiter makes all final hiring decisions. Nothing is ever rejected automatically.
 - **Unverified Skill Default**: Skills parsed from resumes default to `mentioned` or `shown_in_project`. Only a recruiter can mark a skill `verified_by_recruiter`.
 - **Deduplication Boundary & Conflict Detection**: Candidates are merged only by normalized email or normalized phone. Email and phone are looked up separately in `saveIntakeApplication`. If an incoming application has an email matching candidate A and a phone matching candidate B, it is flagged as a `conflict`, no modifications are made, and an audit entry is written.
-- **Intake Hook Isolation**: Only `topic === "Jobs"` leads reach talent code. Resources and Projects leads must NEVER reach talent code.
-- **Resume Deduplication**: Same SHA-256 for the same candidate produces no second resume row (logs `duplicate_resume_ignored`). Same SHA-256 for different candidates never merges them (logs `duplicate_hash_different_candidate` with both candidate IDs).
+- **Intake Hook Isolation & Idempotency**: Only `topic === "Jobs"` leads reach talent code. Resources and Projects leads must NEVER reach talent code. Intake checks `findApplicationByLeadId(record.id)`; ingesting the same lead twice is a safe no-op (`already_processed`). Step 8 lead migration matches leads by `lead_id` to prevent duplicate ingestion.
+- **Resume Deduplication**: Same SHA-256 for the same candidate produces no second resume row (logs `duplicate_resume_ignored`), but still attaches a new application row. Same SHA-256 for different candidates never merges them (logs `duplicate_hash_different_candidate` with both candidate IDs).
 - **Non-Breaking Intake Hook**: The careers and chatbot hooks into talent intake execute after the HTTP response is sent, inside a safe try/catch block behind `TALENT_INTAKE_ENABLED`, so intake failures never interrupt candidate applications. Resume is optional in `saveIntakeApplication`. Format is detected via magic bytes; applicants are never rejected based on detected format. RTF and unknown formats are tagged as `Review Required`.
 
 ## Version Control & Git Rules
@@ -85,3 +86,4 @@ All entities carry unique IDs (`crypto.randomUUID()`) and ISO `createdAt` / `upd
 - **Start staging server on 3039**: `npm run start:stage`
 - **Run test suite**: `npm test`
 - **Backup talent database**: `node scripts/backup-talent-db.js`
+- **Check talent database status**: `node scripts/talent-status.js`

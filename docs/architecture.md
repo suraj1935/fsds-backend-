@@ -10,15 +10,19 @@ The FSDS Talent Intelligence platform provides a modular, privacy-preserving can
 ```mermaid
 erDiagram
     CANDIDATE ||--o{ RESUME : "has many"
+    CANDIDATE ||--o{ APPLICATION : "submits"
     CANDIDATE ||--o{ CANDIDATE_SKILL : "possesses"
     CANDIDATE ||--o{ RECRUITMENT_STAGE : "progresses through"
     CANDIDATE ||--o{ RECRUITER_REVIEW : "evaluated by"
     CANDIDATE ||--o{ MATCH_RESULT : "matched in"
+    JOB ||--o{ APPLICATION : "targets"
     JOB ||--o{ MATCH_RESULT : "targeted by"
     JOB ||--o{ RECRUITMENT_STAGE : "associates"
     JOB ||--o{ RECRUITER_REVIEW : "scoped to"
+    RESUME ||--o{ APPLICATION : "attaches"
     CANDIDATE ||--o{ AUDIT_LOG : "tracked by"
     RESUME ||--o{ AUDIT_LOG : "tracked by"
+    APPLICATION ||--o{ AUDIT_LOG : "tracked by"
 
     CANDIDATE {
         string id PK
@@ -123,6 +127,18 @@ erDiagram
         datetime createdAt
     }
 
+    APPLICATION {
+        string id PK
+        string candidateId FK
+        string leadId
+        string source
+        string roleText
+        string jobId FK
+        string resumeId FK
+        datetime appliedAt
+        datetime createdAt
+    }
+
     AUDIT_LOG {
         string id PK
         string entityType
@@ -221,8 +237,10 @@ flowchart TD
   - `PRAGMA foreign_keys = ON;` (Strict relational integrity across candidates, resumes, reviews, and stages).
 
 ### Migrations Architecture
-- Numbered migrations live in `server/talent/db/migrations/` (e.g. `001_init.sql`).
-- **Schema Migration Freeze**: `001_init.sql` is permanently frozen. All future database schema changes must go in `002_*.sql` and subsequent numbered migration scripts.
+- Numbered migrations live in `server/talent/db/migrations/`:
+  - `001_init.sql` (Permanently frozen: core schema, candidates, resumes, jobs, skills, matches, stages, reviews, audit_log, triggers, and partial unique indexes).
+  - `002_applications.sql` (Adds `applications` table, foreign keys, partial unique index on non-empty `lead_id`, and indexes on `candidate_id` and `role_text`).
+- All future database schema changes must go in `003_*.sql` and subsequent numbered migration scripts.
 - The migration runner (`server/talent/db/migrator.js`) tracks applied versions in `schema_version (version, name, applied_at, checksum)`.
 - **Integrity & Checksums**: Each migration file's SHA-256 is recorded upon application. On every run, the runner computes the SHA-256 (normalising CRLF to LF) and verifies it against the file on disk, preventing tampered or deleted files. Applied versions are checked for contiguous sequence without gaps.
 - Each migration executes within an isolated transaction.
@@ -304,8 +322,9 @@ All data access is encapsulated behind `ITalentRepository` (`server/talent/repos
   - Both normalized via `normalizeEmail` and `normalizePhone`.
   - If neither yields a non-empty normalized value, intake writes an audit entry `intake_skipped_no_contact` and stops without creating a candidate.
 - **Experience Years**: Parsed via `parseExperienceYears`: accepts plain numbers (`0`, `5`, `5.5`) or `"N years"` / `"N yrs"` / `"N+ years"`; otherwise `null`.
-- **Duplicate Resumes (Same Candidate)**: If a resume with the same SHA-256 already exists for the matching candidate, no duplicate resume row is created, and an audit entry `duplicate_resume_ignored` is recorded.
+- **Duplicate Resumes (Same Candidate)**: If a resume with the same SHA-256 already exists for the matching candidate, no duplicate resume row is created, and an audit entry `duplicate_resume_ignored` is recorded. A new application row is still created pointing to the existing resume.
 - **Duplicate Resumes (Different Candidate)**: If the same SHA-256 belongs to a different candidate, the candidates are strictly NOT merged. An audit entry `duplicate_hash_different_candidate` is recorded with both candidate IDs.
+- **Idempotent Lead Ingestion**: Before processing, intake checks `findApplicationByLeadId(record.id)`. If an application with that `lead_id` already exists, intake halts immediately with status `already_processed`, ensuring that ingesting the same lead multiple times is a safe no-op.
 - **Intake Conflict**: If an intake application contains an email matching Candidate A and a phone matching Candidate B, the lead remains in the existing lead store, an `intake_conflict` audit entry is recorded, and no candidate data is mutated.
 - **Optional Resume**: `saveIntakeApplication` supports `resume: null`, allowing careers applicants to submit profiles without an attached CV.
 
@@ -325,9 +344,9 @@ All data access is encapsulated behind `ITalentRepository` (`server/talent/repos
 - **Step 2**: Agent rules (`AGENTS.md`), architecture specifications, and workflow skills (Completed)
 - **Step 3**: Domain schemas, normalizers, and entity validators (Completed)
 - **Step 4**: Storage and repository layer with `node:sqlite`, migrations, and atomic backups (Completed & Hardened)
-- **Step 5**: Resume upload and intake hook in `server/app.js` (Multer memory storage, format detection, deduplication, non-blocking hook) (Completed)
+- **Step 5**: Resume upload, applications tracking, and intake hook in `server/app.js` (Multer memory storage, format detection, deduplication, non-blocking hook) (Completed)
 - **Step 6**: Text extraction pipeline (`pdf-parse`, `mammoth`, binary `.doc` fallback, OCR detection flag)
 - **Step 7**: Job requirement profiles and baseline matcher engine
-- **Step 8**: Idempotent migration of existing leads into candidates (with `--dry-run` flag)
+- **Step 8**: Idempotent migration of existing leads into candidates (with `--dry-run` flag; matches leads by `lead_id` to prevent duplicate ingestion of existing leads)
 - **Step 9**: Admin API endpoints and recruiter dashboard review workflow
 
