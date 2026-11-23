@@ -79,6 +79,7 @@ if (config.TALENT_INTAKE_ENABLED) {
     getRepository,
     leadsDir,
     logger: console,
+    extractionEnabled: config.TALENT_EXTRACTION_ENABLED,
   });
 }
 

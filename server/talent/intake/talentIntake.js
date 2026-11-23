@@ -76,7 +76,14 @@ function parseExperienceYears(val) {
  * Creates the Talent Intake service.
  * Ingests validated Jobs leads and optional attached resumes.
  */
-function createTalentIntake({ repository = null, getRepository = null, leadsDir = "leads", logger = console }) {
+function createTalentIntake({
+  repository = null,
+  getRepository = null,
+  leadsDir = "leads",
+  logger = console,
+  extractionEnabled = false,
+  extractionQueue = null,
+} = {}) {
   const resolveRepo = () => {
     if (repository) return repository;
     if (typeof getRepository === "function") {
@@ -285,6 +292,25 @@ function createTalentIntake({ repository = null, getRepository = null, leadsDir 
           },
           actor: "intake",
         });
+      }
+
+      // 7. Background extraction hook (behind TALENT_EXTRACTION_ENABLED)
+      if (extractionEnabled && result.status === "ok" && result.resume && result.resume.id && result.resume.processingStatus === "Uploaded") {
+        Promise.resolve().then(async () => {
+          try {
+            const { extractResumeText } = require("../extraction/extractResumeText");
+            await extractResumeText(result.resume.id, {
+              repository: repo,
+              leadsDir,
+              queue: extractionQueue,
+              actor: "intake_extraction_hook",
+            });
+          } catch (e) {
+            if (logger && logger.error) {
+              logger.error("Async resume extraction hook error:", e && e.message);
+            }
+          }
+        }).catch(() => {});
       }
 
       return result;
