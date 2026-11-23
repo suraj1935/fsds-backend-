@@ -53,9 +53,11 @@ All entities carry unique IDs (`crypto.randomUUID()`) and ISO `createdAt` / `upd
 5. **MatchResults**: Candidate-to-Job score breakdown, matched skills, missing mandatory skills, evidence, concerns, matcher version.
 6. **RecruitmentStages**: Stage history (`screening`, `shortlisted`, `interview`, `offer`, `joined`, `rejected`).
 7. **RecruiterReviews**: Human decisions (`shortlist`, `reject`, `hold`, `hire`), mandatory reason for reject and hold (training labels, optional for shortlist/hire), reviewer identity, timestamp.
-- **AuditLog**: Immutable ledger of changes (entity type, entity ID, action, diff, actor, timestamp).
+- **AuditLog**: Immutable append-only ledger of changes (`entityType`, `entityId`, `action`, `changes`, `actor`, `timestamp`). `changes` stores only field names and entity IDs, never personal data values.
 
 ## Strict Privacy & Compliance Rules
+- **No PII in Audit Logs**: `audit_log.changes` stores only field names and entity IDs — never the values of name, email, phone, resume text, or notes.
+- **Candidate Anonymisation**: `anonymiseCandidate(id, actor)` blanks name (set to "Erased"), email, phone, normalized contact fields, current title, location, resume text and filenames, while preserving entity IDs, recruitment stages, and recruiter decisions.
 - **No PII Logging**: Never log or print candidate names, phone numbers, emails, addresses, or resume text.
 - **No External Text Transmission**: Never transmit resume text or candidate profiles to external services or third-party APIs.
 - **No Secret Exposure**: Never touch, print, log, or commit `.env`.
@@ -64,7 +66,7 @@ All entities carry unique IDs (`crypto.randomUUID()`) and ISO `createdAt` / `upd
 ## Strict Behavioral Rules
 - **No Automated Rejection**: A human recruiter makes all final hiring decisions. Nothing is ever rejected automatically.
 - **Unverified Skill Default**: Skills parsed from resumes default to `mentioned` or `shown_in_project`. Only a recruiter can mark a skill `verified_by_recruiter`.
-- **Deduplication Boundary**: Candidates are merged only by normalized email or normalized phone. Identical file hashes without matching email/phone must be flagged for manual review, never merged automatically.
+- **Deduplication Boundary & Conflict Detection**: Candidates are merged only by normalized email or normalized phone. Email and phone are looked up separately in `saveIntakeApplication`. If an incoming application has an email matching candidate A and a phone matching candidate B, it is flagged as a `conflict`, no modifications are made, and an audit entry is written.
 - **Non-Breaking Intake Hook**: The careers form hook into talent intake must run inside a safe try/catch block behind a feature flag so intake failures never interrupt candidate applications.
 
 ## Version Control & Git Rules

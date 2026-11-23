@@ -235,14 +235,25 @@ All data access is encapsulated behind `ITalentRepository` (`server/talent/repos
 - Multi-row operations (such as `saveIntakeApplication`) run inside `repo.withTransaction(workFn)`.
 - If any entity validation or insert fails (e.g., candidate, resume, skills, stage), the transaction immediately rolls back 100%, leaving no partial data.
 
-### Immutability of AuditLog
+### Immutability & Privacy of AuditLog
 - Direct updates and deletions on `audit_log` are strictly blocked at the database engine level via triggers:
   - `trg_audit_log_no_update`
   - `trg_audit_log_no_delete`
 - Any attempt to execute `UPDATE` or `DELETE` on `audit_log` aborts with an error.
+- **PII Exclusion**: `audit_log.changes` stores only the names of modified fields and entity IDs (e.g. `{ fields: ['currentTitle'], entityId: '...' }`), never personal data values (such as names, emails, phone numbers, resume text, or notes).
+
+### Candidate Anonymisation & Contact Constraints
+- `anonymiseCandidate(id, actor)` blanks candidate personal fields (`name` is set to placeholder `"Erased"`, and `email`, `normalized_email`, `phone`, `normalized_phone`, `current_title`, and `location` are blanked), while blanking `extracted_text` and `original_filename` on all associated resumes.
+- Historical entity IDs, recruitment stages, and recruiter decisions are preserved for pipeline reporting and training label integrity.
+- **Contact CHECK Constraint Handling**: The database constraints `chk_candidate_contact` and `chk_candidate_norm_contact` include `name = 'Erased' OR ...`. This allows anonymised records to be completely stripped of email and phone numbers without failing table CHECK constraints or requiring synthetic/dummy email addresses.
+
+### Conflict Detection in `saveIntakeApplication`
+- Deduplication lookups for normalized email and normalized phone are executed separately.
+- If an intake application contains an email matching Candidate A and a phone matching Candidate B, the operation identifies a conflict. It halts without persisting candidate updates or resume records, writes an audit entry containing only the conflict candidate IDs, and returns `{ status: "conflict", candidateIds: [idA, idB] }`.
 
 ### Database Backups (`scripts/backup-talent-db.js`)
 - Online, non-blocking backups are performed using SQLite's native `VACUUM INTO` command.
+- Single quotes in target paths are safely escaped (`''`), supporting directory structures with apostrophes.
 - Backups are written to timestamped files in `data/talent/backups/`.
 - The backup script verifies target paths and strictly refuses to overwrite existing files.
 
