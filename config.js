@@ -14,6 +14,12 @@ try {
 const env = process.env;
 const isProd = env.NODE_ENV === "production";
 
+function parseTruthyEnv(val) {
+  if (!val) return false;
+  const s = String(val).trim().toLowerCase();
+  return s === "true" || s === "1" || s === "yes" || s === "on";
+}
+
 const config = {
   NODE_ENV: env.NODE_ENV || "development",
   PORT: Number(env.PORT) || 3039,
@@ -39,8 +45,10 @@ const config = {
   // Most language-model calls per day for answering questions (the free plan has a quota).
   LLM_DAILY_LIMIT: Number(env.LLM_DAILY_LIMIT) || 200,
   // Talent Intelligence Foundation: enables resume intake hook from Jobs leads. Default is false.
-  TALENT_INTAKE_ENABLED: env.TALENT_INTAKE_ENABLED === "true" || env.TALENT_INTAKE_ENABLED === "1",
+  TALENT_INTAKE_ENABLED: parseTruthyEnv(env.TALENT_INTAKE_ENABLED),
 };
+
+config.parseTruthyEnv = parseTruthyEnv;
 
 if (isProd) {
   const required = ["ALLOWED_ORIGINS", "LEAD_TO", "SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_PASS"];
