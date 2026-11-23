@@ -331,7 +331,73 @@ All data access is encapsulated behind `ITalentRepository` (`server/talent/repos
 
 ---
 
-## 7. Open Decisions
+## 7. Text Extraction Pipeline (Step 6)
+
+### Pipeline Architecture & Worker Isolation
+- **Approved Pinned Dependencies**:
+  - `unpdf` (v2.2.1, MIT license, no install scripts, bundles PDF.js 6.5.438 with `isEvalSupported: false` and `maxImageSize: 16_777_216`).
+  - `mammoth` (v1.13.0, BSD-2-Clause license, no install scripts).
+  - `word-extractor` (v1.0.4, MIT license, no install scripts).
+- **Worker Thread Isolation**: All document parsing and decompression execute inside isolated worker threads (`node:worker_threads`) with strict resource limits:
+  ```javascript
+  resourceLimits: { maxOldGenerationSizeMb: 128, maxYoungGenerationSizeMb: 32 }
+  ```
+- **20-Second Hard Timeout**: If a worker fails to return within 20,000ms, the worker is forcibly terminated (`worker.terminate()`) and the task is recorded as `Failed` with error `worker_timeout`.
+- **Serial Queue (`ExtractorQueue`)**: Processing is serialized through a concurrency-controlled queue (default concurrency 1) to eliminate server memory spikes during parallel uploads.
+
+### Pre-Extraction Safety Checks
+1. **File Existence & Non-Empty Check**: Verifies the resume file exists on disk and has non-zero size before dispatching to a worker.
+2. **DOCX ZIP Bomb Check**: Opens the ZIP Central Directory without extracting data:
+   - Rejects if total entry count > 500.
+   - Rejects if total uncompressed size > 50 MB.
+   - Rejects if overall compression ratio > 100:1.
+   - Rejects corrupt or invalid ZIP headers.
+3. **PDF Page Limits & Encryption Check**:
+   - Caps PDF processing at 30 pages; documents with > 30 pages are marked `Review Required` with reason `"exceeds maximum page limit (30 pages)"`.
+   - Catches PDF.js `PasswordException` or password encryption flags and marks status as `Review Required` with reason `"password protected"`.
+4. **Scanned PDF Detection**:
+   - If average characters per page < 100 OR total characters < 200, the document is flagged as `Review Required` with reason `"needs OCR"`. No OCR is performed in this step.
+5. **RTF & Unsupported Format Handling**:
+   - RTF files remain marked as `Review Required` with reason `"needs manual conversion"`.
+   - Unrecognized file formats remain marked as `Review Required` with reason `"unsupported file format"`.
+
+### Text Cleaning & Truncation
+Extracted text is processed through `cleanText`:
+1. Unicode NFC normalization (`text.normalize("NFC")`).
+2. Strips NUL (`\x00`), ASCII control characters (`\x00-\x08`, `\x0B`, `\x0C`, `\x0E-\x1F`, `\x7F`), and Unicode control characters (`\u0080-\u009F`), preserving newline (`\n`) and tab (`\t`).
+3. Collapses horizontal whitespace within lines (`/[ \t]{2,}/g` -> `" "`) and trims line ends.
+4. Collapses excessive repeated blank lines (`/\n{3,}/g` -> `"\n\n"`).
+5. Caps stored `extracted_text` at 200,000 characters, appending `"\n[truncated]"`.
+
+### Status Lifecycle & Immutability
+- **Status Lifecycle**: `Uploaded` -> `Processing` -> `Extracted` | `Review Required` | `Failed`.
+- `Completed` status is strictly reserved for Step 7 profile generation.
+- **`extraction_history` Ledger**: Stores an array of JSON objects recording lifecycle transitions:
+  ```json
+  {
+    "timestamp": "2026-11-23T14:30:00.000Z",
+    "from_status": "Processing",
+    "to_status": "Extracted",
+    "duration_ms": 142,
+    "reason": null,
+    "error": null
+  }
+  ```
+  Strictly excludes resume text, candidate names, and PII.
+- **Atomic Transactions & Audit Log**: Status, extracted text, and extraction history updates execute inside a single transaction with an immutable audit entry recording field names only (`changes: { fields: ['processingStatus', 'extractedText', 'extractionHistory'], entityId }`).
+
+### CLI Utility (`scripts/talent-extract-pending.js`)
+- Runs batch extraction for pending resumes in `Uploaded` status.
+- Arguments:
+  - `--limit=N`: Maximum resumes to process.
+  - `--concurrency=N`: Worker queue concurrency (default 1).
+  - `--dry-run`: Counts pending resumes without mutating database records.
+- Refuses to create a database if none exists (exits cleanly with status 0).
+- Outputs summary counts (`total`, `extracted`, `reviewRequired`, `failed`). Never prints extracted text or candidate PII.
+
+---
+
+## 8. Open Decisions
 
 1. **Lead File Retention vs. Candidate Retention**:
    - The existing website retention policy (`config.LEADS_RETENTION_DAYS`, default 90 days or 100 years in development) deletes lead files by age in `fileStore.cleanup()`.
@@ -340,13 +406,13 @@ All data access is encapsulated behind `ITalentRepository` (`server/talent/repos
 
 ---
 
-## 8. Implementation Roadmap
+## 9. Implementation Roadmap
 - **Step 1**: Git, environment, and foundational directory structure (Completed)
 - **Step 2**: Agent rules (`AGENTS.md`), architecture specifications, and workflow skills (Completed)
 - **Step 3**: Domain schemas, normalizers, and entity validators (Completed)
 - **Step 4**: Storage and repository layer with `node:sqlite`, migrations, and atomic backups (Completed & Hardened)
 - **Step 5**: Resume upload, applications tracking, and intake hook in `server/app.js` (Multer memory storage, format detection, deduplication, non-blocking hook) (Completed)
-- **Step 6**: Text extraction pipeline (`pdf-parse`, `mammoth`, binary `.doc` fallback, OCR detection flag)
+- **Step 6**: Text extraction pipeline (`unpdf`, `mammoth`, `word-extractor`, worker threads, 20s timeout, safety checks, CLI script) (Completed)
 - **Step 7**: Job requirement profiles and baseline matcher engine
 - **Step 8**: Idempotent migration of existing leads into candidates (with `--dry-run` flag; matches leads by `lead_id` to prevent duplicate ingestion of existing leads)
 - **Step 9**: Admin API endpoints and recruiter dashboard review workflow
