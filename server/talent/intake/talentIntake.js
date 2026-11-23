@@ -108,6 +108,14 @@ function createTalentIntake({ repository = null, getRepository = null, leadsDir 
     }
 
     try {
+      // 0. Idempotency check: if an application with this lead_id already exists, do nothing at all.
+      if (record.id) {
+        const existingApp = repo.findApplicationByLeadId(record.id);
+        if (existingApp) {
+          return { status: "already_processed", leadId: record.id, applicationId: existingApp.id };
+        }
+      }
+
       // 1. Resolve and normalize contact information
       const rawEmail = typeof record.email === "string" ? record.email.trim() : "";
       let rawPhone = typeof record.phone === "string" ? record.phone.trim() : "";
@@ -157,6 +165,7 @@ function createTalentIntake({ repository = null, getRepository = null, leadsDir 
       // 3. Process resume file (if provided)
       let resumePayload = null;
       let duplicateHashDifferentCandidate = null;
+      let reuseResumeId = null;
 
       if (resumeFile && (resumeFile.buffer || resumeFile.stored)) {
         const buffer = resumeFile.buffer || Buffer.alloc(0);
@@ -214,6 +223,7 @@ function createTalentIntake({ repository = null, getRepository = null, leadsDir 
               actor: "intake",
             });
             resumePayload = null;
+            reuseResumeId = existingResume.id;
           } else {
             // Different candidate: do not merge them. Write an audit entry recording both candidate ids.
             duplicateHashDifferentCandidate = {
@@ -235,12 +245,23 @@ function createTalentIntake({ repository = null, getRepository = null, leadsDir 
         createdBy: "intake",
       };
 
-      // 5. Call saveIntakeApplication
+      // 5. Application Record
+      const source = record.source === "careers" || record.page === "careers" ? "careers" : "chatbot";
+      const applicationPayload = {
+        leadId: record.id || null,
+        source,
+        roleText: typeof record.query === "string" ? record.query.slice(0, 160).trim() : "",
+        appliedAt: record.receivedAt || new Date().toISOString(),
+        resumeId: reuseResumeId,
+      };
+
+      // 6. Call saveIntakeApplication
       const result = repo.saveIntakeApplication({
         candidate: candidateEntity,
         resume: resumePayload,
         skills: [],
         stage: initialStage,
+        application: applicationPayload,
         auditActor: "intake",
       });
 
