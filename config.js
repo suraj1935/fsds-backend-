@@ -48,6 +48,8 @@ const config = {
   TALENT_INTAKE_ENABLED: parseTruthyEnv(env.TALENT_INTAKE_ENABLED),
   // Talent Text Extraction Pipeline: enables asynchronous text extraction from resumes. Default is false.
   TALENT_EXTRACTION_ENABLED: parseTruthyEnv(env.TALENT_EXTRACTION_ENABLED),
+  // Talent Candidate Profile Extraction: enables rule-based skills and candidate profile extraction. Default is false.
+  TALENT_PROFILE_ENABLED: parseTruthyEnv(env.TALENT_PROFILE_ENABLED),
 };
 
 config.parseTruthyEnv = parseTruthyEnv;
