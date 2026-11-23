@@ -14,9 +14,23 @@ const SHORTENED_HOSTS = new Set([
   "is.gd",
 ]);
 
-const IGNORED_TECH_EXTENSIONS = new Set([
-  "js", "ts", "py", "rb", "go", "rs", "cpp", "c", "cs", "java", "php",
-  "html", "css", "json", "xml", "yaml", "yml", "md", "sh", "sql",
+const KNOWN_PLATFORM_HOSTS = new Set([
+  "linkedin.com",
+  "github.com",
+  "gitlab.com",
+  "bitbucket.org",
+  "kaggle.com",
+  "stackoverflow.com",
+  "leetcode.com",
+  "hackerrank.com",
+  "codechef.com",
+  "codeforces.com",
+  "huggingface.co",
+  "medium.com",
+  "behance.net",
+  "dribbble.com",
+  "x.com",
+  "twitter.com",
 ]);
 
 const TRACKING_EXACT = new Set([
@@ -77,8 +91,19 @@ function sanitizeAndClassifyUrl(rawUrl, source = "text") {
   // Reject URLs containing email-style @ preceding the domain (e.g. name@github.com)
   if (candidate.includes("@")) return null;
 
+  const hasScheme = /^https?:\/\//i.test(candidate);
+  const hasWww = /^www\./i.test(candidate);
+  const hasSlash = candidate.includes("/");
+
+  // Bare token check (no scheme, no www., no path slash): accepted ONLY if host is in KNOWN_PLATFORM_HOSTS
+  if (!hasScheme && !hasWww && !hasSlash) {
+    if (!KNOWN_PLATFORM_HOSTS.has(candidate.toLowerCase())) {
+      return null;
+    }
+  }
+
   // Prepend https:// to bare domains
-  if (!/^https?:\/\//i.test(candidate)) {
+  if (!hasScheme) {
     // Must look like a domain name with a dot
     if (!/^[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/.test(candidate)) {
       return null;
@@ -220,17 +245,23 @@ function findUrlsInPlainText(text) {
     const cleaned = cleanPunctuation(rawToken);
     if (!cleaned) continue;
 
-    // Must start with http://, https://, or a known domain prefix
-    const hasHttp = /^https?:\/\//i.test(cleaned);
+    // Must start with http://, https://, www., a path slash, or be a known platform host
+    const hasScheme = /^https?:\/\//i.test(cleaned);
+    const hasWww = /^www\./i.test(cleaned);
+    const hasSlash = cleaned.includes("/");
+
     let isDomain = false;
-    if (hasHttp) {
+    if (hasScheme) {
       isDomain = true;
-    } else if (/^[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}(\/.*)?$/.test(cleaned)) {
+    } else if (hasWww || hasSlash) {
       const slashIdx = cleaned.indexOf("/");
       const domainPart = slashIdx === -1 ? cleaned : cleaned.slice(0, slashIdx);
-      const ext = domainPart.split(".").pop().toLowerCase();
-      // Bare tokens like "Node.js" without protocol or slash are technical libraries, not links
-      if (slashIdx !== -1 || !IGNORED_TECH_EXTENSIONS.has(ext)) {
+      if (/^[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(domainPart)) {
+        isDomain = true;
+      }
+    } else {
+      // Bare token with no scheme, no www., no slash
+      if (KNOWN_PLATFORM_HOSTS.has(cleaned.toLowerCase())) {
         isDomain = true;
       }
     }

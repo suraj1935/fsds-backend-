@@ -26,7 +26,7 @@ const fixtures = require("../fixtures/fixtureGenerator");
 test("Link Extractor - Plain Text Bare and HTTPS Links with Trailing Punctuation", () => {
   const text = `
     Find me on LinkedIn: linkedin.com/in/rohit-sharma. Also check my project at:
-    https://github.com/rohit/cache-engine, and personal website: rohitsharma.dev;
+    https://github.com/rohit/cache-engine, and personal website: www.rohitsharma.dev;
     Follow (twitter.com/rohit)! And another repo: "github.com/rohit/distributed-kv".
   `;
 
@@ -36,7 +36,7 @@ test("Link Extractor - Plain Text Bare and HTTPS Links with Trailing Punctuation
   const urls = cleaned.map((l) => l.url);
   assert.ok(urls.includes("https://linkedin.com/in/rohit-sharma"));
   assert.ok(urls.includes("https://github.com/rohit/cache-engine"));
-  assert.ok(urls.includes("https://rohitsharma.dev"));
+  assert.ok(urls.includes("https://www.rohitsharma.dev"));
   assert.ok(urls.includes("https://twitter.com/rohit"));
   assert.ok(urls.includes("https://github.com/rohit/distributed-kv"));
 
@@ -44,6 +44,53 @@ test("Link Extractor - Plain Text Bare and HTTPS Links with Trailing Punctuation
   for (const u of urls) {
     assert.ok(!/[.,;:!?"')\]]$/.test(u), `URL ${u} should not have trailing punctuation`);
   }
+});
+
+test("Link Extractor - Bare Non-Platform Tokens (ASP.NET, Socket.io, Node.js) Rejected; Valid Paths and www. Accepted", () => {
+  // Part A1: Bare tokens without scheme, www., or slash are rejected unless they are known platform hosts
+  const textWithLibraries = `
+    Technical Skills:
+    Proficient in ASP.NET, VB.NET, C#/.NET, Socket.io, Three.js, Node.js, Next.js, and Chart.js.
+    Check my code at github.com/test-user and portfolio at www.test-portfolio.com.
+    Also official docs at https://socket.io for reference.
+  `;
+
+  const cleaned = extractLinks({ text: textWithLibraries });
+  const urls = cleaned.map((l) => l.url);
+
+  // False positives MUST NOT be extracted as links
+  assert.ok(!urls.some((u) => u.includes("asp.net")), "ASP.NET must not produce a link");
+  assert.ok(!urls.some((u) => u.includes("vb.net")), "VB.NET must not produce a link");
+  assert.ok(!urls.some((u) => u.includes("socket.io") && !u.startsWith("https://")), "Bare Socket.io must not produce a link");
+  assert.ok(!urls.some((u) => u.includes("three.js")), "Three.js must not produce a link");
+  assert.ok(!urls.some((u) => u.includes("node.js")), "Node.js must not produce a link");
+  assert.ok(!urls.some((u) => u.includes("chart.js")), "Chart.js must not produce a link");
+  assert.ok(!urls.some((u) => u.includes("c#")), "C#/.NET must not produce a link");
+
+  // Valid links MUST still be extracted
+  assert.ok(urls.includes("https://github.com/test-user"), "github.com/test-user with path slash must be extracted");
+  assert.ok(urls.includes("https://www.test-portfolio.com"), "www.test-portfolio.com with www. prefix must be extracted");
+  assert.ok(urls.includes("https://socket.io"), "Explicit https://socket.io must be extracted");
+});
+
+test("Link Extractor - Long URL Wrapped Across Lines in Plain Text vs Intact in Annotation", () => {
+  // Part A2: Plain text wrap splits URL across whitespace boundaries
+  const wrappedText = `
+    Profile:
+    https://www.linkedin.com/in/very-long-candidate-name-with-many-details-
+    and-more-path
+  `;
+  const plainLinks = extractLinks({ text: wrappedText });
+  // In plain text, line wrap splits the token
+  assert.ok(!plainLinks.some((l) => l.url === "https://www.linkedin.com/in/very-long-candidate-name-with-many-details-and-more-path"));
+
+  // In document annotations, the full intact URL is preserved
+  const intactUrl = "https://www.linkedin.com/in/very-long-candidate-name-with-many-details-and-more-path";
+  const annotatedLinks = extractLinks({
+    text: wrappedText,
+    rawLinks: [{ url: intactUrl, source: "pdf_annotation" }],
+  });
+  assert.ok(annotatedLinks.some((l) => l.url === intactUrl), "Annotation pass must preserve full unbroken URL");
 });
 
 test("Link Extractor - Email Addresses like test@github.com NEVER Produce a Link", () => {

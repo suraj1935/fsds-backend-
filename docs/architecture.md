@@ -430,6 +430,8 @@ Extracted text is processed through `cleanText`:
    - Inspects OpenXML relationship targets via `mammoth.convertToHtml` inside the isolated worker thread solely to harvest `href` attributes, immediately discarding the generated HTML.
    - For legacy `.doc` files, text extraction pass alone is used (documented design choice).
 
+- **Handling Wrapped URLs**: In plain extracted text, long URLs wrapped across multiple lines are split by line breaks or whitespace tokens. Such wrapped URLs are best handled and preserved intact by the document annotation pass (PDF Link annotations and DOCX hyperlinks), where the destination URI is stored unbroken in document metadata.
+
 #### Sanitization, Normalization, & Safety
 - **Protocols**: Only `http:` and `https:` schemes are allowed (bare domains are prepended with `https://`).
 - **Forbidden Schemes & Content**:
