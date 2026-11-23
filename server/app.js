@@ -1,0 +1,374 @@
+const fs = require("fs");
+const path = require("path");
+const crypto = require("crypto");
+const express = require("express");
+const helmet = require("helmet");
+const cors = require("cors");
+const rateLimit = require("express-rate-limit");
+const multer = require("multer");
+const { createStore } = require("./storage");
+const { loadContent } = require("./content");
+const openings = require("./openings");
+
+const publicDir = path.join(__dirname, "..", "public");
+const { check } = require(path.join(publicDir, "validate.js"));
+
+const TOPICS = ["Jobs", "Resources", "Projects"];
+const RESUME_EXT = [".pdf", ".doc", ".docx"];
+const ALLOWED_EXT = [".pdf", ".doc", ".docx", ".txt", ".png", ".jpg", ".jpeg", ".xlsx", ".csv", ".pptx"];
+const MAX_EMAIL_ATTEMPTS = 3;
+
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const clip = (s, n) => String(s ?? "").slice(0, n);
+const extOf = (n) => path.extname(String(n || "")).toLowerCase();
+
+// Keep only a safe display name for a file (used in the email and the lead record).
+function safeName(n) {
+  const base = path.basename(String(n || "file").replace(/\\/g, "/"));
+  return base.replace(/[\u0000-\u001f<>:"|?*]/g, "").trim().slice(0, 100) || "file";
+}
+
+// Reject files whose content does not match their extension.
+function fileLooksValid(f) {
+  const ext = extOf(f.originalname);
+  const h = f.buffer;
+  if (!h || h.length < 4) return false;
+  const pk = h[0] === 0x50 && h[1] === 0x4b;
+  if (ext === ".pdf") return h.subarray(0, 4).toString("latin1") === "%PDF";
+  if (ext === ".docx" || ext === ".xlsx" || ext === ".pptx") return pk;
+  if (ext === ".doc") return pk || (h[0] === 0xd0 && h[1] === 0xcf) || h.subarray(0, 5).toString("latin1") === "{\\rtf";
+  if (ext === ".png") return h[0] === 0x89 && h.subarray(1, 4).toString("latin1") === "PNG";
+  if (ext === ".jpg" || ext === ".jpeg") return h[0] === 0xff && h[1] === 0xd8;
+  if (ext === ".txt" || ext === ".csv") return !h.includes(0); // plain text has no NUL bytes
+  return false;
+}
+
+/**
+ * Build the Express app. Everything outside world-facing is injected so it can be tested:
+ *   config, mailer ({ send(mailOptions) } or null), validateLead, leadsDir, retryDelaysMs
+ */
+function createApp({ config, mailer, validateLead, leadsDir, store: givenStore, content: givenContent, ask = null, retryDelaysMs = [30_000, 120_000, 600_000] }) {
+  const store = givenStore || createStore({ type: config.STORAGE || "file", dir: leadsDir });
+  const content = givenContent || loadContent(path.join(__dirname, "..", "data"));
+  const askEnabled = !!(ask && ask.enabled);
+  const timers = new Set();
+
+  const app = express();
+  app.disable("x-powered-by");
+  const tp = String(config.TRUST_PROXY ?? "1");
+  app.set("trust proxy", /^\d+$/.test(tp) ? Number(tp) : tp === "true" ? true : tp === "false" ? false : tp);
+  // The site (inline styles and scripts, Google Fonts, hosted logos, the map) needs a looser policy than a bare API.
+  app.use(helmet({
+    crossOriginResourcePolicy: { policy: "cross-origin" },
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        scriptSrc: ["'self'", "'unsafe-inline'"],
+        styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
+        fontSrc: ["'self'", "https://fonts.gstatic.com", "data:"],
+        imgSrc: ["'self'", "data:", "https:"],
+        connectSrc: ["'self'"],
+        frameSrc: ["https://maps.google.com", "https://www.google.com"],
+        objectSrc: ["'none'"],
+        baseUri: ["'self'"],
+        formAction: ["'self'"],
+      },
+    },
+  }));
+
+  const origins = String(config.ALLOWED_ORIGINS || "").split(",").map((s) => s.trim()).filter(Boolean);
+  const originAllowed = (o) => !o || origins.includes("*") || origins.includes(o);
+  app.use(cors({ origin: (origin, cb) => cb(null, originAllowed(origin)) }));
+
+  app.get("/health", (req, res) => res.json({ ok: true }));
+
+  // One script tag on the website is enough: the validator is served in front of the widget.
+  // The menu and wording from /data travel in the same file, so the widget and the server always agree.
+  const pageData = JSON.stringify({ conversation: content.conversation, resources: content.resources, ask: askEnabled })
+    .replace(/</g, "\\u003c").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
+  const bundle = "window.__CHATBOT_DATA=" + pageData + ";\n"
+    + fs.readFileSync(path.join(publicDir, "validate.js"), "utf8") + "\n;\n" + fs.readFileSync(path.join(publicDir, "chatbot.js"), "utf8");
+  app.get("/widget/chatbot.js", (req, res) => {
+    res.type("application/javascript").set("Cache-Control", "public, max-age=300").send(bundle);
+  });
+  app.use("/widget", express.static(publicDir, { index: false, maxAge: "5m" }));
+
+  // The website itself: the same server sends the pages, so the chatbot needs no extra address.
+  app.get(["/leads", "/leads.html", "/admin"], (req, res) => res.set("X-Robots-Tag", "noindex, nofollow").sendFile(path.join(__dirname, "..", "site", "leads.html")));
+  app.get("/careers", (req, res) => res.sendFile(path.join(__dirname, "..", "site", "careers.html")));
+  app.use(express.static(path.join(__dirname, "..", "site"), { index: "index.html", maxAge: "5m" }));
+
+  // A browser form post does not need CORS permission to arrive, so refuse unknown sites here too.
+  app.use("/api", (req, res, next) => {
+    // A page served by this same server (the admin panel, the careers page) always counts as allowed.
+    let sameSite = false;
+    try { sameSite = !!req.headers.origin && new URL(req.headers.origin).host === req.headers.host; } catch (e) { /* bad Origin header */ }
+    if (!sameSite && !originAllowed(req.headers.origin)) return res.status(403).json({ ok: false, success: false, error: "Origin not allowed", reason: "Origin not allowed" });
+    next();
+  });
+
+  const upload = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: 5 * 1024 * 1024, files: 3, fields: 12, fieldSize: 16 * 1024, parts: 20 },
+    fileFilter: (req, file, cb) => (ALLOWED_EXT.includes(extOf(file.originalname)) ? cb(null, true) : cb(new Error("File type not allowed"))),
+  });
+
+  const tooMany = { ok: false, success: false, error: "Too many messages from this connection. Please try again in a while.", reason: "Too many messages from this connection. Please try again in a while." };
+  const hourly = rateLimit({ windowMs: 60 * 60_000, max: Number(config.RATE_HOURLY_MAX) || 20, message: tooMany, standardHeaders: true, legacyHeaders: false });
+  const burst = rateLimit({ windowMs: 10 * 60_000, max: Number(config.RATE_BURST_MAX) || 3, message: tooMany, standardHeaders: true, legacyHeaders: false, skipFailedRequests: true });
+
+  async function deliver(id) {
+    const rec = await store.getLead(id);
+    if (!rec || rec.emailStatus !== "pending" || !mailer) return;
+    try {
+      const attachments = await Promise.all((rec.files || []).map(async (f) => ({ filename: f.name, content: await store.readAttachment(rec, f) })));
+      const row = (k, v) => `<tr><td style="padding:4px 12px 4px 0;color:#666;vertical-align:top">${k}</td><td style="padding:4px 0">${v}</td></tr>`;
+      await mailer.send({
+        from: `"Website Chatbot" <${config.SMTP_USER}>`,
+        to: config.LEAD_TO,
+        replyTo: rec.email || undefined,
+        subject: `Website chatbot: ${rec.topic} - ${rec.name}`,
+        html: `<h2>New website enquiry: ${esc(rec.topic)}</h2><table>`
+          + row(rec.topic === "Jobs" ? "Looking for" : rec.topic === "Projects" ? "Project" : "Needs", esc(rec.query).replace(/\n/g, "<br>"))
+          + row("Name", esc(rec.name)) + row("Contact", esc(rec.contact))
+          + (rec.email ? row("Email", esc(rec.email)) : "") + (rec.experience ? row("Experience", esc(rec.experience)) : "") + (rec.message ? row("Message", esc(rec.message).replace(/\n/g, "<br>")) : "")
+          + row("Attachments", rec.files && rec.files.length ? rec.files.map((f) => esc(f.name)).join(", ") : "none")
+          + row("Page", esc(rec.page))
+          + `</table>`,
+        attachments,
+      });
+      rec.emailStatus = "sent";
+      rec.emailSentAt = new Date().toISOString();
+      await store.updateLead(id, rec);
+    } catch (e) {
+      rec.emailAttempts = (rec.emailAttempts || 0) + 1;
+      rec.emailError = clip(e && e.message, 200);
+      if (rec.emailAttempts >= MAX_EMAIL_ATTEMPTS) {
+        rec.emailStatus = "failed";
+        console.error(JSON.stringify({ evt: "email_failed", id, attempts: rec.emailAttempts }));
+      } else {
+        const t = setTimeout(() => { timers.delete(t); deliver(id); }, retryDelaysMs[rec.emailAttempts - 1] ?? 600_000);
+        if (t.unref) t.unref();
+        timers.add(t);
+      }
+      try { await store.updateLead(id, rec); } catch (we) { console.error("could not update lead record:", we.message); }
+    }
+  }
+
+  const handleLead = (req, res) => {
+    upload.any()(req, res, async (err) => {
+      const fail = (error, field, status = 400) => res.status(status).json({ ok: false, success: false, error, reason: error, field });
+      if (err) {
+        const msg = err.code === "LIMIT_FILE_SIZE" ? "That file is over 5 MB." : err.code === "LIMIT_FILE_COUNT" ? "Too many files attached." : err.message;
+        return fail(msg, undefined);
+      }
+      try {
+        const b = req.body || {};
+        if (b.website) return res.json({ ok: true, success: true }); // honeypot
+
+        const files = req.files || [];
+        const topic = TOPICS.find((t) => t === b.topic);
+        if (!topic) return fail("Please choose Jobs, Resources or Projects.", "topic");
+
+        // The widget checks all of this too. Checking again here stops anyone posting to the API directly.
+        const q = topic === "Resources"
+          ? (content.resourceValues.has(String(b.query || "").trim())
+              ? { ok: true, value: String(b.query).trim() }
+              : { ok: false, error: "Please choose one of the options." })
+          : check(topic === "Jobs" ? "role" : "query", b.query);
+        if (!q.ok) return fail(q.error, "query");
+        const nm = check("name", b.name);
+        if (!nm.ok) return fail(nm.error, "name");
+        const ct = check("contact", b.contact);
+        if (!ct.ok) return fail(ct.error, "contact");
+
+        if (topic === "Jobs") {
+          const resume = files.filter((f) => RESUME_EXT.includes(extOf(f.originalname)));
+          if (!resume.length) return fail("Please attach your resume as a PDF, DOC or DOCX file.", "resume");
+          if (files.length !== resume.length) return fail("Only a resume (PDF, DOC or DOCX) can be attached for jobs.", "resume");
+        }
+        if (files.some((f) => !fileLooksValid(f))) {
+          return fail("One of the files looks damaged or is not the type its name says. Please attach it again.", topic === "Jobs" ? "resume" : "files");
+        }
+
+        // Last and advisory: only name and query are ever sent to the AI check.
+        const ai = (await validateLead({ topic, name: nm.value, query: q.value })) || { valid: true };
+        if (ai.valid === false) {
+          const reason = ai.reason || "Please provide valid information.";
+          return fail(reason, ai.field === "name" ? "name" : "query");
+        }
+
+        const id = crypto.randomUUID();
+        const record = {
+          id, topic, query: q.value, name: nm.value, contact: ct.value, email: ct.email || "",
+          files: [], page: clip(b.page, 300), receivedAt: new Date().toISOString(),
+          emailStatus: mailer ? "pending" : "not_configured", emailAttempts: 0,
+        };
+        const saved = await store.saveLead(record, files.map((f) => ({ name: safeName(f.originalname), ext: extOf(f.originalname), buffer: f.buffer })));
+        console.log(JSON.stringify({ evt: "lead_saved", id, topic, files: saved.files.length }));
+
+        res.json({ ok: true, success: true, agentReply: ai.agent_reply || null });
+        deliver(id); // after the reply; a failure is retried and recorded, the visitor is not affected
+      } catch (e) {
+        console.error("lead error:", e.message);
+        res.status(500).json({ ok: false, success: false, error: "Could not send. Please try again.", reason: "Could not send. Please try again." });
+      }
+    });
+  };
+
+  // Questions answered from data/knowledge. Only active when that folder has content.
+  if (askEnabled) {
+    const askLimit = rateLimit({ windowMs: 10 * 60_000, max: Number(config.ASK_RATE_MAX) || 30, message: tooMany, standardHeaders: true, legacyHeaders: false });
+    app.post("/api/ask", askLimit, express.json({ limit: "4kb" }), async (req, res) => {
+      try {
+        const r = await ask.answer(req.body && req.body.question);
+        res.json({ ok: true, success: true, mode: r.mode, answer: r.answer, sources: r.sources });
+      } catch (e) {
+        console.error("ask error:", e.message);
+        res.status(500).json({ ok: false, success: false, error: "Could not answer right now.", reason: "Could not answer right now." });
+      }
+    });
+  }
+
+  app.post("/api/submit-lead", hourly, burst, handleLead);
+  app.post("/api/lead", hourly, burst, handleLead);
+
+
+  // ---- Careers page: a job seeker's application is saved as a "Jobs" lead, like the chatbot's ----
+  const handleApply = (req, res) => {
+    upload.any()(req, res, async (err) => {
+      const fail = (error, field, status = 400) => res.status(status).json({ ok: false, success: false, error, reason: error, field });
+      if (err) {
+        const msg = err.code === "LIMIT_FILE_SIZE" ? "That file is over 5 MB." : err.code === "LIMIT_FILE_COUNT" ? "Too many files attached." : err.message;
+        return fail(msg);
+      }
+      try {
+        const b = req.body || {};
+        if (b.website) return res.json({ ok: true, success: true }); // honeypot
+        const nm = check("name", b.name);
+        if (!nm.ok) return fail(nm.error, "name");
+        const email = String(b.email || "").trim();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || email.length > 120) return fail("Please enter a valid email.", "email");
+        const phone = clip(String(b.phone || "").replace(/[^\d+\-() ]/g, ""), 20);
+        const files = req.files || [];
+        if (files.length > 1) return fail("Please attach one resume.", "resume");
+        if (files.length === 1) {
+          if (!RESUME_EXT.includes(extOf(files[0].originalname))) return fail("Please attach your resume as a PDF, DOC or DOCX file.", "resume");
+          if (!fileLooksValid(files[0])) return fail("That file looks damaged or is not the type its name says.", "resume");
+        }
+        const id = crypto.randomUUID();
+        const record = {
+          id, topic: "Jobs", source: "careers", query: clip(b.role, 160).trim() || "General profile",
+          name: nm.value, contact: phone || email, email, phone,
+          experience: clip(b.experience, 20).trim(), message: clip(b.message, 1500).trim(),
+          files: [], page: clip(b.page || "careers", 300), receivedAt: new Date().toISOString(),
+          status: "new", emailStatus: mailer ? "pending" : "not_configured", emailAttempts: 0,
+        };
+        await store.saveLead(record, files.map((f) => ({ name: safeName(f.originalname), ext: extOf(f.originalname), buffer: f.buffer })));
+        console.log(JSON.stringify({ evt: "lead_saved", id, topic: "Jobs", source: "careers", files: files.length }));
+        res.json({ ok: true, success: true });
+        deliver(id);
+      } catch (e) {
+        console.error("apply error:", e.message);
+        res.status(500).json({ ok: false, success: false, error: "Could not send. Please try again.", reason: "Could not send. Please try again." });
+      }
+    });
+  };
+  app.post("/api/apply", hourly, burst, handleApply);
+
+  // ---- Owner's lead dashboard (site/leads.html). Off unless ADMIN_KEY is set. ----
+  const adminKey = String(config.ADMIN_KEY || "");
+  const sha = (v) => crypto.createHash("sha256").update(String(v)).digest();
+  const adminFails = rateLimit({ windowMs: 10 * 60_000, max: 20, message: { ok: false, error: "Too many attempts. Try again later." }, standardHeaders: true, legacyHeaders: false, skipSuccessfulRequests: true });
+  const adminAuth = (req, res, next) => {
+    res.set("Cache-Control", "no-store");
+    if (!adminKey) return res.status(404).json({ ok: false, error: "Not found" });
+    const m = /^Bearer (.+)$/.exec(req.headers.authorization || "");
+    if (!m || !crypto.timingSafeEqual(sha(m[1]), sha(adminKey))) return res.status(401).json({ ok: false, error: "Wrong access key." });
+    next();
+  };
+  const STATUSES = ["new", "contacted", "qualified", "closed"];
+  const publicLead = (r) => ({
+    id: r.id, topic: r.topic, source: r.source || "chatbot", query: r.query, name: r.name, contact: r.contact, email: r.email || "",
+    phone: r.phone || "", experience: r.experience || "", message: r.message || "", page: r.page || "", receivedAt: r.receivedAt,
+    status: STATUSES.includes(r.status) ? r.status : "new", note: r.note || "", emailStatus: r.emailStatus || "",
+    files: (r.files || []).map((f) => ({ name: f.name })),
+  });
+  app.get("/api/admin/leads", adminFails, adminAuth, async (req, res) => {
+    try {
+      const out = [];
+      for (const id of await store.listLeadIds()) { const r = await store.getLead(id); if (r) out.push(publicLead(r)); }
+      out.sort((a, b) => String(b.receivedAt).localeCompare(String(a.receivedAt)));
+      res.json({ ok: true, leads: out });
+    } catch (e) { console.error("admin list error:", e.message); res.status(500).json({ ok: false, error: "Could not load leads." }); }
+  });
+  app.get("/api/admin/leads/:id/files/:n", adminFails, adminAuth, async (req, res) => {
+    try {
+      const r = await store.getLead(req.params.id); const f = r && (r.files || [])[Number(req.params.n)];
+      if (!f) return res.status(404).json({ ok: false, error: "Not found" });
+      const buf = await store.readAttachment(r, f);
+      res.set({ "Content-Type": "application/octet-stream", "Content-Disposition": `attachment; filename="${encodeURIComponent(safeName(f.name))}"`, "X-Content-Type-Options": "nosniff" }).send(buf);
+    } catch (e) { res.status(500).json({ ok: false, error: "Could not read the file." }); }
+  });
+  app.patch("/api/admin/leads/:id", adminFails, adminAuth, express.json({ limit: "4kb" }), async (req, res) => {
+    try {
+      const r = await store.getLead(req.params.id);
+      if (!r) return res.status(404).json({ ok: false, error: "Not found" });
+      const b = req.body || {};
+      if (b.status !== undefined) { if (!STATUSES.includes(b.status)) return res.status(400).json({ ok: false, error: "Bad status." }); r.status = b.status; }
+      if (b.note !== undefined) r.note = clip(b.note, 500);
+      await store.updateLead(r.id, r);
+      res.json({ ok: true, lead: publicLead(r) });
+    } catch (e) { res.status(500).json({ ok: false, error: "Could not save." }); }
+  });
+
+
+  // ---- Job openings: public list for the careers page, full control for the owner ----
+  app.get("/api/openings", (req, res) => {
+    res.set("Cache-Control", "no-cache");
+    res.json({ ok: true, openings: openings.load().openings.filter((o) => o.status !== "closed").map(openings.publicView) });
+  });
+  app.get("/api/admin/openings", adminFails, adminAuth, (req, res) => {
+    try { res.json({ ok: true, openings: openings.load().openings, options: { types: openings.TYPES, modes: openings.MODES, categories: openings.CATEGORIES } }); }
+    catch (e) { res.status(500).json({ ok: false, error: "Could not load roles." }); }
+  });
+  const openingJson = express.json({ limit: "16kb" });
+  const reply = (res, r, okStatus = 200) => r.ok ? res.status(okStatus).json({ ok: true, opening: r.opening }) : res.status(r.status || 400).json({ ok: false, error: r.error });
+  app.post("/api/admin/openings", adminFails, adminAuth, openingJson, (req, res) => {
+    try { reply(res, openings.create(req.body || {}), 201); } catch (e) { console.error("opening create:", e.message); res.status(500).json({ ok: false, error: "Could not save the role." }); }
+  });
+  app.put("/api/admin/openings/:id", adminFails, adminAuth, openingJson, (req, res) => {
+    try { reply(res, openings.update(String(req.params.id), req.body || {})); } catch (e) { console.error("opening update:", e.message); res.status(500).json({ ok: false, error: "Could not save the role." }); }
+  });
+  app.delete("/api/admin/openings/:id", adminFails, adminAuth, (req, res) => {
+    try { const r = openings.remove(String(req.params.id)); r.ok ? res.json({ ok: true }) : res.status(r.status || 400).json({ ok: false, error: r.error }); }
+    catch (e) { console.error("opening delete:", e.message); res.status(500).json({ ok: false, error: "Could not delete the role." }); }
+  });
+
+  app.use("/api", (req, res) => res.status(404).json({ ok: false, success: false, error: "Not found", reason: "Not found" }));
+  // Last: never show stack traces or paths to the visitor.
+  // eslint-disable-next-line no-unused-vars
+  app.use((err, req, res, next) => {
+    console.error("request error:", err && err.message);
+    if (res.headersSent) return;
+    res.status(err && err.status && err.status < 500 ? err.status : 500).json({ ok: false, success: false, error: "Request failed", reason: "Request failed" });
+  });
+
+  // Retry leads that were saved but not emailed before a restart.
+  async function resumePending() {
+    for (const id of await store.listLeadIds()) deliver(id);
+  }
+
+  // Delete leads and attachments older than the retention period.
+  async function cleanup() {
+    const removed = await store.cleanup(Number(config.LEADS_RETENTION_DAYS) || 36500);
+    if (removed) console.log(JSON.stringify({ evt: "retention_cleanup", removed }));
+    return removed;
+  }
+
+  function stop() { timers.forEach(clearTimeout); timers.clear(); }
+
+  return { app, deliver, resumePending, cleanup, stop, store };
+}
+
+module.exports = { createApp, fileLooksValid, safeName };

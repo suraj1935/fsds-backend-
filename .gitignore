@@ -1,0 +1,8 @@
+node_modules/
+leads/
+.env
+*.bak
+public/demo.html
+data/talent/
+*.sqlite*
+
