@@ -80,6 +80,7 @@ if (config.TALENT_INTAKE_ENABLED) {
     leadsDir,
     logger: console,
     extractionEnabled: config.TALENT_EXTRACTION_ENABLED,
+    profileEnabled: config.TALENT_PROFILE_ENABLED,
   });
 }
 

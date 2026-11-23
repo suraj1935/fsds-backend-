@@ -27,6 +27,7 @@ try {
     "audit_log",
     "applications",
     "candidate_links",
+    "candidate_profiles",
   ];
 
   console.log("--- Talent Database Status ---");

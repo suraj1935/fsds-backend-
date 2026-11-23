@@ -83,6 +83,7 @@ function createTalentIntake({
   logger = console,
   extractionEnabled = false,
   extractionQueue = null,
+  profileEnabled = false,
 } = {}) {
   const resolveRepo = () => {
     if (repository) return repository;
@@ -299,12 +300,28 @@ function createTalentIntake({
         Promise.resolve().then(async () => {
           try {
             const { extractResumeText } = require("../extraction/extractResumeText");
-            await extractResumeText(result.resume.id, {
+            const extractOutcome = await extractResumeText(result.resume.id, {
               repository: repo,
               leadsDir,
               queue: extractionQueue,
               actor: "intake_extraction_hook",
             });
+
+            // 8. Chained profile extraction hook (behind TALENT_PROFILE_ENABLED)
+            if (profileEnabled && extractOutcome && extractOutcome.status === "Extracted") {
+              try {
+                const { processResumeProfile } = require("../extraction/processResumeProfile");
+                await processResumeProfile({
+                  repository: repo,
+                  resumeId: result.resume.id,
+                  actor: "intake_profile_hook",
+                });
+              } catch (profErr) {
+                if (logger && logger.error) {
+                  logger.error("Async profile extraction hook error:", profErr && profErr.message);
+                }
+              }
+            }
           } catch (e) {
             if (logger && logger.error) {
               logger.error("Async resume extraction hook error:", e && e.message);
