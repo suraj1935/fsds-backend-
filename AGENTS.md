@@ -1,0 +1,77 @@
+# FSDS Talent Intelligence & Candidate Matching — Agent Guidelines
+
+## Stack & Environment
+- **Runtime**: Node.js >= 22.13 (enforces native `node:sqlite`).
+- **Backend**: Express 4, native `node:sqlite` (`DatabaseSync`), Multer for in-memory file validation.
+- **Text Extraction**: `pdf-parse`, `mammoth`, binary/RTF stream parsers.
+- **Frontend / Client**: Vanilla HTML5/CSS3/JavaScript (Careers page, Chatbot widget, Admin panel).
+- **Testing**: Node.js native test runner (`node --test`), Supertest.
+
+## Project Layout
+```
+fsds-website (2)/fsds-website/
+├── config.js                 # Environment configuration (safe fallbacks, no secrets)
+├── package.json              # Dependencies and scripts (engines >= 22.13)
+├── server/
+│   ├── app.js                # Express app factory, middleware, existing public & admin routes
+│   ├── server.js             # Server entry point
+│   ├── openings.js           # Existing job openings management
+│   ├── storage/              # Existing fileStore and memoryStore for leads
+│   └── talent/               # ALL new Talent Intelligence code
+│       ├── models/           # Entity definitions & types
+│       ├── schemas/          # Versioned JSON schemas & validators (v1.0)
+│       ├── storage/          # ITalentRepository, SQLite implementation, audit log
+│       ├── intake/           # Deduplication, upload validation, intake hooks
+│       ├── extraction/       # Resume text extraction (PDF, DOCX, DOC) & OCR detection
+│       ├── jobs/             # Job requirement profiling
+│       ├── matching/         # Matcher interface & baseline TF-IDF/cosine engine
+│       ├── migration/        # Safe, idempotent migration from leads
+│       └── api/              # Admin endpoints under /api/admin/talent/
+├── data/
+│   ├── conversation.json     # Chatbot dialog flows (tracked)
+│   ├── openings.json         # Public job openings (tracked)
+│   ├── resources.json        # Resource options (tracked)
+│   ├── knowledge/            # Knowledge base markdown/text files (tracked)
+│   └── talent/               # SQLite database & talent artifacts (IGNORED in git)
+├── leads/                    # Incoming lead submissions & uploaded files (IGNORED in git)
+├── site/                     # Static site pages (index.html, careers.html, leads.html)
+├── public/                   # Chatbot client bundle and validation scripts
+├── test/                     # Test suites (run via npm test)
+├── docs/                     # Architecture & technical documentation
+└── .agents/skills/           # Agent workflow skills
+```
+
+## Data Entities (Seven Entities + Audit Log)
+All entities carry unique IDs (`crypto.randomUUID()`) and ISO `createdAt` / `updatedAt` timestamps:
+1. **Candidates**: Core profile, contact info, normalized email/phone, current title, experience.
+2. **Resumes**: Uploaded file metadata, SHA-256 hash, extracted text, extraction history, processing status.
+3. **Jobs**: Built on opening fields plus mandatory/preferred skills, min/max experience, education, priority.
+4. **CandidateSkills**: Extracted skills with evidence level (`mentioned`, `shown_in_project`, `verified_by_recruiter`) and source location.
+5. **MatchResults**: Candidate-to-Job score breakdown, matched skills, missing mandatory skills, evidence, concerns, matcher version.
+6. **RecruitmentStages**: Stage history (`screening`, `shortlisted`, `interview`, `offer`, `joined`, `rejected`).
+7. **RecruiterReviews**: Human decisions (`shortlist`, `reject`, `hire`), mandatory reasons, reviewer identity, timestamp.
+- **AuditLog**: Immutable ledger of changes (entity type, entity ID, action, diff, actor, timestamp).
+
+## Strict Privacy & Compliance Rules
+- **No PII Logging**: Never log or print candidate names, phone numbers, emails, addresses, or resume text.
+- **No External Text Transmission**: Never transmit resume text or candidate profiles to external services or third-party APIs.
+- **No Secret Exposure**: Never touch, print, log, or commit `.env`.
+- **Restricted Access**: Resume files and contact details are accessible only by authenticated admins with Bearer `ADMIN_KEY`.
+
+## Strict Behavioral Rules
+- **No Automated Rejection**: A human recruiter makes all final hiring decisions. Nothing is ever rejected automatically.
+- **Unverified Skill Default**: Skills parsed from resumes default to `mentioned` or `shown_in_project`. Only a recruiter can mark a skill `verified_by_recruiter`.
+- **Deduplication Boundary**: Candidates are merged only by normalized email or normalized phone. Identical file hashes without matching email/phone must be flagged for manual review, never merged automatically.
+- **Non-Breaking Intake Hook**: The careers form hook into talent intake must run inside a safe try/catch block behind a feature flag so intake failures never interrupt candidate applications.
+
+## Version Control & Git Rules
+- Work exclusively on the `talent-foundation` branch.
+- Make small, atomic commits after each verified step.
+- Never commit `.env`, `leads/`, `data/talent/`, or `*.sqlite*`.
+- **Exact `.gitignore` Rule**:
+  `data/talent/` and `*.sqlite*` are ignored. The rest of `data/` (`conversation.json`, `openings.json`, `resources.json`, `knowledge/`) is website content and remains tracked.
+
+## Commands
+- **Install dependencies**: `npm install`
+- **Start development server**: `node server/server.js` (or `npm start`)
+- **Run test suite**: `npm test`
