@@ -42,8 +42,8 @@ function backupDatabase({
 
   const db = openDatabase(dbPath);
   try {
-    // SQLite VACUUM INTO requires forward slashes or escaped path
-    const normalizedTarget = targetPath.replace(/\\/g, "/");
+    // SQLite VACUUM INTO requires forward slashes; single quotes must be escaped as ''.
+    const normalizedTarget = targetPath.replace(/\\/g, "/").replace(/'/g, "''");
     db.exec(`VACUUM INTO '${normalizedTarget}';`);
   } finally {
     db.close();

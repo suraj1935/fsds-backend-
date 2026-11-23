@@ -70,3 +70,54 @@ test("Database Backup - VACUUM INTO to Isolated Temp Folder", () => {
     fs.rmSync(tempBase, { recursive: true, force: true });
   }
 });
+
+test("Database Backup - VACUUM INTO with Apostrophe in Target Path", () => {
+  const tempBase = fs.mkdtempSync(path.join(os.tmpdir(), "talent's_backup_test_"));
+  const sourceDbPath = path.join(tempBase, "source.sqlite");
+  const backupDir = path.join(tempBase, "user's backups");
+
+  try {
+    const db = openDatabase(sourceDbPath);
+    runMigrations(db);
+
+    const now = new Date().toISOString();
+    db.prepare(`
+      INSERT INTO candidates (
+        id, name, email, normalized_email, phone, normalized_phone,
+        current_title, experience_years, location, status, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+    `).run(
+      "cand-apostrophe-test",
+      "O'Connor Candidate",
+      "oconnor@example.com",
+      "oconnor@example.com",
+      "9876543210",
+      "+919876543210",
+      "Architect",
+      6.0,
+      "Bengaluru",
+      "active",
+      now,
+      now
+    );
+    db.close();
+
+    const backupResult = backupDatabase({
+      dbPath: sourceDbPath,
+      backupDir,
+      customFilename: "candidate's_snapshot.sqlite",
+    });
+
+    assert.equal(backupResult.success, true);
+    assert.ok(fs.existsSync(backupResult.targetPath));
+    assert.ok(backupResult.fileSizeBytes > 0);
+
+    const backupDb = openDatabase(backupResult.targetPath);
+    const row = backupDb.prepare("SELECT * FROM candidates WHERE id = ?;").get("cand-apostrophe-test");
+    assert.ok(row);
+    assert.equal(row.name, "O'Connor Candidate");
+    backupDb.close();
+  } finally {
+    fs.rmSync(tempBase, { recursive: true, force: true });
+  }
+});
