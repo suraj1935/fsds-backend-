@@ -1,0 +1,56 @@
+/**
+ * ITalentRepository Interface Definition.
+ * Defines the contract for talent persistence, deduplication, audit logging,
+ * and multi-row transactional operations.
+ */
+
+class ITalentRepository {
+  // Candidates
+  createCandidate(candidate, actor) { throw new Error("Not implemented"); }
+  getCandidateById(id) { throw new Error("Not implemented"); }
+  updateCandidate(id, updates, actor) { throw new Error("Not implemented"); }
+  listCandidates(filter) { throw new Error("Not implemented"); }
+  findCandidateByEmailOrPhone({ email, phone }) { throw new Error("Not implemented"); }
+
+  // Resumes
+  createResume(resume, actor) { throw new Error("Not implemented"); }
+  getResumeById(id) { throw new Error("Not implemented"); }
+  updateResume(id, updates, actor) { throw new Error("Not implemented"); }
+  listResumesByCandidateId(candidateId) { throw new Error("Not implemented"); }
+  findResumeBySha256(sha256) { throw new Error("Not implemented"); }
+
+  // Jobs
+  createJob(job, actor) { throw new Error("Not implemented"); }
+  getJobById(id) { throw new Error("Not implemented"); }
+  updateJob(id, updates, actor) { throw new Error("Not implemented"); }
+  listJobs(filter) { throw new Error("Not implemented"); }
+
+  // CandidateSkills
+  createCandidateSkill(skill, actor) { throw new Error("Not implemented"); }
+  listCandidateSkills(candidateId) { throw new Error("Not implemented"); }
+  deleteCandidateSkill(id, actor) { throw new Error("Not implemented"); }
+
+  // MatchResults
+  createMatchResult(matchResult, actor) { throw new Error("Not implemented"); }
+  getMatchResultById(id) { throw new Error("Not implemented"); }
+  listMatchResultsByCandidateId(candidateId) { throw new Error("Not implemented"); }
+  listMatchResultsByJobId(jobId) { throw new Error("Not implemented"); }
+
+  // RecruitmentStages
+  createRecruitmentStage(stage, actor) { throw new Error("Not implemented"); }
+  listRecruitmentStages(candidateId) { throw new Error("Not implemented"); }
+
+  // RecruiterReviews
+  createRecruiterReview(review, actor) { throw new Error("Not implemented"); }
+  listRecruiterReviews(candidateId) { throw new Error("Not implemented"); }
+
+  // AuditLog
+  createAuditEntry(entry) { throw new Error("Not implemented"); }
+  listAuditEntries(filter) { throw new Error("Not implemented"); }
+
+  // Transactions
+  withTransaction(workFn) { throw new Error("Not implemented"); }
+  saveIntakeApplication(payload) { throw new Error("Not implemented"); }
+}
+
+module.exports = { ITalentRepository };

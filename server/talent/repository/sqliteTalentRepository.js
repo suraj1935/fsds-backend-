@@ -1,0 +1,1012 @@
+/**
+ * SQLite Implementation of ITalentRepository using Node.js native `node:sqlite`.
+ */
+
+const crypto = require("crypto");
+const { ITalentRepository } = require("./ITalentRepository");
+const { normalizeEmail, normalizePhone } = require("../utils/normalizers");
+const {
+  validateCandidateEntity,
+  validateResumeEntity,
+  validateJobEntity,
+  validateCandidateSkillEntity,
+  validateMatchResultEntity,
+  validateRecruitmentStageEntity,
+  validateRecruiterReviewEntity,
+  validateAuditLogEntry,
+} = require("../schemas");
+
+function parseJson(str, fallback) {
+  if (!str) return fallback;
+  try {
+    return JSON.parse(str);
+  } catch {
+    return fallback;
+  }
+}
+
+function rowToCandidate(r) {
+  if (!r) return null;
+  return {
+    id: r.id,
+    name: r.name,
+    email: r.email || "",
+    normalizedEmail: r.normalized_email || "",
+    phone: r.phone || "",
+    normalizedPhone: r.normalized_phone || "",
+    currentTitle: r.current_title || "",
+    experienceYears: r.experience_years !== null ? Number(r.experience_years) : null,
+    location: r.location || "",
+    status: r.status,
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+  };
+}
+
+function rowToResume(r) {
+  if (!r) return null;
+  return {
+    id: r.id,
+    candidateId: r.candidate_id,
+    originalFilename: r.original_filename,
+    safeFilename: r.safe_filename,
+    storagePath: r.storage_path,
+    mimeType: r.mime_type,
+    fileSizeBytes: Number(r.file_size_bytes),
+    sha256: r.sha256,
+    extractedText: r.extracted_text || "",
+    extractionHistory: parseJson(r.extraction_history, []),
+    processingStatus: r.processing_status,
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+  };
+}
+
+function rowToJob(r) {
+  if (!r) return null;
+  return {
+    id: r.id,
+    title: r.title,
+    summary: r.summary || "",
+    category: r.category || "",
+    jobType: r.job_type || "",
+    workMode: r.work_mode || "",
+    locations: parseJson(r.locations, []),
+    experienceText: r.experience_text || "",
+    minimumExperience: r.minimum_experience !== null ? Number(r.minimum_experience) : null,
+    maximumExperience: r.maximum_experience !== null ? Number(r.maximum_experience) : null,
+    skills: parseJson(r.skills, []),
+    mandatorySkills: parseJson(r.mandatory_skills, []),
+    preferredSkills: parseJson(r.preferred_skills, []),
+    educationRequirements: parseJson(r.education_requirements, []),
+    certifications: parseJson(r.certifications, []),
+    roleResponsibilities: parseJson(r.role_responsibilities, []),
+    jobPriority: r.job_priority || null,
+    status: r.status,
+    keywords: parseJson(r.keywords, []),
+    lastUpdatedAt: r.last_updated_at,
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+  };
+}
+
+function rowToCandidateSkill(r) {
+  if (!r) return null;
+  return {
+    id: r.id,
+    candidateId: r.candidate_id,
+    resumeId: r.resume_id || null,
+    skill: r.skill,
+    levelOfEvidence: r.level_of_evidence,
+    sourceLocation: r.source_location || "",
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+  };
+}
+
+function rowToMatchResult(r) {
+  if (!r) return null;
+  return {
+    id: r.id,
+    candidateId: r.candidate_id,
+    jobId: r.job_id,
+    overallScore: Number(r.overall_score),
+    scoreBreakdown: parseJson(r.score_breakdown, {}),
+    matchedSkills: parseJson(r.matched_skills, []),
+    missingMandatorySkills: parseJson(r.missing_mandatory_skills, []),
+    evidence: parseJson(r.evidence, []),
+    concerns: parseJson(r.concerns, []),
+    matcherVersion: r.matcher_version,
+    createdAt: r.created_at,
+  };
+}
+
+function rowToRecruitmentStage(r) {
+  if (!r) return null;
+  return {
+    id: r.id,
+    candidateId: r.candidate_id,
+    jobId: r.job_id || null,
+    stage: r.stage,
+    notes: r.notes || "",
+    createdBy: r.created_by || "",
+    timestamp: r.timestamp,
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+  };
+}
+
+function rowToRecruiterReview(r) {
+  if (!r) return null;
+  return {
+    id: r.id,
+    candidateId: r.candidate_id,
+    jobId: r.job_id || null,
+    decision: r.decision,
+    reason: r.reason || "",
+    notes: r.notes || "",
+    reviewerId: r.reviewer_id,
+    timestamp: r.timestamp,
+    createdAt: r.created_at,
+  };
+}
+
+function rowToAuditEntry(r) {
+  if (!r) return null;
+  return {
+    id: r.id,
+    entityType: r.entity_type,
+    entityId: r.entity_id,
+    action: r.action,
+    changes: parseJson(r.changes, {}),
+    actor: r.actor,
+    timestamp: r.timestamp,
+  };
+}
+
+class SqliteTalentRepository extends ITalentRepository {
+  constructor(db) {
+    super();
+    this.db = db;
+  }
+
+  // --- Transactions ---
+  withTransaction(workFn) {
+    this.db.exec("BEGIN IMMEDIATE;");
+    try {
+      const result = workFn(this);
+      this.db.exec("COMMIT;");
+      return result;
+    } catch (err) {
+      try {
+        this.db.exec("ROLLBACK;");
+      } catch {
+        /* ignore rollback error */
+      }
+      throw err;
+    }
+  }
+
+  // --- Audit Log ---
+  createAuditEntry(entry) {
+    const now = new Date().toISOString();
+    const record = {
+      id: entry.id || crypto.randomUUID(),
+      entityType: entry.entityType,
+      entityId: entry.entityId,
+      action: entry.action,
+      changes: entry.changes || {},
+      actor: entry.actor || "system",
+      timestamp: entry.timestamp || now,
+    };
+
+    const val = validateAuditLogEntry(record);
+    if (!val.ok) {
+      throw new Error(`AuditLogEntry validation failed: ${val.errors.join("; ")}`);
+    }
+
+    const stmt = this.db.prepare(`
+      INSERT INTO audit_log (id, entity_type, entity_id, action, changes, actor, timestamp)
+      VALUES (?, ?, ?, ?, ?, ?, ?);
+    `);
+    stmt.run(
+      record.id,
+      record.entityType,
+      record.entityId,
+      record.action,
+      JSON.stringify(record.changes),
+      record.actor,
+      record.timestamp
+    );
+
+    return record;
+  }
+
+  listAuditEntries({ entityType, entityId } = {}) {
+    let sql = "SELECT * FROM audit_log WHERE 1=1";
+    const params = [];
+    if (entityType) {
+      sql += " AND entity_type = ?";
+      params.push(entityType);
+    }
+    if (entityId) {
+      sql += " AND entity_id = ?";
+      params.push(entityId);
+    }
+    sql += " ORDER BY timestamp ASC;";
+    const rows = this.db.prepare(sql).all(...params);
+    return rows.map(rowToAuditEntry);
+  }
+
+  // --- Candidates ---
+  createCandidate(candidate, actor = "system") {
+    const now = new Date().toISOString();
+    const record = {
+      id: candidate.id || crypto.randomUUID(),
+      name: candidate.name,
+      email: candidate.email || "",
+      normalizedEmail: candidate.normalizedEmail || normalizeEmail(candidate.email),
+      phone: candidate.phone || "",
+      normalizedPhone: candidate.normalizedPhone || normalizePhone(candidate.phone),
+      currentTitle: candidate.currentTitle || "",
+      experienceYears: candidate.experienceYears !== undefined ? candidate.experienceYears : null,
+      location: candidate.location || "",
+      status: candidate.status || "active",
+      createdAt: candidate.createdAt || now,
+      updatedAt: candidate.updatedAt || now,
+    };
+
+    const val = validateCandidateEntity(record);
+    if (!val.ok) {
+      throw new Error(`Candidate validation failed: ${val.errors.join("; ")}`);
+    }
+
+    const stmt = this.db.prepare(`
+      INSERT INTO candidates (
+        id, name, email, normalized_email, phone, normalized_phone,
+        current_title, experience_years, location, status, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+    `);
+
+    stmt.run(
+      record.id,
+      record.name,
+      record.email,
+      record.normalizedEmail,
+      record.phone,
+      record.normalizedPhone,
+      record.currentTitle,
+      record.experienceYears,
+      record.location,
+      record.status,
+      record.createdAt,
+      record.updatedAt
+    );
+
+    this.createAuditEntry({
+      entityType: "Candidate",
+      entityId: record.id,
+      action: "create",
+      changes: record,
+      actor,
+    });
+
+    return record;
+  }
+
+  getCandidateById(id) {
+    if (!id) return null;
+    const row = this.db.prepare("SELECT * FROM candidates WHERE id = ?;").get(id);
+    return rowToCandidate(row);
+  }
+
+  updateCandidate(id, updates, actor = "system") {
+    const existing = this.getCandidateById(id);
+    if (!existing) {
+      throw new Error(`Candidate with id "${id}" not found.`);
+    }
+
+    const now = new Date().toISOString();
+    const updated = {
+      ...existing,
+      ...updates,
+      id: existing.id,
+      createdAt: existing.createdAt,
+      updatedAt: now,
+    };
+
+    if (updates.email !== undefined && updates.normalizedEmail === undefined) {
+      updated.normalizedEmail = normalizeEmail(updates.email);
+    }
+    if (updates.phone !== undefined && updates.normalizedPhone === undefined) {
+      updated.normalizedPhone = normalizePhone(updates.phone);
+    }
+
+    const val = validateCandidateEntity(updated);
+    if (!val.ok) {
+      throw new Error(`Candidate validation failed: ${val.errors.join("; ")}`);
+    }
+
+    const stmt = this.db.prepare(`
+      UPDATE candidates SET
+        name = ?, email = ?, normalized_email = ?, phone = ?, normalized_phone = ?,
+        current_title = ?, experience_years = ?, location = ?, status = ?, updated_at = ?
+      WHERE id = ?;
+    `);
+
+    stmt.run(
+      updated.name,
+      updated.email,
+      updated.normalizedEmail,
+      updated.phone,
+      updated.normalizedPhone,
+      updated.currentTitle,
+      updated.experienceYears,
+      updated.location,
+      updated.status,
+      updated.updatedAt,
+      id
+    );
+
+    this.createAuditEntry({
+      entityType: "Candidate",
+      entityId: id,
+      action: "update",
+      changes: updates,
+      actor,
+    });
+
+    return updated;
+  }
+
+  listCandidates({ status, search } = {}) {
+    let sql = "SELECT * FROM candidates WHERE 1=1";
+    const params = [];
+    if (status) {
+      sql += " AND status = ?";
+      params.push(status);
+    }
+    if (search) {
+      sql += " AND (name LIKE ? OR normalized_email LIKE ? OR current_title LIKE ?)";
+      const term = `%${search}%`;
+      params.push(term, term, term);
+    }
+    sql += " ORDER BY created_at DESC;";
+    const rows = this.db.prepare(sql).all(...params);
+    return rows.map(rowToCandidate);
+  }
+
+  findCandidateByEmailOrPhone({ email, phone }) {
+    const normEmail = normalizeEmail(email);
+    const normPhone = normalizePhone(phone);
+
+    if (!normEmail && !normPhone) {
+      return null;
+    }
+
+    let sql = "SELECT * FROM candidates WHERE ";
+    const conditions = [];
+    const params = [];
+
+    if (normEmail) {
+      conditions.push("(normalized_email IS NOT NULL AND normalized_email != '' AND normalized_email = ?)");
+      params.push(normEmail);
+    }
+    if (normPhone) {
+      conditions.push("(normalized_phone IS NOT NULL AND normalized_phone != '' AND normalized_phone = ?)");
+      params.push(normPhone);
+    }
+
+    sql += conditions.join(" OR ") + " LIMIT 1;";
+    const row = this.db.prepare(sql).get(...params);
+    return rowToCandidate(row);
+  }
+
+  // --- Resumes ---
+  createResume(resume, actor = "system") {
+    const now = new Date().toISOString();
+    const record = {
+      id: resume.id || crypto.randomUUID(),
+      candidateId: resume.candidateId,
+      originalFilename: resume.originalFilename,
+      safeFilename: resume.safeFilename || resume.originalFilename,
+      storagePath: resume.storagePath,
+      mimeType: resume.mimeType,
+      fileSizeBytes: Number(resume.fileSizeBytes || 0),
+      sha256: resume.sha256,
+      extractedText: resume.extractedText || "",
+      extractionHistory: Array.isArray(resume.extractionHistory) ? resume.extractionHistory : [],
+      processingStatus: resume.processingStatus || "Uploaded",
+      createdAt: resume.createdAt || now,
+      updatedAt: resume.updatedAt || now,
+    };
+
+    const val = validateResumeEntity(record);
+    if (!val.ok) {
+      throw new Error(`Resume validation failed: ${val.errors.join("; ")}`);
+    }
+
+    const stmt = this.db.prepare(`
+      INSERT INTO resumes (
+        id, candidate_id, original_filename, safe_filename, storage_path,
+        mime_type, file_size_bytes, sha256, extracted_text, extraction_history,
+        processing_status, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+    `);
+
+    stmt.run(
+      record.id,
+      record.candidateId,
+      record.originalFilename,
+      record.safeFilename,
+      record.storagePath,
+      record.mimeType,
+      record.fileSizeBytes,
+      record.sha256,
+      record.extractedText,
+      JSON.stringify(record.extractionHistory),
+      record.processingStatus,
+      record.createdAt,
+      record.updatedAt
+    );
+
+    this.createAuditEntry({
+      entityType: "Resume",
+      entityId: record.id,
+      action: "create",
+      changes: { candidateId: record.candidateId, filename: record.originalFilename, status: record.processingStatus },
+      actor,
+    });
+
+    return record;
+  }
+
+  getResumeById(id) {
+    if (!id) return null;
+    const row = this.db.prepare("SELECT * FROM resumes WHERE id = ?;").get(id);
+    return rowToResume(row);
+  }
+
+  updateResume(id, updates, actor = "system") {
+    const existing = this.getResumeById(id);
+    if (!existing) {
+      throw new Error(`Resume with id "${id}" not found.`);
+    }
+
+    const now = new Date().toISOString();
+    const updated = {
+      ...existing,
+      ...updates,
+      id: existing.id,
+      candidateId: existing.candidateId,
+      createdAt: existing.createdAt,
+      updatedAt: now,
+    };
+
+    const val = validateResumeEntity(updated);
+    if (!val.ok) {
+      throw new Error(`Resume validation failed: ${val.errors.join("; ")}`);
+    }
+
+    const stmt = this.db.prepare(`
+      UPDATE resumes SET
+        original_filename = ?, safe_filename = ?, storage_path = ?, mime_type = ?,
+        file_size_bytes = ?, sha256 = ?, extracted_text = ?, extraction_history = ?,
+        processing_status = ?, updated_at = ?
+      WHERE id = ?;
+    `);
+
+    stmt.run(
+      updated.originalFilename,
+      updated.safeFilename,
+      updated.storagePath,
+      updated.mimeType,
+      updated.fileSizeBytes,
+      updated.sha256,
+      updated.extractedText,
+      JSON.stringify(updated.extractionHistory),
+      updated.processingStatus,
+      updated.updatedAt,
+      id
+    );
+
+    this.createAuditEntry({
+      entityType: "Resume",
+      entityId: id,
+      action: "update",
+      changes: updates,
+      actor,
+    });
+
+    return updated;
+  }
+
+  listResumesByCandidateId(candidateId) {
+    if (!candidateId) return [];
+    const rows = this.db.prepare("SELECT * FROM resumes WHERE candidate_id = ? ORDER BY created_at DESC;").all(candidateId);
+    return rows.map(rowToResume);
+  }
+
+  findResumeBySha256(sha256) {
+    if (!sha256) return null;
+    const row = this.db.prepare("SELECT * FROM resumes WHERE sha256 = ? LIMIT 1;").get(sha256);
+    return rowToResume(row);
+  }
+
+  // --- Jobs ---
+  createJob(job, actor = "system") {
+    const now = new Date().toISOString();
+    const record = {
+      id: job.id || crypto.randomUUID(),
+      title: job.title,
+      summary: job.summary || "",
+      category: job.category || "",
+      jobType: job.jobType || "",
+      workMode: job.workMode || "",
+      locations: Array.isArray(job.locations) ? job.locations : [],
+      experienceText: job.experienceText || "",
+      minimumExperience: job.minimumExperience !== undefined ? job.minimumExperience : null,
+      maximumExperience: job.maximumExperience !== undefined ? job.maximumExperience : null,
+      skills: Array.isArray(job.skills) ? job.skills : [],
+      mandatorySkills: Array.isArray(job.mandatorySkills) ? job.mandatorySkills : [],
+      preferredSkills: Array.isArray(job.preferredSkills) ? job.preferredSkills : [],
+      educationRequirements: Array.isArray(job.educationRequirements) ? job.educationRequirements : [],
+      certifications: Array.isArray(job.certifications) ? job.certifications : [],
+      roleResponsibilities: Array.isArray(job.roleResponsibilities) ? job.roleResponsibilities : [],
+      jobPriority: job.jobPriority || null,
+      status: job.status || "open",
+      keywords: Array.isArray(job.keywords) ? job.keywords : [],
+      lastUpdatedAt: job.lastUpdatedAt || now,
+      createdAt: job.createdAt || now,
+      updatedAt: job.updatedAt || now,
+    };
+
+    const val = validateJobEntity(record);
+    if (!val.ok) {
+      throw new Error(`Job validation failed: ${val.errors.join("; ")}`);
+    }
+
+    const stmt = this.db.prepare(`
+      INSERT INTO jobs (
+        id, title, summary, category, job_type, work_mode, locations,
+        experience_text, minimum_experience, maximum_experience, skills,
+        mandatory_skills, preferred_skills, education_requirements, certifications,
+        role_responsibilities, job_priority, status, keywords, last_updated_at,
+        created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+    `);
+
+    stmt.run(
+      record.id,
+      record.title,
+      record.summary,
+      record.category,
+      record.jobType,
+      record.workMode,
+      JSON.stringify(record.locations),
+      record.experienceText,
+      record.minimumExperience,
+      record.maximumExperience,
+      JSON.stringify(record.skills),
+      JSON.stringify(record.mandatorySkills),
+      JSON.stringify(record.preferredSkills),
+      JSON.stringify(record.educationRequirements),
+      JSON.stringify(record.certifications),
+      JSON.stringify(record.roleResponsibilities),
+      record.jobPriority,
+      record.status,
+      JSON.stringify(record.keywords),
+      record.lastUpdatedAt,
+      record.createdAt,
+      record.updatedAt
+    );
+
+    this.createAuditEntry({
+      entityType: "Job",
+      entityId: record.id,
+      action: "create",
+      changes: { title: record.title, status: record.status },
+      actor,
+    });
+
+    return record;
+  }
+
+  getJobById(id) {
+    if (!id) return null;
+    const row = this.db.prepare("SELECT * FROM jobs WHERE id = ?;").get(id);
+    return rowToJob(row);
+  }
+
+  updateJob(id, updates, actor = "system") {
+    const existing = this.getJobById(id);
+    if (!existing) {
+      throw new Error(`Job with id "${id}" not found.`);
+    }
+
+    const now = new Date().toISOString();
+    const updated = {
+      ...existing,
+      ...updates,
+      id: existing.id,
+      createdAt: existing.createdAt,
+      updatedAt: now,
+      lastUpdatedAt: updates.lastUpdatedAt || now,
+    };
+
+    const val = validateJobEntity(updated);
+    if (!val.ok) {
+      throw new Error(`Job validation failed: ${val.errors.join("; ")}`);
+    }
+
+    const stmt = this.db.prepare(`
+      UPDATE jobs SET
+        title = ?, summary = ?, category = ?, job_type = ?, work_mode = ?, locations = ?,
+        experience_text = ?, minimum_experience = ?, maximum_experience = ?, skills = ?,
+        mandatory_skills = ?, preferred_skills = ?, education_requirements = ?, certifications = ?,
+        role_responsibilities = ?, job_priority = ?, status = ?, keywords = ?, last_updated_at = ?,
+        updated_at = ?
+      WHERE id = ?;
+    `);
+
+    stmt.run(
+      updated.title,
+      updated.summary,
+      updated.category,
+      updated.jobType,
+      updated.workMode,
+      JSON.stringify(updated.locations),
+      updated.experienceText,
+      updated.minimumExperience,
+      updated.maximumExperience,
+      JSON.stringify(updated.skills),
+      JSON.stringify(updated.mandatorySkills),
+      JSON.stringify(updated.preferredSkills),
+      JSON.stringify(updated.educationRequirements),
+      JSON.stringify(updated.certifications),
+      JSON.stringify(updated.roleResponsibilities),
+      updated.jobPriority,
+      updated.status,
+      JSON.stringify(updated.keywords),
+      updated.lastUpdatedAt,
+      updated.updatedAt,
+      id
+    );
+
+    this.createAuditEntry({
+      entityType: "Job",
+      entityId: id,
+      action: "update",
+      changes: updates,
+      actor,
+    });
+
+    return updated;
+  }
+
+  listJobs({ status, category } = {}) {
+    let sql = "SELECT * FROM jobs WHERE 1=1";
+    const params = [];
+    if (status) {
+      sql += " AND status = ?";
+      params.push(status);
+    }
+    if (category) {
+      sql += " AND category = ?";
+      params.push(category);
+    }
+    sql += " ORDER BY created_at DESC;";
+    const rows = this.db.prepare(sql).all(...params);
+    return rows.map(rowToJob);
+  }
+
+  // --- CandidateSkills ---
+  createCandidateSkill(skill, actor = "system") {
+    const now = new Date().toISOString();
+    const record = {
+      id: skill.id || crypto.randomUUID(),
+      candidateId: skill.candidateId,
+      resumeId: skill.resumeId || null,
+      skill: skill.skill,
+      levelOfEvidence: skill.levelOfEvidence || "mentioned",
+      sourceLocation: skill.sourceLocation || "",
+      createdAt: skill.createdAt || now,
+      updatedAt: skill.updatedAt || now,
+    };
+
+    const val = validateCandidateSkillEntity(record);
+    if (!val.ok) {
+      throw new Error(`CandidateSkill validation failed: ${val.errors.join("; ")}`);
+    }
+
+    const stmt = this.db.prepare(`
+      INSERT INTO candidate_skills (id, candidate_id, resume_id, skill, level_of_evidence, source_location, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+    `);
+
+    stmt.run(
+      record.id,
+      record.candidateId,
+      record.resumeId,
+      record.skill,
+      record.levelOfEvidence,
+      record.sourceLocation,
+      record.createdAt,
+      record.updatedAt
+    );
+
+    this.createAuditEntry({
+      entityType: "CandidateSkill",
+      entityId: record.id,
+      action: "create",
+      changes: { candidateId: record.candidateId, skill: record.skill, evidence: record.levelOfEvidence },
+      actor,
+    });
+
+    return record;
+  }
+
+  listCandidateSkills(candidateId) {
+    if (!candidateId) return [];
+    const rows = this.db.prepare("SELECT * FROM candidate_skills WHERE candidate_id = ? ORDER BY skill ASC;").all(candidateId);
+    return rows.map(rowToCandidateSkill);
+  }
+
+  deleteCandidateSkill(id, actor = "system") {
+    const row = this.db.prepare("SELECT * FROM candidate_skills WHERE id = ?;").get(id);
+    if (!row) return false;
+
+    this.db.prepare("DELETE FROM candidate_skills WHERE id = ?;").run(id);
+
+    this.createAuditEntry({
+      entityType: "CandidateSkill",
+      entityId: id,
+      action: "delete",
+      changes: { skill: row.skill, candidateId: row.candidate_id },
+      actor,
+    });
+
+    return true;
+  }
+
+  // --- MatchResults ---
+  createMatchResult(matchResult, actor = "system") {
+    const now = new Date().toISOString();
+    const record = {
+      id: matchResult.id || crypto.randomUUID(),
+      candidateId: matchResult.candidateId,
+      jobId: matchResult.jobId,
+      overallScore: Number(matchResult.overallScore),
+      scoreBreakdown: matchResult.scoreBreakdown || {},
+      matchedSkills: Array.isArray(matchResult.matchedSkills) ? matchResult.matchedSkills : [],
+      missingMandatorySkills: Array.isArray(matchResult.missingMandatorySkills) ? matchResult.missingMandatorySkills : [],
+      evidence: Array.isArray(matchResult.evidence) ? matchResult.evidence : [],
+      concerns: Array.isArray(matchResult.concerns) ? matchResult.concerns : [],
+      matcherVersion: matchResult.matcherVersion,
+      createdAt: matchResult.createdAt || now,
+    };
+
+    const val = validateMatchResultEntity(record);
+    if (!val.ok) {
+      throw new Error(`MatchResult validation failed: ${val.errors.join("; ")}`);
+    }
+
+    const stmt = this.db.prepare(`
+      INSERT INTO match_results (
+        id, candidate_id, job_id, overall_score, score_breakdown,
+        matched_skills, missing_mandatory_skills, evidence, concerns,
+        matcher_version, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+    `);
+
+    stmt.run(
+      record.id,
+      record.candidateId,
+      record.jobId,
+      record.overallScore,
+      JSON.stringify(record.scoreBreakdown),
+      JSON.stringify(record.matchedSkills),
+      JSON.stringify(record.missingMandatorySkills),
+      JSON.stringify(record.evidence),
+      JSON.stringify(record.concerns),
+      record.matcherVersion,
+      record.createdAt
+    );
+
+    this.createAuditEntry({
+      entityType: "MatchResult",
+      entityId: record.id,
+      action: "create",
+      changes: { candidateId: record.candidateId, jobId: record.jobId, score: record.overallScore },
+      actor,
+    });
+
+    return record;
+  }
+
+  getMatchResultById(id) {
+    if (!id) return null;
+    const row = this.db.prepare("SELECT * FROM match_results WHERE id = ?;").get(id);
+    return rowToMatchResult(row);
+  }
+
+  listMatchResultsByCandidateId(candidateId) {
+    if (!candidateId) return [];
+    const rows = this.db.prepare("SELECT * FROM match_results WHERE candidate_id = ? ORDER BY created_at DESC;").all(candidateId);
+    return rows.map(rowToMatchResult);
+  }
+
+  listMatchResultsByJobId(jobId) {
+    if (!jobId) return [];
+    const rows = this.db.prepare("SELECT * FROM match_results WHERE job_id = ? ORDER BY overall_score DESC;").all(jobId);
+    return rows.map(rowToMatchResult);
+  }
+
+  // --- RecruitmentStages ---
+  createRecruitmentStage(stage, actor = "system") {
+    const now = new Date().toISOString();
+    const record = {
+      id: stage.id || crypto.randomUUID(),
+      candidateId: stage.candidateId,
+      jobId: stage.jobId || null,
+      stage: stage.stage,
+      notes: stage.notes || "",
+      createdBy: stage.createdBy || actor,
+      timestamp: stage.timestamp || now,
+      createdAt: stage.createdAt || now,
+      updatedAt: stage.updatedAt || now,
+    };
+
+    const val = validateRecruitmentStageEntity(record);
+    if (!val.ok) {
+      throw new Error(`RecruitmentStage validation failed: ${val.errors.join("; ")}`);
+    }
+
+    const stmt = this.db.prepare(`
+      INSERT INTO recruitment_stages (id, candidate_id, job_id, stage, notes, created_by, timestamp, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
+    `);
+
+    stmt.run(
+      record.id,
+      record.candidateId,
+      record.jobId,
+      record.stage,
+      record.notes,
+      record.createdBy,
+      record.timestamp,
+      record.createdAt,
+      record.updatedAt
+    );
+
+    this.createAuditEntry({
+      entityType: "RecruitmentStage",
+      entityId: record.id,
+      action: "create",
+      changes: { candidateId: record.candidateId, stage: record.stage },
+      actor,
+    });
+
+    return record;
+  }
+
+  listRecruitmentStages(candidateId) {
+    if (!candidateId) return [];
+    const rows = this.db.prepare("SELECT * FROM recruitment_stages WHERE candidate_id = ? ORDER BY timestamp ASC;").all(candidateId);
+    return rows.map(rowToRecruitmentStage);
+  }
+
+  // --- RecruiterReviews ---
+  createRecruiterReview(review, actor = "system") {
+    const now = new Date().toISOString();
+    const record = {
+      id: review.id || crypto.randomUUID(),
+      candidateId: review.candidateId,
+      jobId: review.jobId || null,
+      decision: review.decision,
+      reason: review.reason || "",
+      notes: review.notes || "",
+      reviewerId: review.reviewerId || actor,
+      timestamp: review.timestamp || now,
+      createdAt: review.createdAt || now,
+    };
+
+    const val = validateRecruiterReviewEntity(record);
+    if (!val.ok) {
+      throw new Error(`RecruiterReview validation failed: ${val.errors.join("; ")}`);
+    }
+
+    const stmt = this.db.prepare(`
+      INSERT INTO recruiter_reviews (id, candidate_id, job_id, decision, reason, notes, reviewer_id, timestamp, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
+    `);
+
+    stmt.run(
+      record.id,
+      record.candidateId,
+      record.jobId,
+      record.decision,
+      record.reason,
+      record.notes,
+      record.reviewerId,
+      record.timestamp,
+      record.createdAt
+    );
+
+    this.createAuditEntry({
+      entityType: "RecruiterReview",
+      entityId: record.id,
+      action: "create",
+      changes: { candidateId: record.candidateId, decision: record.decision, reason: record.reason },
+      actor: record.reviewerId,
+    });
+
+    return record;
+  }
+
+  listRecruiterReviews(candidateId) {
+    if (!candidateId) return [];
+    const rows = this.db.prepare("SELECT * FROM recruiter_reviews WHERE candidate_id = ? ORDER BY timestamp DESC;").all(candidateId);
+    return rows.map(rowToRecruiterReview);
+  }
+
+  // --- Transactional Intake Operation ---
+  saveIntakeApplication({ candidate, resume, skills = [], stage = null, auditActor = "intake" }) {
+    return this.withTransaction((repo) => {
+      let savedCandidate;
+      const existing = repo.findCandidateByEmailOrPhone({
+        email: candidate.email,
+        phone: candidate.phone,
+      });
+
+      if (existing) {
+        // Update existing candidate profile details
+        savedCandidate = repo.updateCandidate(existing.id, {
+          name: candidate.name || existing.name,
+          currentTitle: candidate.currentTitle || existing.currentTitle,
+          experienceYears: candidate.experienceYears !== undefined ? candidate.experienceYears : existing.experienceYears,
+          location: candidate.location || existing.location,
+        }, auditActor);
+      } else {
+        savedCandidate = repo.createCandidate(candidate, auditActor);
+      }
+
+      // Create Resume linked to candidate
+      const resumeRecord = repo.createResume({
+        ...resume,
+        candidateId: savedCandidate.id,
+      }, auditActor);
+
+      // Create CandidateSkills linked to candidate and resume
+      const savedSkills = [];
+      for (const skill of skills) {
+        const s = repo.createCandidateSkill({
+          ...skill,
+          candidateId: savedCandidate.id,
+          resumeId: resumeRecord.id,
+        }, auditActor);
+        savedSkills.push(s);
+      }
+
+      // Initial Stage if provided
+      let savedStage = null;
+      if (stage) {
+        savedStage = repo.createRecruitmentStage({
+          ...stage,
+          candidateId: savedCandidate.id,
+        }, auditActor);
+      }
+
+      return {
+        candidate: savedCandidate,
+        resume: resumeRecord,
+        skills: savedSkills,
+        stage: savedStage,
+      };
+    });
+  }
+}
+
+module.exports = {
+  SqliteTalentRepository,
+};
