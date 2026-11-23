@@ -52,11 +52,31 @@ function createApp({ config, mailer, validateLead, leadsDir, store: givenStore, 
   const content = givenContent || loadContent(path.join(__dirname, "..", "data"));
   const askEnabled = !!(ask && ask.enabled);
   const timers = new Set();
-  let lastIntakePromise = Promise.resolve();
+  const pendingIntakes = new Set();
+
+  function trackIntake(promise) {
+    pendingIntakes.add(promise);
+    const safePromise = promise
+      .then(() => ({ ok: true }))
+      .catch(() => ({ ok: false }))
+      .finally(() => {
+        pendingIntakes.delete(promise);
+      });
+    return safePromise;
+  }
+
+  async function waitForIntakes() {
+    while (pendingIntakes.size > 0) {
+      await Promise.allSettled([...pendingIntakes]);
+    }
+  }
+
+  let lastIntakePromise = Promise.resolve({ ok: true });
 
   const app = express();
   app.disable("x-powered-by");
   app.getLastIntakePromise = () => lastIntakePromise;
+  app.waitForIntakes = waitForIntakes;
   const tp = String(config.TRUST_PROXY ?? "1");
   app.set("trust proxy", /^\d+$/.test(tp) ? Number(tp) : tp === "true" ? true : tp === "false" ? false : tp);
   // The site (inline styles and scripts, Google Fonts, hosted logos, the map) needs a looser policy than a bare API.
@@ -224,9 +244,10 @@ function createApp({ config, mailer, validateLead, leadsDir, store: givenStore, 
             stored: storedFile ? storedFile.stored : `${id}_0${extOf(resumeMulterFile.originalname)}`,
           } : null;
 
-          lastIntakePromise = Promise.resolve()
+          const p = Promise.resolve()
             .then(() => talentIntake.ingestJobsLead(saved, resumePayload))
             .catch((e) => console.error("Talent intake error:", e && e.message));
+          lastIntakePromise = trackIntake(p);
         }
       } catch (e) {
         console.error("lead error:", e.message);
@@ -300,9 +321,10 @@ function createApp({ config, mailer, validateLead, leadsDir, store: givenStore, 
             stored: storedFile ? storedFile.stored : `${id}_0${extOf(resumeMulterFile.originalname)}`,
           } : null;
 
-          lastIntakePromise = Promise.resolve()
+          const p = Promise.resolve()
             .then(() => talentIntake.ingestJobsLead(record, resumePayload))
             .catch((e) => console.error("Talent intake error:", e && e.message));
+          lastIntakePromise = trackIntake(p);
         }
       } catch (e) {
         console.error("apply error:", e.message);
@@ -404,7 +426,7 @@ function createApp({ config, mailer, validateLead, leadsDir, store: givenStore, 
 
   function stop() { timers.forEach(clearTimeout); timers.clear(); }
 
-  return { app, deliver, resumePending, cleanup, stop, store, getLastIntakePromise: () => lastIntakePromise };
+  return { app, deliver, resumePending, cleanup, stop, store, getLastIntakePromise: () => lastIntakePromise, waitForIntakes };
 }
 
 module.exports = { createApp, fileLooksValid, safeName };

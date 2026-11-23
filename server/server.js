@@ -44,11 +44,20 @@ if (config.TALENT_INTAKE_ENABLED) {
       const dbDir = path.join(__dirname, "..", "data", "talent");
       fs.mkdirSync(dbDir, { recursive: true });
       const dbPath = path.join(dbDir, "talent.sqlite");
-      const db = new DatabaseSync(dbPath);
-      db.exec("PRAGMA journal_mode = WAL;");
-      db.exec("PRAGMA foreign_keys = ON;");
-      runMigrations(db);
-      talentRepo = new SqliteTalentRepository(db);
+      let db = null;
+      try {
+        db = new DatabaseSync(dbPath);
+        db.exec("PRAGMA journal_mode = WAL;");
+        db.exec("PRAGMA foreign_keys = ON;");
+        runMigrations(db);
+        talentRepo = new SqliteTalentRepository(db);
+      } catch (err) {
+        if (db) {
+          try { db.close(); } catch { /* ignore close error */ }
+        }
+        talentRepo = null;
+        throw err;
+      }
     }
     return talentRepo;
   };
