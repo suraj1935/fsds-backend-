@@ -222,7 +222,9 @@ flowchart TD
 
 ### Migrations Architecture
 - Numbered migrations live in `server/talent/db/migrations/` (e.g. `001_init.sql`).
-- The migration runner (`server/talent/db/migrator.js`) tracks applied versions in `schema_version (version, name, applied_at)`.
+- **Schema Migration Freeze**: `001_init.sql` is permanently frozen. All future database schema changes must go in `002_*.sql` and subsequent numbered migration scripts.
+- The migration runner (`server/talent/db/migrator.js`) tracks applied versions in `schema_version (version, name, applied_at, checksum)`.
+- **Integrity & Checksums**: Each migration file's SHA-256 is recorded upon application. On every run, the runner computes the SHA-256 (normalising CRLF to LF) and verifies it against the file on disk, preventing tampered or deleted files. Applied versions are checked for contiguous sequence without gaps.
 - Each migration executes within an isolated transaction.
 - Completely idempotent: running the migrator multiple times applies nothing if the database is already up to date.
 
@@ -232,7 +234,7 @@ All data access is encapsulated behind `ITalentRepository` (`server/talent/repos
 2. **`InMemoryTalentRepository`**: In-memory Map-based implementation providing deep-clone snapshot isolation for sub-second, hermetic unit tests.
 
 ### Atomic Multi-Row Transactions
-- Multi-row operations (such as `saveIntakeApplication`) run inside `repo.withTransaction(workFn)`.
+- Multi-row operations (such as `saveIntakeApplication` and `anonymiseCandidate`) run inside `repo.withTransaction(workFn)`.
 - If any entity validation or insert fails (e.g., candidate, resume, skills, stage), the transaction immediately rolls back 100%, leaving no partial data.
 
 ### Immutability & Privacy of AuditLog
@@ -243,9 +245,20 @@ All data access is encapsulated behind `ITalentRepository` (`server/talent/repos
 - **PII Exclusion**: `audit_log.changes` stores only the names of modified fields and entity IDs (e.g. `{ fields: ['currentTitle'], entityId: '...' }`), never personal data values (such as names, emails, phone numbers, resume text, or notes).
 
 ### Candidate Anonymisation & Contact Constraints
-- `anonymiseCandidate(id, actor)` blanks candidate personal fields (`name` is set to placeholder `"Erased"`, and `email`, `normalized_email`, `phone`, `normalized_phone`, `current_title`, and `location` are blanked), while blanking `extracted_text` and `original_filename` on all associated resumes.
-- Historical entity IDs, recruitment stages, and recruiter decisions are preserved for pipeline reporting and training label integrity.
-- **Contact CHECK Constraint Handling**: The database constraints `chk_candidate_contact` and `chk_candidate_norm_contact` include `name = 'Erased' OR ...`. This allows anonymised records to be completely stripped of email and phone numbers without failing table CHECK constraints or requiring synthetic/dummy email addresses.
+- `anonymiseCandidate(id, actor)` erases personal fields across the data model:
+  - Candidates: sets `name = 'Erased'`, `erased_at` to a UTC ISO timestamp, and blanks `email`, `normalized_email`, `phone`, `normalized_phone`, `current_title`, and `location`.
+  - Resumes: blanks `extracted_text`, sets `original_filename` and `safe_filename` to `'erased'`, and clears `extraction_history` to `[]`.
+  - RecruitmentStages: blanks `notes` to `''`.
+  - RecruiterReviews: blanks `notes` to `''`, and sets `reason` for reject and hold decisions to `'erased'` (preserving check constraint integrity while clearing private comments).
+  - CandidateSkills: sets `source_location` to `NULL`.
+  - MatchResults: blanks `evidence` and `concerns` to `[]`.
+- **Atomicity**: In SQLite, runs inside an atomic transaction; in memory, runs under snapshot rollback. If any audit or entity update fails midway, all changes roll back 100%.
+- **Physical File Deletion**: Erases personal fields; physical file deletion is a separate step. The method returns `{ candidate, storagePathsToDelete }` containing all associated resume storage paths so the caller can delete the underlying files.
+- **Contact CHECK Constraint Handling**: The database constraints `chk_candidate_contact` and `chk_candidate_norm_contact` enforce:
+  ```sql
+  erased_at IS NOT NULL OR (valid contact rules)
+  ```
+  The validator uses `erasedAt`, never the candidate name. Any candidate named "Erased" without contact info or `erased_at` is strictly rejected by both entity validation and the database engine.
 
 ### Conflict Detection in `saveIntakeApplication`
 - Deduplication lookups for normalized email and normalized phone are executed separately.
@@ -260,4 +273,17 @@ All data access is encapsulated behind `ITalentRepository` (`server/talent/repos
 ### Operational Commands
 - **Run Full Test Suite**: `npm test`
 - **Create Database Backup**: `node scripts/backup-talent-db.js`
+
+---
+
+## 6. Implementation Roadmap
+- **Step 1**: Git, environment, and foundational directory structure (Completed)
+- **Step 2**: Agent rules (`AGENTS.md`), architecture specifications, and workflow skills (Completed)
+- **Step 3**: Domain schemas, normalizers, and entity validators (Completed)
+- **Step 4**: Storage and repository layer with `node:sqlite`, migrations, and atomic backups (Completed & Hardened)
+- **Step 5**: Resume upload and intake hook in `server/app.js` (Multer memory storage, upload validation, transactional intake)
+- **Step 6**: Text extraction pipeline (`pdf-parse`, `mammoth`, binary `.doc` fallback, OCR detection flag)
+- **Step 7**: Job requirement profiles and baseline matcher engine
+- **Step 8**: Idempotent migration of existing leads into candidates (with `--dry-run` flag)
+- **Step 9**: Admin API endpoints and recruiter dashboard review workflow
 

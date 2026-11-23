@@ -35,7 +35,7 @@ cb4d825 chore: staging port 3039
 Steps 1 through 4 are complete and all four post-Step 4 issues have been resolved. The foundation comprises:
 - An isolated repository pattern (`ITalentRepository`) with native SQLite (`SqliteTalentRepository`) and in-memory deep-cloning (`InMemoryTalentRepository`) implementations.
 - An append-only immutable `audit_log` enforced by SQLite triggers where `changes` stores exclusively field names and entity IDs, completely excluding PII.
-- A GDPR-compliant candidate anonymisation capability (`anonymiseCandidate`) that blanks personal contact details, current title, location, and resume extraction text while preserving candidate IDs, recruitment stages, and recruiter decisions.
+- An atomic candidate anonymisation capability (`anonymiseCandidate`) that erases personal fields across candidate, resume, skills, stages, and reviews; physical file deletion is a separate step. Preserves candidate IDs, recruitment stages, and recruiter decisions.
 - A hardened database migrator with SHA-256 checksum verification across all applied files, contiguity gap detection, and an idempotent bootstrap column upgrade.
 - Atomic `VACUUM INTO` online database backups with single-quote escaping for path safety.
 - Transactional intake (`saveIntakeApplication`) with separate email and phone lookups and conflict detection.

@@ -57,13 +57,14 @@ All entities carry unique IDs (`crypto.randomUUID()`) and ISO `createdAt` / `upd
 
 ## Strict Privacy & Compliance Rules
 - **No PII in Audit Logs**: `audit_log.changes` stores only field names and entity IDs — never the values of name, email, phone, resume text, or notes.
-- **Candidate Anonymisation**: `anonymiseCandidate(id, actor)` blanks name (set to "Erased"), email, phone, normalized contact fields, current title, location, resume text and filenames, while preserving entity IDs, recruitment stages, and recruiter decisions.
+- **Candidate Anonymisation**: `anonymiseCandidate(id, actor)` erases personal fields: sets `name = 'Erased'`, `erased_at` to a UTC ISO timestamp, blanks email, phone, normalized contact fields, current title, location, blanks resume `extracted_text`, filename, and `extraction_history`, clears stage and review notes, sets review reason for reject/hold to `"erased"`, sets skill `source_location` to `NULL`, and blanks match evidence and concerns to `[]`. Preserves entity IDs, recruitment stages, and recruiter decisions. Physical file deletion is a separate step; it returns `{ candidate, storagePathsToDelete }`.
 - **No PII Logging**: Never log or print candidate names, phone numbers, emails, addresses, or resume text.
 - **No External Text Transmission**: Never transmit resume text or candidate profiles to external services or third-party APIs.
 - **No Secret Exposure**: Never touch, print, log, or commit `.env`.
 - **Restricted Access**: Resume files and contact details are accessible only by authenticated admins with Bearer `ADMIN_KEY`.
 
 ## Strict Behavioral Rules
+- **Schema Migration Freeze**: `001_init.sql` is permanently frozen. All future database schema changes must be added as `002_*.sql` and subsequent numbered migration scripts.
 - **No Automated Rejection**: A human recruiter makes all final hiring decisions. Nothing is ever rejected automatically.
 - **Unverified Skill Default**: Skills parsed from resumes default to `mentioned` or `shown_in_project`. Only a recruiter can mark a skill `verified_by_recruiter`.
 - **Deduplication Boundary & Conflict Detection**: Candidates are merged only by normalized email or normalized phone. Email and phone are looked up separately in `saveIntakeApplication`. If an incoming application has an email matching candidate A and a phone matching candidate B, it is flagged as a `conflict`, no modifications are made, and an audit entry is written.
