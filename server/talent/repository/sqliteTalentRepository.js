@@ -195,6 +195,7 @@ class SqliteTalentRepository extends ITalentRepository {
       entityType: entry.entityType,
       entityId: entry.entityId,
       action: entry.action,
+      // changes stores ONLY field names and entity ids, NEVER personal data values.
       changes: entry.changes || {},
       actor: entry.actor || "system",
       timestamp: entry.timestamp || now,
@@ -287,7 +288,8 @@ class SqliteTalentRepository extends ITalentRepository {
       entityType: "Candidate",
       entityId: record.id,
       action: "create",
-      changes: record,
+      // Store only field names, never personal data values.
+      changes: { fields: Object.keys(record).filter((k) => k !== "id"), entityId: record.id },
       actor,
     });
 
@@ -352,7 +354,8 @@ class SqliteTalentRepository extends ITalentRepository {
       entityType: "Candidate",
       entityId: id,
       action: "update",
-      changes: updates,
+      // Store only the names of fields that were updated, never their values.
+      changes: { fields: Object.keys(updates), entityId: id },
       actor,
     });
 
@@ -377,29 +380,87 @@ class SqliteTalentRepository extends ITalentRepository {
   }
 
   findCandidateByEmailOrPhone({ email, phone }) {
-    const normEmail = normalizeEmail(email);
-    const normPhone = normalizePhone(phone);
+    const byEmail = this._findByNormEmail(normalizeEmail(email));
+    const byPhone = this._findByNormPhone(normalizePhone(phone));
+    if (byEmail) return byEmail;
+    if (byPhone) return byPhone;
+    return null;
+  }
 
-    if (!normEmail && !normPhone) {
-      return null;
-    }
-
-    let sql = "SELECT * FROM candidates WHERE ";
-    const conditions = [];
-    const params = [];
-
-    if (normEmail) {
-      conditions.push("(normalized_email IS NOT NULL AND normalized_email != '' AND normalized_email = ?)");
-      params.push(normEmail);
-    }
-    if (normPhone) {
-      conditions.push("(normalized_phone IS NOT NULL AND normalized_phone != '' AND normalized_phone = ?)");
-      params.push(normPhone);
-    }
-
-    sql += conditions.join(" OR ") + " LIMIT 1;";
-    const row = this.db.prepare(sql).get(...params);
+  /** Internal helper: find candidate by exact normalised email. */
+  _findByNormEmail(normEmail) {
+    if (!normEmail) return null;
+    const row = this.db.prepare(
+      "SELECT * FROM candidates WHERE normalized_email IS NOT NULL AND normalized_email != '' AND normalized_email = ? LIMIT 1;"
+    ).get(normEmail);
     return rowToCandidate(row);
+  }
+
+  /** Internal helper: find candidate by exact normalised phone. */
+  _findByNormPhone(normPhone) {
+    if (!normPhone) return null;
+    const row = this.db.prepare(
+      "SELECT * FROM candidates WHERE normalized_phone IS NOT NULL AND normalized_phone != '' AND normalized_phone = ? LIMIT 1;"
+    ).get(normPhone);
+    return rowToCandidate(row);
+  }
+
+  /**
+   * Blank personal fields on a candidate while preserving ids, stages, and decisions.
+   * AuditLog entry records only field names, not values.
+   *
+   * Contact CHECK constraint: the DB constraint includes `name = 'Erased' OR ...`,
+   * allowing an erased candidate to have completely blank email, phone, normalized_email,
+   * and normalized_phone while satisfying schema and constraint requirements.
+   */
+  anonymiseCandidate(id, actor = "system") {
+    const existing = this.getCandidateById(id);
+    if (!existing) {
+      throw new Error(`Candidate with id "${id}" not found.`);
+    }
+    const now = new Date().toISOString();
+
+    // Update candidate: blank personal fields.
+    const stmt = this.db.prepare(`
+      UPDATE candidates SET
+        name = 'Erased',
+        email = '',
+        normalized_email = '',
+        phone = '',
+        normalized_phone = '',
+        current_title = '',
+        location = '',
+        updated_at = ?
+      WHERE id = ?;
+    `);
+    stmt.run(now, id);
+
+    // Blank resume text and original filename for all resumes of this candidate.
+    const resumes = this.listResumesByCandidateId(id);
+    for (const r of resumes) {
+      this.db.prepare(`
+        UPDATE resumes SET extracted_text = '', original_filename = 'erased', safe_filename = 'erased', updated_at = ?
+        WHERE id = ?;
+      `).run(now, r.id);
+      this.createAuditEntry({
+        entityType: "Resume",
+        entityId: r.id,
+        action: "anonymise",
+        changes: { fields: ["extractedText", "originalFilename", "safeFilename"], entityId: r.id },
+        actor,
+      });
+    }
+
+    this.createAuditEntry({
+      entityType: "Candidate",
+      entityId: id,
+      action: "anonymise",
+      // Record only field names erased, never the actual values.
+      changes: { fields: ["name", "email", "normalizedEmail", "phone", "normalizedPhone", "currentTitle", "location"], entityId: id },
+      actor,
+    });
+
+    return this.getCandidateById(id);
   }
 
   // --- Resumes ---
@@ -514,7 +575,8 @@ class SqliteTalentRepository extends ITalentRepository {
       entityType: "Resume",
       entityId: id,
       action: "update",
-      changes: updates,
+      // Store only field names, never extractedText or personal values.
+      changes: { fields: Object.keys(updates), entityId: id },
       actor,
     });
 
@@ -677,7 +739,7 @@ class SqliteTalentRepository extends ITalentRepository {
       entityType: "Job",
       entityId: id,
       action: "update",
-      changes: updates,
+      changes: { fields: Object.keys(updates), entityId: id },
       actor,
     });
 

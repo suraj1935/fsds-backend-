@@ -298,4 +298,126 @@ for (const { name, factory } of implementations) {
     const auditEntries = repo.listAuditEntries({ entityId: res.candidate.id });
     assert.ok(auditEntries.length >= 1);
   });
+
+  test(`${name} - Audit Log PII Exclusion Rule`, () => {
+    const repo = factory();
+    const distinctiveEmail = "audit-privacy-test-99@domain-exclusive.org";
+    const distinctivePhone = "9876543299";
+
+    const cand = repo.createCandidate({
+      name: "Private Candidate",
+      email: distinctiveEmail,
+      phone: distinctivePhone,
+      currentTitle: "Security Architect",
+      location: "Bengaluru",
+    });
+
+    repo.updateCandidate(cand.id, {
+      currentTitle: "Chief Security Officer",
+    });
+
+    // Examine ALL audit log entries
+    const allAuditEntries = repo.listAuditEntries();
+    assert.ok(allAuditEntries.length >= 2);
+
+    for (const entry of allAuditEntries) {
+      const serialized = JSON.stringify(entry);
+      assert.ok(
+        !serialized.includes(distinctiveEmail),
+        `Audit log entry contains personal email: ${serialized}`
+      );
+      assert.ok(
+        !serialized.includes(distinctivePhone),
+        `Audit log entry contains personal phone: ${serialized}`
+      );
+      assert.ok(
+        !serialized.includes("+919876543299"),
+        `Audit log entry contains normalised personal phone: ${serialized}`
+      );
+      assert.ok(
+        !serialized.includes("Private Candidate"),
+        `Audit log entry contains candidate name: ${serialized}`
+      );
+    }
+  });
+
+  test(`${name} - anonymiseCandidate Blanks Personal Data while Preserving IDs and Reviews`, () => {
+    const repo = factory();
+    const cand = repo.createCandidate({
+      name: "Aaditya Joshi",
+      email: "aaditya.joshi@example.com",
+      phone: "9876543210",
+      currentTitle: "Staff Engineer",
+      location: "Bengaluru",
+    });
+
+    const resume = repo.createResume({
+      candidateId: cand.id,
+      originalFilename: "aaditya_resume.pdf",
+      safeFilename: "aaditya_safe.pdf",
+      storagePath: "leads/aaditya_safe.pdf",
+      mimeType: "application/pdf",
+      fileSizeBytes: 30000,
+      sha256: "f".repeat(64),
+      extractedText: "Secret proprietary code and Aaditya Joshi resume details",
+      processingStatus: "Extracted",
+    });
+
+    const stage = repo.createRecruitmentStage({
+      candidateId: cand.id,
+      stage: "shortlisted",
+      notes: "Met all qualifications",
+    });
+
+    const review = repo.createRecruiterReview({
+      candidateId: cand.id,
+      decision: "shortlist",
+      reviewerId: "recruiter-1",
+    });
+
+    // Execute anonymisation
+    const anonymised = repo.anonymiseCandidate(cand.id, "compliance_dpo");
+
+    // Candidate personal data blanked
+    assert.equal(anonymised.id, cand.id);
+    assert.equal(anonymised.name, "Erased");
+    assert.equal(anonymised.email, "");
+    assert.equal(anonymised.normalizedEmail, "");
+    assert.equal(anonymised.phone, "");
+    assert.equal(anonymised.normalizedPhone, "");
+    assert.equal(anonymised.currentTitle, "");
+    assert.equal(anonymised.location, "");
+
+    // Verify DB/repo state
+    const fetchedCand = repo.getCandidateById(cand.id);
+    assert.equal(fetchedCand.name, "Erased");
+    assert.equal(fetchedCand.email, "");
+    assert.equal(fetchedCand.normalizedEmail, "");
+    assert.equal(fetchedCand.phone, "");
+    assert.equal(fetchedCand.normalizedPhone, "");
+
+    // Resume text blanked
+    const fetchedResume = repo.getResumeById(resume.id);
+    assert.equal(fetchedResume.extractedText, "");
+    assert.equal(fetchedResume.originalFilename, "erased");
+
+    // Recruitment stage and reviews preserved
+    const stages = repo.listRecruitmentStages(cand.id);
+    assert.equal(stages.length, 1);
+    assert.equal(stages[0].id, stage.id);
+    assert.equal(stages[0].stage, "shortlisted");
+
+    const reviews = repo.listRecruiterReviews(cand.id);
+    assert.equal(reviews.length, 1);
+    assert.equal(reviews[0].id, review.id);
+    assert.equal(reviews[0].decision, "shortlist");
+
+    // Verify audit log for anonymisation does NOT contain personal values
+    const candAudit = repo.listAuditEntries({ entityId: cand.id });
+    const anonEntry = candAudit.find((a) => a.action === "anonymise");
+    assert.ok(anonEntry);
+    const anonStr = JSON.stringify(anonEntry);
+    assert.ok(!anonStr.includes("Aaditya"));
+    assert.ok(!anonStr.includes("aaditya.joshi@example.com"));
+  });
 }

@@ -146,7 +146,8 @@ class InMemoryTalentRepository extends ITalentRepository {
       entityType: "Candidate",
       entityId: record.id,
       action: "create",
-      changes: record,
+      // Store only field names, never personal data values.
+      changes: { fields: Object.keys(record).filter((k) => k !== "id"), entityId: record.id },
       actor,
     });
 
@@ -210,7 +211,8 @@ class InMemoryTalentRepository extends ITalentRepository {
       entityType: "Candidate",
       entityId: id,
       action: "update",
-      changes: updates,
+      // Store only the names of fields that were updated, never their values.
+      changes: { fields: Object.keys(updates), entityId: id },
       actor,
     });
 
@@ -235,23 +237,85 @@ class InMemoryTalentRepository extends ITalentRepository {
   }
 
   findCandidateByEmailOrPhone({ email, phone }) {
-    const normEmail = normalizeEmail(email);
-    const normPhone = normalizePhone(phone);
-
-    if (!normEmail && !normPhone) {
-      return null;
-    }
-
-    for (const c of this.candidates.values()) {
-      if (normEmail && c.normalizedEmail && c.normalizedEmail === normEmail) {
-        return clone(c);
-      }
-      if (normPhone && c.normalizedPhone && c.normalizedPhone === normPhone) {
-        return clone(c);
-      }
-    }
-
+    const byEmail = this._findByNormEmail(normalizeEmail(email));
+    const byPhone = this._findByNormPhone(normalizePhone(phone));
+    if (byEmail) return byEmail;
+    if (byPhone) return byPhone;
     return null;
+  }
+
+  /** Internal helper: find candidate by exact normalised email. */
+  _findByNormEmail(normEmail) {
+    if (!normEmail) return null;
+    for (const c of this.candidates.values()) {
+      if (c.normalizedEmail && c.normalizedEmail === normEmail) return clone(c);
+    }
+    return null;
+  }
+
+  /** Internal helper: find candidate by exact normalised phone. */
+  _findByNormPhone(normPhone) {
+    if (!normPhone) return null;
+    for (const c of this.candidates.values()) {
+      if (c.normalizedPhone && c.normalizedPhone === normPhone) return clone(c);
+    }
+    return null;
+  }
+
+  /**
+   * Blank personal fields on a candidate while preserving ids, stages, and decisions.
+   * AuditLog entry records only field names, not values.
+   */
+  anonymiseCandidate(id, actor = "system") {
+    const existing = this.getCandidateById(id);
+    if (!existing) {
+      throw new Error(`Candidate with id "${id}" not found.`);
+    }
+    const now = new Date().toISOString();
+
+    const erased = {
+      ...existing,
+      name: "Erased",
+      email: "",
+      normalizedEmail: "",
+      phone: "",
+      normalizedPhone: "",
+      currentTitle: "",
+      location: "",
+      updatedAt: now,
+    };
+    this.candidates.set(id, clone(erased));
+
+    // Blank resume text and original filename for all resumes of this candidate.
+    for (const r of this.resumes.values()) {
+      if (r.candidateId !== id) continue;
+      const erasedResume = {
+        ...r,
+        extractedText: "",
+        originalFilename: "erased",
+        safeFilename: "erased",
+        updatedAt: now,
+      };
+      this.resumes.set(r.id, clone(erasedResume));
+      this.createAuditEntry({
+        entityType: "Resume",
+        entityId: r.id,
+        action: "anonymise",
+        changes: { fields: ["extractedText", "originalFilename", "safeFilename"], entityId: r.id },
+        actor,
+      });
+    }
+
+    this.createAuditEntry({
+      entityType: "Candidate",
+      entityId: id,
+      action: "anonymise",
+      // Record only field names erased, never the actual values.
+      changes: { fields: ["name", "email", "normalizedEmail", "phone", "normalizedPhone", "currentTitle", "location"], entityId: id },
+      actor,
+    });
+
+    return clone(erased);
   }
 
   // --- Resumes ---
@@ -323,7 +387,8 @@ class InMemoryTalentRepository extends ITalentRepository {
       entityType: "Resume",
       entityId: id,
       action: "update",
-      changes: updates,
+      // Store only field names, never extractedText or personal values.
+      changes: { fields: Object.keys(updates), entityId: id },
       actor,
     });
 
@@ -426,7 +491,7 @@ class InMemoryTalentRepository extends ITalentRepository {
       entityType: "Job",
       entityId: id,
       action: "update",
-      changes: updates,
+      changes: { fields: Object.keys(updates), entityId: id },
       actor,
     });
 

@@ -42,16 +42,20 @@ function validateCandidateEntity(entity) {
   if (!entity.id || typeof entity.id !== "string" || !entity.id.trim()) errors.push("Candidate id is required.");
   if (!entity.name || typeof entity.name !== "string" || !entity.name.trim()) errors.push("Candidate name is required.");
 
-  const hasEmail = Boolean(entity.email && typeof entity.email === "string" && entity.email.trim());
-  const hasPhone = Boolean(entity.phone && typeof entity.phone === "string" && entity.phone.trim());
-  if (!hasEmail && !hasPhone) {
-    errors.push("Candidate must have at least one of email or phone.");
-  }
+  const isErased = entity.name === "Erased";
 
-  const hasNormEmail = Boolean(entity.normalizedEmail && typeof entity.normalizedEmail === "string" && entity.normalizedEmail.trim());
-  const hasNormPhone = Boolean(entity.normalizedPhone && typeof entity.normalizedPhone === "string" && entity.normalizedPhone.trim());
-  if (!hasNormEmail && !hasNormPhone) {
-    errors.push("Candidate must have at least one valid normalizedEmail or normalizedPhone.");
+  if (!isErased) {
+    const hasEmail = Boolean(entity.email && typeof entity.email === "string" && entity.email.trim());
+    const hasPhone = Boolean(entity.phone && typeof entity.phone === "string" && entity.phone.trim());
+    if (!hasEmail && !hasPhone) {
+      errors.push("Candidate must have at least one of email or phone.");
+    }
+
+    const hasNormEmail = Boolean(entity.normalizedEmail && typeof entity.normalizedEmail === "string" && entity.normalizedEmail.trim());
+    const hasNormPhone = Boolean(entity.normalizedPhone && typeof entity.normalizedPhone === "string" && entity.normalizedPhone.trim());
+    if (!hasNormEmail && !hasNormPhone) {
+      errors.push("Candidate must have at least one valid normalizedEmail or normalizedPhone.");
+    }
   }
 
   if (!isIsoDate(entity.createdAt)) errors.push("Candidate createdAt must be a valid ISO date.");

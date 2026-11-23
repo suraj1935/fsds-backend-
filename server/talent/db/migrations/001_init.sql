@@ -4,7 +4,8 @@
 CREATE TABLE IF NOT EXISTS schema_version (
   version INTEGER PRIMARY KEY,
   name TEXT NOT NULL,
-  applied_at TEXT NOT NULL
+  applied_at TEXT NOT NULL,
+  checksum TEXT NOT NULL DEFAULT ''
 );
 
 -- 1. Candidates Table
@@ -22,10 +23,12 @@ CREATE TABLE IF NOT EXISTS candidates (
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
   CONSTRAINT chk_candidate_contact CHECK (
+    name = 'Erased' OR
     (email IS NOT NULL AND trim(email) != '') OR
     (phone IS NOT NULL AND trim(phone) != '')
   ),
   CONSTRAINT chk_candidate_norm_contact CHECK (
+    name = 'Erased' OR
     (normalized_email IS NOT NULL AND trim(normalized_email) != '') OR
     (normalized_phone IS NOT NULL AND trim(normalized_phone) != '')
   )
