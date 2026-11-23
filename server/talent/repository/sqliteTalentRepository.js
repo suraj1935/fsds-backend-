@@ -187,6 +187,21 @@ class SqliteTalentRepository extends ITalentRepository {
     this.db = db;
   }
 
+  close() {
+    if (this.db) {
+      try {
+        this.db.exec("PRAGMA wal_checkpoint(TRUNCATE);");
+      } catch {
+        /* ignore checkpoint error if busy */
+      }
+      try {
+        this.db.close();
+      } catch {
+        /* ignore if already closed */
+      }
+    }
+  }
+
   // --- Transactions ---
   withTransaction(workFn) {
     this.db.exec("BEGIN IMMEDIATE;");

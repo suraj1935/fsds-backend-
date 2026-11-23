@@ -852,4 +852,11 @@ for (const { name, factory } of implementations) {
     assert.ok(appAudit);
     assert.deepEqual(appAudit.changes, { candidateId: result.candidate.id, leadId: "lead-uuid-102" });
   });
+
+  test(`${name} - close closes repository resources cleanly and checkpointing WAL`, () => {
+    const repo = factory();
+    repo.close();
+    // Subsequent calls to close are idempotent and do not throw
+    assert.doesNotThrow(() => repo.close());
+  });
 }

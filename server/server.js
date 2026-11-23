@@ -31,9 +31,22 @@ const knowledge = createKnowledge({ dir: config.KNOWLEDGE_DIR });
 const ask = Object.assign(createAsk({ knowledge, llm: createLlm(), dailyLimit: config.LLM_DAILY_LIMIT }), { enabled: knowledge.enabled });
 
 let talentIntake = null;
+let talentRepo = null;
+
+function closeTalentDb() {
+  if (talentRepo) {
+    try {
+      talentRepo.close();
+    } catch (e) {
+      console.error("Error closing talent database:", e && e.message);
+    } finally {
+      talentRepo = null;
+    }
+  }
+}
+
 if (config.TALENT_INTAKE_ENABLED) {
   const { createTalentIntake } = require("./talent/intake");
-  let talentRepo = null;
   const getRepository = () => {
     if (!talentRepo) {
       const fs = require("fs");
@@ -84,8 +97,14 @@ function shutdown(signal) {
   console.log(`${signal} received, shutting down`);
   clearInterval(daily);
   stop();
-  server.close(() => process.exit(0));
-  setTimeout(() => process.exit(1), 10_000).unref();
+  server.close(() => {
+    closeTalentDb();
+    process.exit(0);
+  });
+  setTimeout(() => {
+    closeTalentDb();
+    process.exit(1);
+  }, 10_000).unref();
 }
 process.on("SIGTERM", () => shutdown("SIGTERM"));
 process.on("SIGINT", () => shutdown("SIGINT"));

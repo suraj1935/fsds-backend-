@@ -53,6 +53,9 @@ class ITalentRepository {
   createAuditEntry(entry) { throw new Error("Not implemented"); }
   listAuditEntries(filter) { throw new Error("Not implemented"); }
 
+  // Lifecycle
+  close() {}
+
   // Privacy
   anonymiseCandidate(id, actor) { throw new Error("Not implemented"); }
 

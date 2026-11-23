@@ -37,6 +37,8 @@ class InMemoryTalentRepository extends ITalentRepository {
     this.auditLog = [];
   }
 
+  close() {}
+
   // --- Transactions ---
   withTransaction(workFn) {
     const snapshot = {
