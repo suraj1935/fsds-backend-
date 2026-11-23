@@ -16,6 +16,7 @@ const {
   validateRecruitmentStageEntity,
   validateRecruiterReviewEntity,
   validateAuditLogEntry,
+  validateApplicationEntity,
 } = require("../schemas");
 
 function clone(obj) {
@@ -32,6 +33,7 @@ class InMemoryTalentRepository extends ITalentRepository {
     this.matchResults = new Map();
     this.recruitmentStages = new Map();
     this.recruiterReviews = new Map();
+    this.applications = new Map();
     this.auditLog = [];
   }
 
@@ -45,6 +47,7 @@ class InMemoryTalentRepository extends ITalentRepository {
       matchResults: new Map([...this.matchResults].map(([k, v]) => [k, clone(v)])),
       recruitmentStages: new Map([...this.recruitmentStages].map(([k, v]) => [k, clone(v)])),
       recruiterReviews: new Map([...this.recruiterReviews].map(([k, v]) => [k, clone(v)])),
+      applications: new Map([...this.applications].map(([k, v]) => [k, clone(v)])),
       auditLog: [...this.auditLog].map(clone),
     };
 
@@ -59,6 +62,7 @@ class InMemoryTalentRepository extends ITalentRepository {
       this.matchResults = snapshot.matchResults;
       this.recruitmentStages = snapshot.recruitmentStages;
       this.recruiterReviews = snapshot.recruiterReviews;
+      this.applications = snapshot.applications;
       this.auditLog = snapshot.auditLog;
       throw err;
     }
@@ -759,8 +763,66 @@ class InMemoryTalentRepository extends ITalentRepository {
       .sort((a, b) => b.timestamp.localeCompare(a.timestamp));
   }
 
+  // --- Applications ---
+  createApplication(application, actor = "system") {
+    const now = new Date().toISOString();
+    const record = {
+      id: application.id || crypto.randomUUID(),
+      candidateId: application.candidateId,
+      leadId: application.leadId || null,
+      source: application.source,
+      roleText: application.roleText || "",
+      jobId: application.jobId || null,
+      resumeId: application.resumeId || null,
+      appliedAt: application.appliedAt || now,
+      createdAt: application.createdAt || now,
+    };
+
+    const val = validateApplicationEntity(record);
+    if (!val.ok) {
+      throw new Error(`Application validation failed: ${val.errors.join("; ")}`);
+    }
+
+    // Check unique partial index constraint on leadId
+    if (record.leadId) {
+      for (const existing of this.applications.values()) {
+        if (existing.leadId && existing.leadId === record.leadId && existing.id !== record.id) {
+          throw new Error(`UNIQUE constraint failed: applications.lead_id "${record.leadId}"`);
+        }
+      }
+    }
+
+    this.applications.set(record.id, clone(record));
+
+    this.createAuditEntry({
+      entityType: "Application",
+      entityId: record.id,
+      action: "create",
+      changes: { candidateId: record.candidateId, leadId: record.leadId },
+      actor,
+    });
+
+    return clone(record);
+  }
+
+  listApplicationsByCandidateId(candidateId) {
+    if (!candidateId) return [];
+    return Array.from(this.applications.values())
+      .filter((a) => a.candidateId === candidateId)
+      .map(clone)
+      .sort((a, b) => b.appliedAt.localeCompare(a.appliedAt));
+  }
+
+  findApplicationByLeadId(leadId) {
+    if (!leadId) return null;
+    for (const a of this.applications.values()) {
+      if (a.leadId === leadId) return clone(a);
+    }
+    return null;
+  }
+
   // --- Transactional Intake Operation ---
-  saveIntakeApplication({ candidate, resume, skills = [], stage = null, auditActor = "intake" }) {
+  saveIntakeApplication({ candidate, resume, skills = [], stage = null, application = null, auditActor = "intake" }) {
     return this.withTransaction((repo) => {
       const normEmail = normalizeEmail(candidate.email);
       const normPhone = normalizePhone(candidate.phone);
@@ -837,12 +899,23 @@ class InMemoryTalentRepository extends ITalentRepository {
         }, auditActor);
       }
 
+      // Application if provided
+      let savedApplication = null;
+      if (application) {
+        savedApplication = repo.createApplication({
+          ...application,
+          candidateId: savedCandidate.id,
+          resumeId: resumeRecord ? resumeRecord.id : (application.resumeId || null),
+        }, auditActor);
+      }
+
       return {
         status: "ok",
         candidate: savedCandidate,
         resume: resumeRecord,
         skills: savedSkills,
         stage: savedStage,
+        application: savedApplication,
       };
     });
   }

@@ -221,11 +221,32 @@ function validateAuditLogEntry(entry) {
   return errors.length ? { ok: false, errors } : { ok: true, value: entry };
 }
 
+const APPLICATION_SOURCES = ["careers", "chatbot"];
+
+/**
+ * 9. Application Entity Validator
+ */
+function validateApplicationEntity(entity) {
+  const errors = [];
+  if (!entity || typeof entity !== "object") return { ok: false, errors: ["Application must be an object."] };
+
+  if (!entity.id || typeof entity.id !== "string" || !entity.id.trim()) errors.push("Application id is required.");
+  if (!entity.candidateId || typeof entity.candidateId !== "string" || !entity.candidateId.trim()) errors.push("Application candidateId is required.");
+  if (!APPLICATION_SOURCES.includes(entity.source)) {
+    errors.push(`Application source must be one of: ${APPLICATION_SOURCES.join(", ")}.`);
+  }
+  if (!isIsoDate(entity.appliedAt)) errors.push("Application appliedAt must be a valid ISO date.");
+  if (!isIsoDate(entity.createdAt)) errors.push("Application createdAt must be a valid ISO date.");
+
+  return errors.length ? { ok: false, errors } : { ok: true, value: entity };
+}
+
 module.exports = {
   RESUME_PROCESSING_STATUSES,
   RECRUITMENT_STAGES,
   RECRUITER_DECISIONS,
   SKILL_EVIDENCE_LEVELS,
+  APPLICATION_SOURCES,
   validateCandidateEntity,
   validateResumeEntity,
   validateJobEntity,
@@ -233,5 +254,6 @@ module.exports = {
   validateMatchResultEntity,
   validateRecruitmentStageEntity,
   validateRecruiterReviewEntity,
-  validateAuditLogEntry
+  validateAuditLogEntry,
+  validateApplicationEntity,
 };

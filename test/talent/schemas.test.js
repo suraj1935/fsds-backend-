@@ -18,7 +18,8 @@ const {
   validateMatchResultEntity,
   validateRecruitmentStageEntity,
   validateRecruiterReviewEntity,
-  validateAuditLogEntry
+  validateAuditLogEntry,
+  validateApplicationEntity
 } = require("../../server/talent/schemas");
 
 test("Normalizers - normalizeEmail", () => {
@@ -345,4 +346,22 @@ test("Entity Validators - 1 Accepting and >=2 Rejecting Cases Per Entity", () =>
   assert.equal(validateAuditLogEntry({ ...auditValid, action: "" }).ok, false);
   // Rejection 2: missing entityType
   assert.equal(validateAuditLogEntry({ ...auditValid, entityType: "" }).ok, false);
+
+  // 9. Application Entity
+  const appValid = {
+    id: "app-1",
+    candidateId: "c-1",
+    leadId: "lead-1",
+    source: "careers",
+    roleText: "Data Engineer",
+    appliedAt: now,
+    createdAt: now
+  };
+  assert.equal(validateApplicationEntity(appValid).ok, true);
+  // Rejection 1: invalid source
+  assert.equal(validateApplicationEntity({ ...appValid, source: "walkin" }).ok, false);
+  // Rejection 2: missing candidateId
+  assert.equal(validateApplicationEntity({ ...appValid, candidateId: "" }).ok, false);
+  // Rejection 3: invalid appliedAt
+  assert.equal(validateApplicationEntity({ ...appValid, appliedAt: "not-a-date" }).ok, false);
 });

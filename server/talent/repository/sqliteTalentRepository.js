@@ -14,6 +14,7 @@ const {
   validateRecruitmentStageEntity,
   validateRecruiterReviewEntity,
   validateAuditLogEntry,
+  validateApplicationEntity,
 } = require("../schemas");
 
 function parseJson(str, fallback) {
@@ -148,6 +149,21 @@ function rowToRecruiterReview(r) {
     notes: r.notes || "",
     reviewerId: r.reviewer_id,
     timestamp: r.timestamp,
+    createdAt: r.created_at,
+  };
+}
+
+function rowToApplication(r) {
+  if (!r) return null;
+  return {
+    id: r.id,
+    candidateId: r.candidate_id,
+    leadId: r.lead_id || null,
+    source: r.source,
+    roleText: r.role_text || "",
+    jobId: r.job_id || null,
+    resumeId: r.resume_id || null,
+    appliedAt: r.applied_at,
     createdAt: r.created_at,
   };
 }
@@ -1074,8 +1090,68 @@ class SqliteTalentRepository extends ITalentRepository {
     return rows.map(rowToRecruiterReview);
   }
 
+  // --- Applications ---
+  createApplication(application, actor = "system") {
+    const now = new Date().toISOString();
+    const record = {
+      id: application.id || crypto.randomUUID(),
+      candidateId: application.candidateId,
+      leadId: application.leadId || null,
+      source: application.source,
+      roleText: application.roleText || "",
+      jobId: application.jobId || null,
+      resumeId: application.resumeId || null,
+      appliedAt: application.appliedAt || now,
+      createdAt: application.createdAt || now,
+    };
+
+    const val = validateApplicationEntity(record);
+    if (!val.ok) {
+      throw new Error(`Application validation failed: ${val.errors.join("; ")}`);
+    }
+
+    const stmt = this.db.prepare(`
+      INSERT INTO applications (id, candidate_id, lead_id, source, role_text, job_id, resume_id, applied_at, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
+    `);
+
+    stmt.run(
+      record.id,
+      record.candidateId,
+      record.leadId,
+      record.source,
+      record.roleText,
+      record.jobId,
+      record.resumeId,
+      record.appliedAt,
+      record.createdAt
+    );
+
+    this.createAuditEntry({
+      entityType: "Application",
+      entityId: record.id,
+      action: "create",
+      changes: { candidateId: record.candidateId, leadId: record.leadId },
+      actor,
+    });
+
+    return record;
+  }
+
+  listApplicationsByCandidateId(candidateId) {
+    if (!candidateId) return [];
+    const rows = this.db.prepare("SELECT * FROM applications WHERE candidate_id = ? ORDER BY applied_at DESC;").all(candidateId);
+    return rows.map(rowToApplication);
+  }
+
+  findApplicationByLeadId(leadId) {
+    if (!leadId) return null;
+    const row = this.db.prepare("SELECT * FROM applications WHERE lead_id = ? LIMIT 1;").get(leadId);
+    return rowToApplication(row);
+  }
+
   // --- Transactional Intake Operation ---
-  saveIntakeApplication({ candidate, resume, skills = [], stage = null, auditActor = "intake" }) {
+  saveIntakeApplication({ candidate, resume, skills = [], stage = null, application = null, auditActor = "intake" }) {
     return this.withTransaction((repo) => {
       const normEmail = normalizeEmail(candidate.email);
       const normPhone = normalizePhone(candidate.phone);
@@ -1156,12 +1232,23 @@ class SqliteTalentRepository extends ITalentRepository {
         }, auditActor);
       }
 
+      // Application if provided
+      let savedApplication = null;
+      if (application) {
+        savedApplication = repo.createApplication({
+          ...application,
+          candidateId: savedCandidate.id,
+          resumeId: resumeRecord ? resumeRecord.id : (application.resumeId || null),
+        }, auditActor);
+      }
+
       return {
         status: "ok",
         candidate: savedCandidate,
         resume: resumeRecord,
         skills: savedSkills,
         stage: savedStage,
+        application: savedApplication,
       };
     });
   }

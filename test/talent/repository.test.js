@@ -749,4 +749,86 @@ for (const { name, factory } of implementations) {
     const fetchedStages = repo.listRecruitmentStages(result.candidate.id);
     assert.equal(fetchedStages.length, 1);
   });
+
+  test(`${name} - Applications CRUD, Duplicate lead_id Constraint, and Intake Integration`, () => {
+    const repo = factory();
+
+    const cand = repo.createCandidate({
+      name: "Rhea Pillai",
+      email: "rhea.pillai@example.com",
+      phone: "9876543230",
+    });
+
+    const leadId = "lead-uuid-101";
+
+    // 1. Create Application
+    const appRecord = repo.createApplication({
+      candidateId: cand.id,
+      leadId,
+      source: "careers",
+      roleText: "Data Platform Architect",
+      appliedAt: "2026-11-23T10:00:00.000Z",
+    });
+
+    assert.equal(appRecord.candidateId, cand.id);
+    assert.equal(appRecord.leadId, leadId);
+    assert.equal(appRecord.source, "careers");
+    assert.equal(appRecord.roleText, "Data Platform Architect");
+
+    // 2. Lookup by Candidate and by LeadId
+    const candApps = repo.listApplicationsByCandidateId(cand.id);
+    assert.equal(candApps.length, 1);
+    assert.equal(candApps[0].id, appRecord.id);
+
+    const foundByLead = repo.findApplicationByLeadId(leadId);
+    assert.ok(foundByLead);
+    assert.equal(foundByLead.id, appRecord.id);
+    assert.equal(foundByLead.candidateId, cand.id);
+
+    // 3. Unique constraint on lead_id prevents duplicate lead_id
+    assert.throws(() => {
+      repo.createApplication({
+        candidateId: cand.id,
+        leadId, // Duplicate leadId
+        source: "chatbot",
+        roleText: "Senior Developer",
+        appliedAt: "2026-11-23T11:00:00.000Z",
+      });
+    }, /UNIQUE constraint/i);
+
+    // 4. saveIntakeApplication with application payload
+    const result = repo.saveIntakeApplication({
+      candidate: {
+        name: "Siddharth Sen",
+        email: "siddharth.sen@example.com",
+        phone: "9876543231",
+      },
+      resume: {
+        originalFilename: "siddharth_cv.pdf",
+        safeFilename: "siddharth_cv.pdf",
+        storagePath: "leads/siddharth_cv.pdf",
+        mimeType: "application/pdf",
+        fileSizeBytes: 20000,
+        sha256: "9".repeat(64),
+      },
+      application: {
+        leadId: "lead-uuid-102",
+        source: "chatbot",
+        roleText: "Principal Backend Lead",
+        appliedAt: "2026-11-23T12:00:00.000Z",
+      },
+    });
+
+    assert.equal(result.status, "ok");
+    assert.ok(result.application);
+    assert.equal(result.application.leadId, "lead-uuid-102");
+    assert.equal(result.application.candidateId, result.candidate.id);
+    assert.equal(result.application.resumeId, result.resume.id);
+
+    // Verify application audit entry records only IDs
+    const auditEntries = repo.listAuditEntries({ entityType: "Application" });
+    const appAudit = auditEntries.find((a) => a.entityId === result.application.id);
+    assert.ok(appAudit);
+    assert.deepEqual(appAudit.changes, { candidateId: result.candidate.id, leadId: "lead-uuid-102" });
+  });
 }
