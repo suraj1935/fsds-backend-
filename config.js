@@ -46,6 +46,8 @@ const config = {
   LLM_DAILY_LIMIT: Number(env.LLM_DAILY_LIMIT) || 200,
   // Talent Intelligence Foundation: enables resume intake hook from Jobs leads. Default is false.
   TALENT_INTAKE_ENABLED: parseTruthyEnv(env.TALENT_INTAKE_ENABLED),
+  // Talent Text Extraction Pipeline: enables asynchronous text extraction from resumes. Default is false.
+  TALENT_EXTRACTION_ENABLED: parseTruthyEnv(env.TALENT_EXTRACTION_ENABLED),
 };
 
 config.parseTruthyEnv = parseTruthyEnv;
