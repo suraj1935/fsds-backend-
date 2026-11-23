@@ -513,7 +513,23 @@ class SqliteTalentRepository extends ITalentRepository {
         WHERE candidate_id = ?;
       `).run(id);
 
-      // 7. Audit entry for candidate
+      // 7. Applications: blank role_text to '', collect distinct lead_ids
+      const applications = repo.listApplicationsByCandidateId(id);
+      const leadIdsToDelete = [];
+      const seenLeads = new Set();
+      for (const app of applications) {
+        if (app.leadId && !seenLeads.has(app.leadId)) {
+          seenLeads.add(app.leadId);
+          leadIdsToDelete.push(app.leadId);
+        }
+        repo.db.prepare(`
+          UPDATE applications SET
+            role_text = ''
+          WHERE id = ?;
+        `).run(app.id);
+      }
+
+      // 8. Audit entry for candidate
       repo.createAuditEntry({
         entityType: "Candidate",
         entityId: id,
@@ -537,6 +553,7 @@ class SqliteTalentRepository extends ITalentRepository {
       return {
         candidate: repo.getCandidateById(id),
         storagePathsToDelete,
+        leadIdsToDelete,
       };
     });
   }

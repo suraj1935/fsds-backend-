@@ -349,7 +349,20 @@ class InMemoryTalentRepository extends ITalentRepository {
         m.concerns = [];
       }
 
-      // 7. Candidate audit entry
+      // 7. Applications: blank roleText to '', collect distinct lead_ids
+      const leadIdsToDelete = [];
+      const seenLeads = new Set();
+      for (const app of repo.applications.values()) {
+        if (app.candidateId === id) {
+          if (app.leadId && !seenLeads.has(app.leadId)) {
+            seenLeads.add(app.leadId);
+            leadIdsToDelete.push(app.leadId);
+          }
+          app.roleText = "";
+        }
+      }
+
+      // 8. Candidate audit entry
       repo.createAuditEntry({
         entityType: "Candidate",
         entityId: id,
@@ -373,6 +386,7 @@ class InMemoryTalentRepository extends ITalentRepository {
       return {
         candidate: clone(erased),
         storagePathsToDelete,
+        leadIdsToDelete,
       };
     });
   }

@@ -44,6 +44,11 @@ class ITalentRepository {
   createRecruiterReview(review, actor) { throw new Error("Not implemented"); }
   listRecruiterReviews(candidateId) { throw new Error("Not implemented"); }
 
+  // Applications
+  createApplication(application, actor) { throw new Error("Not implemented"); }
+  listApplicationsByCandidateId(candidateId) { throw new Error("Not implemented"); }
+  findApplicationByLeadId(leadId) { throw new Error("Not implemented"); }
+
   // AuditLog
   createAuditEntry(entry) { throw new Error("Not implemented"); }
   listAuditEntries(filter) { throw new Error("Not implemented"); }

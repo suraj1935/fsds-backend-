@@ -270,8 +270,9 @@ All data access is encapsulated behind `ITalentRepository` (`server/talent/repos
   - RecruiterReviews: blanks `notes` to `''`, and sets `reason` for reject and hold decisions to `'erased'` (preserving check constraint integrity while clearing private comments).
   - CandidateSkills: sets `source_location` to `NULL`.
   - MatchResults: blanks `evidence` and `concerns` to `[]`.
+  - Applications: blanks `role_text` to `''` (as free-text role titles/roles can hold personal data), while preserving entity IDs, `lead_id`, `source`, `job_id`, `resume_id`, and timestamps.
 - **Atomicity**: In SQLite, runs inside an atomic transaction; in memory, runs under snapshot rollback. If any audit or entity update fails midway, all changes roll back 100%.
-- **Physical File Deletion**: Erases personal fields; physical file deletion is a separate step. The method returns `{ candidate, storagePathsToDelete }` containing all associated resume storage paths so the caller can delete the underlying files.
+- **Physical File & Lead Deletion**: Erases personal fields; physical file deletion is a separate step. The method returns `{ candidate, storagePathsToDelete, leadIdsToDelete }` containing all associated resume storage paths and distinct lead IDs so the caller can delete the underlying files and leads/<leadId>.json attachments.
 - **Contact CHECK Constraint Handling**: The database constraints `chk_candidate_contact` and `chk_candidate_norm_contact` enforce:
   ```sql
   erased_at IS NOT NULL OR (valid contact rules)

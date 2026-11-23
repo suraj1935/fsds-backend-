@@ -511,9 +511,10 @@ for (const { name, factory } of implementations) {
     // Execute anonymisation
     const result = repo.anonymiseCandidate(cand.id, "compliance_dpo");
 
-    // Returns { candidate, storagePathsToDelete }
+    // Returns { candidate, storagePathsToDelete, leadIdsToDelete }
     assert.ok(result.candidate);
     assert.deepEqual(result.storagePathsToDelete, ["leads/aaditya_safe.pdf"]);
+    assert.deepEqual(result.leadIdsToDelete, ["lead-anon-1"]);
 
     // Candidate personal data blanked & erasedAt set
     assert.equal(result.candidate.id, cand.id);
@@ -568,11 +569,13 @@ for (const { name, factory } of implementations) {
     assert.deepEqual(matchResults[0].evidence, []);
     assert.deepEqual(matchResults[0].concerns, []);
 
-    // Applications are kept (roleText is not personal) and contain no personal values
+    // Applications are kept, roleText is blanked to '', leadId and source preserved
     const apps = repo.listApplicationsByCandidateId(cand.id);
     assert.equal(apps.length, 1);
     assert.equal(apps[0].id, app.id);
-    assert.equal(apps[0].roleText, "Platform Architect");
+    assert.equal(apps[0].roleText, ""); // Role text blanked to prevent personal data leakage
+    assert.equal(apps[0].leadId, "lead-anon-1");
+    assert.equal(apps[0].source, "careers");
     const appStr = JSON.stringify(apps[0]);
     assert.ok(!appStr.includes("Aaditya"));
     assert.ok(!appStr.includes("aaditya.joshi@example.com"));
