@@ -488,6 +488,18 @@ class InMemoryTalentRepository extends ITalentRepository {
     return null;
   }
 
+  listResumes({ status, limit } = {}) {
+    let items = Array.from(this.resumes.values());
+    if (status) {
+      items = items.filter((r) => r.processingStatus === status);
+    }
+    items.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+    if (typeof limit === "number" && limit > 0) {
+      items = items.slice(0, limit);
+    }
+    return items.map((r) => clone(r));
+  }
+
   // --- Jobs ---
   createJob(job, actor = "system") {
     const now = new Date().toISOString();

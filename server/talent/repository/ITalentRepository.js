@@ -18,6 +18,7 @@ class ITalentRepository {
   updateResume(id, updates, actor) { throw new Error("Not implemented"); }
   listResumesByCandidateId(candidateId) { throw new Error("Not implemented"); }
   findResumeBySha256(sha256) { throw new Error("Not implemented"); }
+  listResumes(filter) { throw new Error("Not implemented"); }
 
   // Jobs
   createJob(job, actor) { throw new Error("Not implemented"); }

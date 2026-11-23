@@ -705,6 +705,22 @@ class SqliteTalentRepository extends ITalentRepository {
     return rowToResume(row);
   }
 
+  listResumes({ status, limit } = {}) {
+    let sql = "SELECT * FROM resumes";
+    const params = [];
+    if (status) {
+      sql += " WHERE processing_status = ?";
+      params.push(status);
+    }
+    sql += " ORDER BY created_at ASC";
+    if (typeof limit === "number" && limit > 0) {
+      sql += " LIMIT ?";
+      params.push(limit);
+    }
+    const rows = this.db.prepare(sql).all(...params);
+    return rows.map(rowToResume);
+  }
+
   // --- Jobs ---
   createJob(job, actor = "system") {
     const now = new Date().toISOString();
