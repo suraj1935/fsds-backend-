@@ -94,13 +94,20 @@ All entities carry unique IDs (`crypto.randomUUID()`) and ISO `createdAt` / `upd
   - **Blind-Set Rule**: The test set is completely blind and must NEVER be used for model tuning or iterative inspection. Evaluating on the test set requires `--confirm-test` and appends an audit line to `data/labels/test-runs.log`.
   - **Model Shipping Rule**: A new model ships to production ONLY if it beats `baseline-1` on the blind test set with a 95% bootstrap confidence interval that clears it.
   - Features exported by `scripts/talent-export-features.js` strictly exclude names, contact details, links, location, institution, age, and gender. Passing `--idf-from-set dev` prevents text leakage by fitting TF-IDF vocabulary on dev resumes only.
+- **Local Benchmark Samples & Machine-Local Privacy Rule (Step 8d)**:
+  - **Machine-Local Storage Rule**: Real resumes stay strictly local on this machine in gitignored folders (`local-samples/` and `data/talent-resumes/`). They must NEVER be committed to git or uploaded anywhere.
+  - **Candidate Origin**: The `candidates` table marks local benchmark samples using `status: "local_sample"` (no schema migration needed).
+  - **Pseudonymization**: Candidate names are strictly pseudonymous (`Sample <8-char-sha256-hex>`). Real candidate names are never stored. Contact details (email or phone) are extracted from resume text to satisfy the deduplication and contact constraints; resumes with no contact info are skipped.
+  - **Safety & Idempotency**: Original files in the source folder are never modified, moved, or deleted. Resumes are copied into `data/talent-resumes/<sha256>.<format>` and stored. Files with identical checksums are never imported twice.
+  - **Purge Mode**: `node scripts/talent-import-local.js --purge-samples [--yes]` anonymises all `local_sample` candidates and deletes only managed copies in `data/talent-resumes/`, never touching original files or external directories.
+  - **Spearman Threshold**: In evaluation, Spearman rank correlation returns `"n/a"` (`null`) when a job has fewer than 3 labelled pairs.
 
 ## Version Control & Git Rules
 - Work exclusively on the `talent-foundation` branch.
 - Make small, atomic commits after each verified step.
 - Never commit `.env`, `leads/`, `data/talent/`, or `*.sqlite*`.
 - **Exact `.gitignore` Rule**:
-  `data/talent/`, `*.sqlite*`, `local-samples/`, `data/labels/`, and `ml/data/` are ignored. The rest of `data/` (`conversation.json`, `openings.json`, `resources.json`, `knowledge/`) is website content and remains tracked.
+  `data/talent/`, `*.sqlite*`, `local-samples/`, `data/labels/`, `ml/data/`, and `data/talent-resumes/` are ignored. The rest of `data/` (`conversation.json`, `openings.json`, `resources.json`, `knowledge/`) is website content and remains tracked.
 
 ## Commands
 - **Install dependencies**: `npm install`

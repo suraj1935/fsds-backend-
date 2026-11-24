@@ -642,6 +642,28 @@ Profile extraction (`server/talent/extraction/profileExtractor.js`) is strictly 
       - `fold`: Cross-validation fold integer ($1 \dots K$ for dev, empty for test).
   - Non-Leakage Rule (`--idf-from-set dev`): Fits TF-IDF word weights on `dev` resumes only, avoiding data leakage from test resumes.
 
+### 8.7 Local Benchmark Samples and Privacy Isolation (Step 8d)
+
+- **Machine-Local Storage Rule**:
+  - Real resumes stay strictly local on this machine in gitignored folders (`local-samples/` and `data/talent-resumes/`). They must never be committed to source control or sent over the network.
+- **Candidate Origin & Status**:
+  - The `candidates` table represents local benchmark samples with `status = 'local_sample'`. Because `candidates.status` defaults to `'active'` without SQL enum restrictions, origin marking is fully supported without schema migration.
+- **Pseudonymization & Contact Rule**:
+  - Candidate names are stored strictly as pseudonyms based on the file checksum: `Sample <8-char-hex>` (e.g. `Sample 3f9a1c2b`). Real candidate names are never stored.
+  - Candidate deduplication and contact constraints require at least one normalized email or phone. These details are extracted from the resume text; resumes without valid contact details are safely skipped.
+- **Safe Pipeline & Managed Copies**:
+  - Original resume files are never modified, moved, or deleted.
+  - When imported (`--commit`), files are copied into managed storage at `data/talent-resumes/<sha256>.<format>`.
+  - Format is detected by file content (magic bytes), not file extension. Supported formats: PDF, DOCX, DOC. RTF and unrecognized formats are skipped with clear reasons.
+  - Text, links, and profile extraction are run sequentially offline.
+  - Idempotency: resumes with duplicate SHA-256 are skipped; candidates with matching emails or phones are reused.
+- **Purge Mode (`--purge-samples`)**:
+  - Dry run by default; requires `--yes` to execute.
+  - Calls `anonymiseCandidate` on all candidates with `status = 'local_sample'`.
+  - Deletes only managed copies residing strictly within `data/talent-resumes/`. Never touches the original folder or any path outside managed storage.
+- **Spearman Correlation Threshold**:
+  - In evaluation reports, Spearman correlation returns `n/a` (`null`) for jobs with fewer than 3 labelled pairs, preventing misleading correlation values from tiny sample sets.
+
 ---
 
 ## 9. Open Decisions
