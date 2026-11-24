@@ -231,34 +231,44 @@ function generateJobDrafts(openingsData, options = {}) {
     const niceToHaveSkills = Array.from(niceToHaveSet).sort();
     const allSkills = Array.from(new Set([...mustHaveSkills, ...niceToHaveSkills])).sort();
 
-    const now = new Date().toISOString();
     const profile = {
-      schemaVersion: "1.0",
       id: stableId,
-      jobId: stableId,
       title: opening.title || "Untitled Opening",
-      ...(location ? { location } : {}),
       locations: locationList,
       mustHaveSkills,
-      mandatorySkills: mustHaveSkills,
       niceToHaveSkills,
-      preferredSkills: niceToHaveSkills,
-      allSkills,
       minExperienceYears,
-      minimumExperience: minExperienceYears,
       experienceText,
       domain: opening.category || "",
-      category: opening.category || "",
       status: "draft",
       confirmed: false,
-      createdAt: opening.createdAt || now,
-      lastUpdatedAt: now,
     };
 
     profiles.push(profile);
   }
 
   return { profiles, unknownSkills };
+}
+
+/**
+ * Maps a simplified job requirement profile to JobRequirementProfile_v1.0 schema for validation.
+ */
+function toJobRequirementProfile(entry) {
+  return {
+    schemaVersion: "1.0",
+    jobId: entry.id,
+    title: entry.title,
+    locations: entry.locations || [],
+    mandatorySkills: entry.mustHaveSkills || [],
+    preferredSkills: entry.niceToHaveSkills || [],
+    allSkills: Array.from(new Set([...(entry.mustHaveSkills || []), ...(entry.niceToHaveSkills || [])])).sort(),
+    minimumExperience: entry.minExperienceYears !== undefined ? entry.minExperienceYears : null,
+    maximumExperience: null,
+    experienceText: entry.experienceText || "",
+    category: entry.domain || "",
+    status: entry.status || (entry.confirmed ? "open" : "draft"),
+    lastUpdatedAt: new Date().toISOString(),
+  };
 }
 
 function parseArgs(args) {
@@ -305,7 +315,7 @@ function runDraftCli(options = {}) {
 
   // Validate each generated profile against JobRequirementProfileSchema_v1
   for (const prof of profiles) {
-    const val = validateJobRequirementProfile(prof);
+    const val = validateJobRequirementProfile(toJobRequirementProfile(prof));
     if (!val.ok) {
       console.warn(`Warning: Profile ${prof.id} failed schema validation:`, val.errors);
     }
@@ -337,6 +347,7 @@ if (require.main === module) {
 
 module.exports = {
   generateJobDrafts,
+  toJobRequirementProfile,
   parseMinExperience,
   matchSkillsInText,
   slugify,

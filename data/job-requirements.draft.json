@@ -1,60 +1,28 @@
 [
   {
-    "schemaVersion": "1.0",
     "id": "r02843780",
-    "jobId": "r02843780",
     "title": "Sailpoint Developer",
-    "location": "Hyderabad",
     "locations": [
       "Hyderabad"
     ],
     "mustHaveSkills": [],
-    "mandatorySkills": [],
-    "niceToHaveSkills": [],
-    "preferredSkills": [],
-    "allSkills": [],
+    "niceToHaveSkills": [
+      "SailPoint"
+    ],
     "minExperienceYears": 7,
-    "minimumExperience": 7,
     "experienceText": "7",
     "domain": "security",
-    "category": "security",
     "status": "draft",
-    "confirmed": false,
-    "createdAt": "2026-11-19T12:47:12.279Z",
-    "lastUpdatedAt": "2026-11-24T05:22:57.154Z"
+    "confirmed": false
   },
   {
-    "schemaVersion": "1.0",
     "id": "rdc679fa1",
-    "jobId": "rdc679fa1",
     "title": "Data Scientist",
-    "location": "Bangalore",
     "locations": [
       "Bangalore"
     ],
     "mustHaveSkills": [],
-    "mandatorySkills": [],
     "niceToHaveSkills": [
-      "Demand Forecasting",
-      "Fraud Detection",
-      "Machine Learning",
-      "Model Training",
-      "Natural Language Processing",
-      "Predictive Modelling",
-      "Python",
-      "SQL"
-    ],
-    "preferredSkills": [
-      "Demand Forecasting",
-      "Fraud Detection",
-      "Machine Learning",
-      "Model Training",
-      "Natural Language Processing",
-      "Predictive Modelling",
-      "Python",
-      "SQL"
-    ],
-    "allSkills": [
       "Demand Forecasting",
       "Fraud Detection",
       "Machine Learning",
@@ -65,21 +33,14 @@
       "SQL"
     ],
     "minExperienceYears": 1,
-    "minimumExperience": 1,
     "experienceText": "1",
     "domain": "data-ai",
-    "category": "data-ai",
     "status": "draft",
-    "confirmed": false,
-    "createdAt": "2026-11-19T12:21:06.147Z",
-    "lastUpdatedAt": "2026-11-24T05:22:57.158Z"
+    "confirmed": false
   },
   {
-    "schemaVersion": "1.0",
     "id": "vlocity",
-    "jobId": "vlocity",
     "title": "Salesforce Vlocity Developer / Lead Developer",
-    "location": "Bangalore, Hyderabad, Chennai, Pune",
     "locations": [
       "Bangalore",
       "Hyderabad",
@@ -87,24 +48,7 @@
       "Pune"
     ],
     "mustHaveSkills": [],
-    "mandatorySkills": [],
     "niceToHaveSkills": [
-      "DataRaptor",
-      "Integration Procedures",
-      "OmniScript",
-      "Salesforce",
-      "Salesforce OmniStudio",
-      "Salesforce Vlocity"
-    ],
-    "preferredSkills": [
-      "DataRaptor",
-      "Integration Procedures",
-      "OmniScript",
-      "Salesforce",
-      "Salesforce OmniStudio",
-      "Salesforce Vlocity"
-    ],
-    "allSkills": [
       "DataRaptor",
       "Integration Procedures",
       "OmniScript",
@@ -113,43 +57,19 @@
       "Salesforce Vlocity"
     ],
     "minExperienceYears": 5,
-    "minimumExperience": 5,
     "experienceText": "5+ years",
     "domain": "salesforce",
-    "category": "salesforce",
     "status": "draft",
-    "confirmed": false,
-    "createdAt": "2026-11-24T05:22:57.160Z",
-    "lastUpdatedAt": "2026-11-24T05:22:57.160Z"
+    "confirmed": false
   },
   {
-    "schemaVersion": "1.0",
     "id": "pardot",
-    "jobId": "pardot",
     "title": "Lead Salesforce Developer with Pardot",
-    "location": "Bangalore",
     "locations": [
       "Bangalore"
     ],
     "mustHaveSkills": [],
-    "mandatorySkills": [],
     "niceToHaveSkills": [
-      "Apex",
-      "Experience Cloud",
-      "Sales Cloud",
-      "Salesforce",
-      "Salesforce Pardot",
-      "Service Cloud"
-    ],
-    "preferredSkills": [
-      "Apex",
-      "Experience Cloud",
-      "Sales Cloud",
-      "Salesforce",
-      "Salesforce Pardot",
-      "Service Cloud"
-    ],
-    "allSkills": [
       "Apex",
       "Experience Cloud",
       "Sales Cloud",
@@ -158,23 +78,16 @@
       "Service Cloud"
     ],
     "minExperienceYears": 4,
-    "minimumExperience": 4,
     "experienceText": "4+ years Pardot",
     "domain": "salesforce",
-    "category": "salesforce",
     "status": "draft",
-    "confirmed": false,
-    "createdAt": "2026-11-24T05:22:57.162Z",
-    "lastUpdatedAt": "2026-11-24T05:22:57.162Z"
+    "confirmed": false
   },
   {
-    "schemaVersion": "1.0",
     "id": "mcp",
-    "jobId": "mcp",
     "title": "Salesforce Marketing Cloud Lead with MCP",
     "locations": [],
     "mustHaveSkills": [],
-    "mandatorySkills": [],
     "niceToHaveSkills": [
       "AMPscript",
       "Automation Studio",
@@ -183,30 +96,10 @@
       "Salesforce",
       "Salesforce Marketing Cloud"
     ],
-    "preferredSkills": [
-      "AMPscript",
-      "Automation Studio",
-      "Journey Builder",
-      "Marketing Cloud Personalization",
-      "Salesforce",
-      "Salesforce Marketing Cloud"
-    ],
-    "allSkills": [
-      "AMPscript",
-      "Automation Studio",
-      "Journey Builder",
-      "Marketing Cloud Personalization",
-      "Salesforce",
-      "Salesforce Marketing Cloud"
-    ],
     "minExperienceYears": 8,
-    "minimumExperience": 8,
     "experienceText": "8 to 12 years",
     "domain": "marketing",
-    "category": "marketing",
     "status": "draft",
-    "confirmed": false,
-    "createdAt": "2026-11-24T05:22:57.163Z",
-    "lastUpdatedAt": "2026-11-24T05:22:57.163Z"
+    "confirmed": false
   }
 ]

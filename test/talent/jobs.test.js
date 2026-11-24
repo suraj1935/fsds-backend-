@@ -7,8 +7,8 @@ const path = require("node:path");
 const os = require("node:os");
 const { DatabaseSync } = require("node:sqlite");
 
-const { generateJobDrafts, parseMinExperience } = require("../../scripts/talent-jobs-draft");
-const { importJobRequirements, validateProfileSkillsAgainstTaxonomy } = require("../../scripts/talent-jobs-import");
+const { generateJobDrafts, parseMinExperience, toJobRequirementProfile, runDraftCli } = require("../../scripts/talent-jobs-draft");
+const { importJobRequirements, validateProfileSkillsAgainstTaxonomy, runImportCli, FORBIDDEN_DUPLICATE_FIELDS } = require("../../scripts/talent-jobs-import");
 const { formatJobTable } = require("../../scripts/talent-jobs-list");
 const { validateJobRequirementProfile } = require("../../server/talent/schemas/jobRequirementProfileSchema");
 const { SqliteTalentRepository } = require("../../server/talent/repository/sqliteTalentRepository");
@@ -56,8 +56,8 @@ test("Draft generator on fixture: must-have vs nice-to-have, null years, unknown
   const pyLead = profiles.find((p) => p.id === "python-lead");
   assert.ok(pyLead);
   assert.equal(pyLead.minExperienceYears, 5);
-  assert.equal(pyLead.minimumExperience, 5);
-  assert.equal(pyLead.location, "Bangalore");
+  assert.equal(pyLead.location, undefined); // location removed from profile (uses locations array)
+  assert.deepEqual(pyLead.locations, ["Bangalore"]);
   assert.equal(pyLead.domain, "backend");
   assert.equal(pyLead.confirmed, false);
   assert.equal(pyLead.status, "draft");
@@ -77,8 +77,7 @@ test("Draft generator on fixture: must-have vs nice-to-have, null years, unknown
   const feDev = profiles.find((p) => p.id === "frontend-dev");
   assert.ok(feDev);
   assert.equal(feDev.minExperienceYears, null);
-  assert.equal(feDev.minimumExperience, null);
-  assert.equal(feDev.location, undefined); // location if present omitted/absent when empty
+  assert.deepEqual(feDev.locations, []);
   assert.equal(feDev.confirmed, false);
   assert.ok(feDev.niceToHaveSkills.includes("React"));
 
@@ -104,11 +103,10 @@ test("Schema validator accepts generated draft profiles", () => {
   const { profiles } = generateJobDrafts(fixture, { taxonomy });
   const profile = profiles[0];
 
-  const val = validateJobRequirementProfile(profile);
+  const val = validateJobRequirementProfile(toJobRequirementProfile(profile));
   assert.equal(val.ok, true, `Validation failed: ${val.errors && val.errors.join("; ")}`);
-  assert.equal(profile.jobId, "sec-eng");
-  assert.equal(profile.minimumExperience, 7);
-  assert.equal(profile.schemaVersion, "1.0");
+  assert.equal(profile.id, "sec-eng");
+  assert.equal(profile.minExperienceYears, 7);
 });
 
 test("Import skips unconfirmed entries and imports confirmed as active (open)", () => {
@@ -342,3 +340,104 @@ test("Integration with SqliteTalentRepository: creates audit log on update with 
 
   db.close();
 });
+
+test("Draft script refuses to overwrite without --force and succeeds with it", () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "talent-jobs-draft-force-"));
+  try {
+    const openingsPath = path.join(tmpDir, "openings.json");
+    const outPath = path.join(tmpDir, "job-requirements.draft.json");
+
+    fs.writeFileSync(
+      openingsPath,
+      JSON.stringify({
+        openings: [
+          {
+            id: "tmp-job",
+            title: "Test Job",
+            category: "cloud",
+            skills: ["Docker"],
+          },
+        ],
+      })
+    );
+
+    // 1. Initial generation succeeds
+    const res1 = runDraftCli({ openingsPath, outPath, force: false });
+    assert.equal(res1.ok, true);
+    assert.ok(fs.existsSync(outPath));
+
+    // 2. Second generation without --force fails and refuses to overwrite
+    const res2 = runDraftCli({ openingsPath, outPath, force: false });
+    assert.equal(res2.ok, false);
+    assert.equal(res2.error, "destination file exists (use --force)");
+
+    // 3. Third generation with --force succeeds
+    const res3 = runDraftCli({ openingsPath, outPath, force: true });
+    assert.equal(res3.ok, true);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("Import refuses to create database without --create-db", () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "talent-import-refuse-db-"));
+  try {
+    const reqPath = path.join(tmpDir, "job-requirements.json");
+    const nonExistentDb = path.join(tmpDir, "not-yet-created.sqlite");
+
+    fs.writeFileSync(
+      reqPath,
+      JSON.stringify([
+        {
+          id: "job-refuse-db",
+          title: "Database Admin",
+          confirmed: true,
+          mustHaveSkills: ["PostgreSQL"],
+        },
+      ])
+    );
+
+    // Without --create-db: prints notice and does not create database file
+    const res = runImportCli({ filePath: reqPath, dbPath: nonExistentDb, createDb: false });
+    assert.equal(res.ok, true);
+    assert.equal(res.databaseExists, false);
+    assert.equal(fs.existsSync(nonExistentDb), false, "Database file must NOT be created");
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("Import with missing input file gives clear message and returns error", () => {
+  const missingPath = path.join(os.tmpdir(), "non-existent-job-requirements-404.json");
+  const res = runImportCli({ filePath: missingPath });
+  assert.equal(res.ok, false);
+  assert.equal(res.error, "requirements file missing");
+});
+
+test("Import rejects removed duplicate field names (jobId, mandatorySkills, minimumExperience, etc.)", () => {
+  const repo = new InMemoryTalentRepository();
+
+  for (const forbiddenField of FORBIDDEN_DUPLICATE_FIELDS) {
+    const entryWithDuplicate = {
+      id: "job-duplicate-test",
+      title: "Test Job",
+      confirmed: true,
+      mustHaveSkills: ["Python"],
+      [forbiddenField]: "some-value",
+    };
+
+    assert.throws(
+      () => {
+        importJobRequirements([entryWithDuplicate], repo, { taxonomy, logger: silentLogger });
+      },
+      (err) => {
+        assert.ok(err instanceof Error);
+        assert.match(err.message, /file contains removed duplicate field/);
+        assert.match(err.message, new RegExp(forbiddenField));
+        return true;
+      },
+      `Should reject entry containing forbidden duplicate field "${forbiddenField}"`
+    );
+  }
+});
+

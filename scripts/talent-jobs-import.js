@@ -35,6 +35,17 @@ function parseArgs(args) {
   return { filePath, dbPath, dryRun, createDb };
 }
 
+const FORBIDDEN_DUPLICATE_FIELDS = [
+  "jobId",
+  "mandatorySkills",
+  "preferredSkills",
+  "allSkills",
+  "minimumExperience",
+  "category",
+  "location",
+  "schemaVersion",
+];
+
 function arraysEqual(a, b) {
   if (!Array.isArray(a) || !Array.isArray(b)) return false;
   if (a.length !== b.length) return false;
@@ -49,13 +60,13 @@ function arraysEqual(a, b) {
  */
 function validateProfileSkillsAgainstTaxonomy(profile, taxonomy = defaultTaxonomy) {
   const canonicalSet = new Set((taxonomy.skills || []).map((s) => s.name));
-  const mustHave = profile.mustHaveSkills || profile.mandatorySkills || [];
-  const niceToHave = profile.niceToHaveSkills || profile.preferredSkills || [];
+  const mustHave = Array.isArray(profile.mustHaveSkills) ? profile.mustHaveSkills : [];
+  const niceToHave = Array.isArray(profile.niceToHaveSkills) ? profile.niceToHaveSkills : [];
 
   for (const sk of mustHave) {
     if (!canonicalSet.has(sk)) {
       throw new Error(
-        `Taxonomy validation error: Skill "${sk}" in job "${profile.id || profile.jobId}" ("${profile.title}") is not in the canonical skills taxonomy.`
+        `Taxonomy validation error: Skill "${sk}" in job "${profile.id || ""}" ("${profile.title || ""}") is not in the canonical skills taxonomy.`
       );
     }
   }
@@ -63,7 +74,7 @@ function validateProfileSkillsAgainstTaxonomy(profile, taxonomy = defaultTaxonom
   for (const sk of niceToHave) {
     if (!canonicalSet.has(sk)) {
       throw new Error(
-        `Taxonomy validation error: Skill "${sk}" in job "${profile.id || profile.jobId}" ("${profile.title}") is not in the canonical skills taxonomy.`
+        `Taxonomy validation error: Skill "${sk}" in job "${profile.id || ""}" ("${profile.title || ""}") is not in the canonical skills taxonomy.`
       );
     }
   }
@@ -94,7 +105,16 @@ function importJobRequirements(profilesData, repo, options = {}) {
   };
 
   for (const entry of profilesList) {
-    const stableId = entry.id || entry.jobId;
+    // Check for removed duplicate field names
+    for (const forbidden of FORBIDDEN_DUPLICATE_FIELDS) {
+      if (Object.prototype.hasOwnProperty.call(entry, forbidden)) {
+        throw new Error(
+          `Import rejected for job "${entry.id || "unknown"}" ("${entry.title || ""}"): file contains removed duplicate field "${forbidden}". Use only: id, title, locations, mustHaveSkills, niceToHaveSkills, minExperienceYears, experienceText, domain, status, confirmed.`
+        );
+      }
+    }
+
+    const stableId = entry.id;
     const title = entry.title || "Untitled Job";
 
     // Taxonomy validation runs on ALL entries to ensure data integrity
@@ -110,29 +130,13 @@ function importJobRequirements(profilesData, repo, options = {}) {
 
     summary.confirmed++;
 
-    const mandatorySkills = Array.isArray(entry.mustHaveSkills)
-      ? entry.mustHaveSkills
-      : (Array.isArray(entry.mandatorySkills) ? entry.mandatorySkills : []);
-
-    const preferredSkills = Array.isArray(entry.niceToHaveSkills)
-      ? entry.niceToHaveSkills
-      : (Array.isArray(entry.preferredSkills) ? entry.preferredSkills : []);
-
+    const mandatorySkills = Array.isArray(entry.mustHaveSkills) ? entry.mustHaveSkills : [];
+    const preferredSkills = Array.isArray(entry.niceToHaveSkills) ? entry.niceToHaveSkills : [];
     const allSkills = Array.from(new Set([...mandatorySkills, ...preferredSkills])).sort();
-
-    const minExp = entry.minExperienceYears !== undefined
-      ? entry.minExperienceYears
-      : (entry.minimumExperience !== undefined ? entry.minimumExperience : null);
-
-    const maxExp = entry.maxExperienceYears !== undefined
-      ? entry.maxExperienceYears
-      : (entry.maximumExperience !== undefined ? entry.maximumExperience : null);
-
-    const locations = Array.isArray(entry.locations)
-      ? entry.locations
-      : (entry.location ? [String(entry.location).trim()] : []);
-
-    const domain = entry.domain || entry.category || "";
+    const minExp = entry.minExperienceYears !== undefined ? entry.minExperienceYears : null;
+    const maxExp = null;
+    const locations = Array.isArray(entry.locations) ? entry.locations : [];
+    const domain = entry.domain || "";
     const experienceText = entry.experienceText || "";
     const summaryText = entry.summary || "";
 
@@ -144,7 +148,7 @@ function importJobRequirements(profilesData, repo, options = {}) {
       locations,
       experienceText,
       minimumExperience: minExp,
-      maximumExperience: maxExp,
+      maximumExperience: null,
       mandatorySkills,
       preferredSkills,
       skills: allSkills,
@@ -292,6 +296,7 @@ if (require.main === module) {
 module.exports = {
   importJobRequirements,
   validateProfileSkillsAgainstTaxonomy,
+  FORBIDDEN_DUPLICATE_FIELDS,
   runImportCli,
   parseArgs,
 };
