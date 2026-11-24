@@ -696,15 +696,19 @@ Profile extraction (`server/talent/extraction/profileExtractor.js`) is strictly 
   7. `Random Forest`: `RandomForestRegressor(n_estimators=100, max_depth=4, min_samples_leaf=5, random_state=seed)`.
   8. `LightGBM Regressor`: `LGBMRegressor(num_leaves=7, max_depth=3, n_estimators=100, min_child_samples=10, random_state=seed)`. Skipped if dev set has $< 300$ rows to avoid small-N overfitting.
   9. `LightGBM Ranker`: `LGBMRanker(objective="lambdarank", num_leaves=7, n_estimators=100, min_child_samples=10, random_state=seed)`. Skipped if dataset has $< 15$ jobs to ensure sufficient query groups.
-- **Feature Pipeline & Neutral Fills**:
+- **Feature Pipeline & Neutral Fills (One Column Per Signal)**:
   - Runs twice for all trained models: `with_experience` and `no_experience`.
   - Base numeric features: `must_coverage`, `must_missing_count`, `nice_coverage`, `nice_missing_count`, `ambiguous_skill_count`, `text_similarity`, `skills_detected_count`, `certification_match_count`.
-  - Experience group features: `candidate_years`, `job_min_years`, `experience_gap_years`, and one-hot `experience_status` (`met`, `below`, `not_stated`).
-  - Missing indicator pattern: Every numeric feature receives an explicit missing indicator (`<name>_missing` $= 1.0$ if null, $0.0$ if present) and a neutral fill ($0.0$ for counts/coverages/years, `"not_stated"` for categorical status).
+  - Experience group features: `candidate_years`, `job_min_years`, `experience_gap_years`, and one-hot `experience_status` flags (`met`, `below`).
+  - Missing indicator pattern & Deduplication: Each numeric feature receives an explicit missing indicator (`<name>_missing` $= 1.0$ if null, $0.0$ if present) and neutral fill ($0.0$ for counts/coverages/years). To ensure exactly one column carries each piece of information without multicollinearity or duplicate weights:
+    - `candidate_years_missing` carries the single signal that experience was not stated / missing.
+    - `experience_gap_years` missingness is identical to `candidate_years`, so no redundant `experience_gap_years_missing` column is created.
+    - `experience_status_not_stated` is identical to `candidate_years_missing`, so only `experience_status_met` and `experience_status_below` are created.
   - Protected exclusions: Excludes identifiers (`candidate_id`, `job_id`), partitions (`split`, `fold`), target labels (`fit`, `rater_count`), benchmark scores (`baseline_score`, `skill_only_score`), and all demographic/institutional attributes.
 - **Cross-Validation & Blind Test Governance**:
   - Candidate-Grouped 5-Fold CV: Candidates are grouped by `fold`, guaranteeing zero candidate overlap between training and validation folds.
-  - Leave-One-Job-Out (LOJO) CV: Models are trained on $J-1$ jobs and evaluated out-of-sample on the held-out job to test generalizability across roles.
+  - Leave-One-Job-Out (LOJO) CV: Evaluates all models (including baselines: `random`, `skill_only_score`, `baseline_score`, and out-of-job `mean_predictor`) across held-out jobs to measure role transferability.
+  - Results reporting: `results.csv` and `results.md` provide side-by-side comparisons of Grouped 5-Fold and LOJO metrics for all systems with and without experience features.
   - Blind Test Lock: The blind test set is strictly untouched during training and tuning. Evaluating on test requires `--final --confirm-test`, appending an audit entry to `data/labels/test-runs.log`.
 - **Metrics & Parity Cross-Check**:
   - Metric computation in Python (`ml/metrics.py`) is verified against shared ground truth fixtures in `test/fixtures/metric-vectors.json`.
@@ -712,6 +716,7 @@ Profile extraction (`server/talent/extraction/profileExtractor.js`) is strictly 
   - Parity cross-check: Out-of-fold predictions exported to CSV (`preds_Ridge_with_exp.csv`) and loaded into Node's `scripts/talent-eval.js --scores` yield exactly identical overall NDCG@5 (difference $< 10^{-9}$).
 - **Production Artifact (`ml/models/model-1.json`)**:
   - Exports a transparent, auditable linear model representation containing: `intercept`, `coefficients`, `feature_order`, `fill_rules`, and `arithmetic_rule`.
+  - Provably marked with `rehearsal_only: true`, `rehearsal_warning`, and explanatory note preventing real-world ranking use when trained on rehearsal data.
   - Computable without machine learning libraries using standard arithmetic:
     $$\text{prediction} = \text{intercept} + \sum_{i} (\text{coef}_i \times \text{feature}_i)$$
 
