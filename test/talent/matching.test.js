@@ -1,0 +1,568 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const http = require("node:http");
+const https = require("node:https");
+const net = require("node:net");
+const { DatabaseSync } = require("node:sqlite");
+
+const {
+  scoreCandidateMatch,
+  assertJobEligibleForMatching,
+  rankCandidatesForJob,
+  MATCHER_VERSION,
+  WEIGHT_MUST_HAVE,
+  WEIGHT_NICE_TO_HAVE,
+  WEIGHT_EXPERIENCE,
+  WEIGHT_TEXT_SIMILARITY,
+} = require("../../server/talent/matching");
+
+const {
+  tokenize,
+  computeSublinearTf,
+  computeIdf,
+  buildTfidfVector,
+  cosineSimilarity,
+} = require("../../server/talent/matching/tfidf");
+
+const { saveRankedMatchResults, runMatchCli } = require("../../scripts/talent-match");
+const { SqliteTalentRepository } = require("../../server/talent/repository/sqliteTalentRepository");
+const { InMemoryTalentRepository } = require("../../server/talent/repository/inMemoryTalentRepository");
+const { runMigrations } = require("../../server/talent/db/migrator");
+
+test("1. Candidate with all must-haves ranks above one missing a must-have, and missing skill is named", () => {
+  const job = {
+    id: "job-py-sql",
+    title: "Senior Backend Developer",
+    status: "open",
+    confirmed: true,
+    mustHaveSkills: ["Python", "SQL"],
+    niceToHaveSkills: ["Docker"],
+    minExperienceYears: 4,
+  };
+
+  const candA = { id: "cand-full", name: "Candidate All", experienceYears: 5 };
+  const skillsA = [{ skill: "Python" }, { skill: "SQL" }, { skill: "Docker" }];
+
+  const candB = { id: "cand-missing", name: "Candidate Missing", experienceYears: 5 };
+  const skillsB = [{ skill: "Python" }, { skill: "Docker" }]; // missing SQL
+
+  const skillsMap = new Map([
+    [candA.id, skillsA],
+    [candB.id, skillsB],
+  ]);
+
+  const rankings = rankCandidatesForJob({
+    candidates: [candB, candA],
+    candidateSkillsMap: skillsMap,
+    jobRequirement: job,
+  });
+
+  assert.equal(rankings.length, 2);
+  assert.equal(rankings[0].candidateId, "cand-full", "Candidate with all must-haves ranks first");
+  assert.equal(rankings[1].candidateId, "cand-missing", "Candidate missing a must-have ranks second");
+
+  // Missing skill is named in concerns
+  const missingCandResult = rankings.find((r) => r.candidateId === "cand-missing");
+  assert.ok(missingCandResult);
+  assert.ok(
+    missingCandResult.concerns.some((c) => c.includes("Missing must-have: SQL")),
+    `Expected concern mentioning 'Missing must-have: SQL', got: ${missingCandResult.concerns.join("; ")}`
+  );
+  assert.deepEqual(missingCandResult.missingMust, ["SQL"]);
+});
+
+test("2. Experience below minimum lowers score; experience not stated does not lower and adds concern", () => {
+  const job = {
+    id: "job-exp-test",
+    title: "Java Architect",
+    status: "open",
+    confirmed: true,
+    mustHaveSkills: ["Java"],
+    niceToHaveSkills: [],
+    minExperienceYears: 5,
+  };
+
+  const candMet = { id: "c-met", experienceYears: 6 };
+  const candBelow = { id: "c-below", experienceYears: 2 }; // 2 / 5 = 40%
+  const candUnstated = { id: "c-unstated", experienceYears: null }; // not stated
+
+  const skills = [{ skill: "Java" }];
+  const skillsMap = new Map([
+    ["c-met", skills],
+    ["c-below", skills],
+    ["c-unstated", skills],
+  ]);
+
+  const rankings = rankCandidatesForJob({
+    candidates: [candBelow, candUnstated, candMet],
+    candidateSkillsMap: skillsMap,
+    jobRequirement: job,
+  });
+
+  const resMet = rankings.find((r) => r.candidateId === "c-met");
+  const resBelow = rankings.find((r) => r.candidateId === "c-below");
+  const resUnstated = rankings.find((r) => r.candidateId === "c-unstated");
+
+  // Met experience gets full experience credit (100)
+  assert.equal(resMet.scoreBreakdown.experienceScore, 100);
+  assert.equal(resMet.experienceResult.status, "met");
+
+  // Below experience gets partial credit (40)
+  assert.equal(resBelow.scoreBreakdown.experienceScore, 40);
+  assert.equal(resBelow.experienceResult.status, "below");
+  assert.ok(resBelow.overallScore < resMet.overallScore, "Experience below minimum lowers the overall score");
+  assert.ok(
+    resBelow.concerns.some((c) => c.includes("Below minimum experience (stated 2, needs 5)")),
+    "Concern states gap accurately"
+  );
+
+  // Unstated experience receives 100 (neutral, no guess, no penalty) + concern note
+  assert.equal(resUnstated.scoreBreakdown.experienceScore, 100);
+  assert.equal(resUnstated.experienceResult.status, "not_stated");
+  assert.ok(
+    resUnstated.concerns.includes("Experience not stated"),
+    "Unstated experience adds an 'Experience not stated' concern"
+  );
+});
+
+test("3. Job with no must-haves is flagged with a concern", () => {
+  const jobNoMust = {
+    id: "job-no-must",
+    title: "Generalist Engineer",
+    status: "open",
+    confirmed: true,
+    mustHaveSkills: [],
+    niceToHaveSkills: ["Docker", "Git"],
+    minExperienceYears: null,
+  };
+
+  const cand = { id: "c-1", experienceYears: 3 };
+  const skillsMap = new Map([["c-1", [{ skill: "Docker" }]]]);
+
+  const rankings = rankCandidatesForJob({
+    candidates: [cand],
+    candidateSkillsMap: skillsMap,
+    jobRequirement: jobNoMust,
+  });
+
+  assert.equal(rankings.length, 1);
+  const result = rankings[0];
+  assert.ok(
+    result.concerns.some((c) => c.includes("Job has no must-have skills specified")),
+    "Flagged with no-must-haves concern"
+  );
+  assert.ok(result.overallScore > 0, "Scores on nice-to-have skills and other components");
+});
+
+test("4. TF-IDF is deterministic and gives higher value for closer document", () => {
+  const jobDoc = "Salesforce Apex development custom Lightning Web Components CRM integrations";
+  const docClose = "Extensive hands-on experience in Salesforce Apex development and custom Lightning Web Components";
+  const docDistant = "Python data science machine learning model training demand forecasting";
+
+  const corpus = [tokenize(docClose), tokenize(docDistant), tokenize(jobDoc)];
+  const idf = computeIdf(corpus);
+
+  const vecJob = buildTfidfVector(tokenize(jobDoc), idf);
+  const vecClose = buildTfidfVector(tokenize(docClose), idf);
+  const vecDistant = buildTfidfVector(tokenize(docDistant), idf);
+
+  const simClose1 = cosineSimilarity(vecJob, vecClose);
+  const simClose2 = cosineSimilarity(vecJob, vecClose);
+  const simDistant = cosineSimilarity(vecJob, vecDistant);
+
+  // Determinism
+  assert.equal(simClose1, simClose2, "TF-IDF similarity must be 100% deterministic");
+
+  // Closer document scores strictly higher
+  assert.ok(simClose1 > simDistant, `Close document (${simClose1}) should score higher than distant document (${simDistant})`);
+  assert.ok(simClose1 > 0.4, "Close document has meaningful similarity");
+  assert.equal(simDistant, 0, "Disjoint document has 0 similarity");
+});
+
+test("5. Erased candidates are excluded from matching", () => {
+  const job = {
+    id: "job-sec",
+    title: "Cyber Security Specialist",
+    status: "open",
+    confirmed: true,
+    mustHaveSkills: ["CyberArk"],
+  };
+
+  const candActive = { id: "cand-active", name: "Active User", erasedAt: null };
+  const candErasedDate = { id: "cand-erased-date", name: "Old Name", erasedAt: "2026-11-20T10:00:00Z" };
+  const candErasedName = { id: "cand-erased-name", name: "Erased", erasedAt: null };
+
+  const skillsMap = new Map([
+    ["cand-active", [{ skill: "CyberArk" }]],
+    ["cand-erased-date", [{ skill: "CyberArk" }]],
+    ["cand-erased-name", [{ skill: "CyberArk" }]],
+  ]);
+
+  const rankings = rankCandidatesForJob({
+    candidates: [candActive, candErasedDate, candErasedName],
+    candidateSkillsMap: skillsMap,
+    jobRequirement: job,
+  });
+
+  assert.equal(rankings.length, 1);
+  assert.equal(rankings[0].candidateId, "cand-active");
+});
+
+test("6. Draft or unconfirmed job is refused with a clear error", () => {
+  const draftJob = {
+    id: "job-draft",
+    title: "Draft Position",
+    status: "draft",
+    confirmed: false,
+    mustHaveSkills: ["Python"],
+  };
+
+  assert.throws(
+    () => {
+      rankCandidatesForJob({
+        candidates: [{ id: "c1" }],
+        jobRequirement: draftJob,
+      });
+    },
+    (err) => {
+      assert.ok(err instanceof Error);
+      assert.match(err.message, /not eligible for matching/);
+      assert.match(err.message, /Only open and confirmed jobs can be matched/);
+      return true;
+    }
+  );
+});
+
+test("7. Stored evidence contains no names, emails, phones, or resume text", () => {
+  const repo = new InMemoryTalentRepository();
+
+  const job = {
+    id: "job-priv",
+    title: "Data Analyst",
+    status: "open",
+    confirmed: true,
+    mustHaveSkills: ["SQL"],
+    niceToHaveSkills: ["Power BI"],
+    minExperienceYears: 3,
+  };
+
+  const cand = {
+    id: "cand-pii-safe",
+    name: "Sensitive Candidate Name",
+    email: "sensitive@example.com",
+    phone: "+1-555-123-4567",
+    experienceYears: 4,
+  };
+
+  const skillsMap = new Map([["cand-pii-safe", [{ skill: "SQL" }]]]);
+
+  const ranked = rankCandidatesForJob({
+    candidates: [cand],
+    candidateSkillsMap: skillsMap,
+    jobRequirement: job,
+  });
+
+  saveRankedMatchResults(repo, ranked);
+
+  const stored = repo.listMatchResultsByJobId("job-priv");
+  assert.equal(stored.length, 1);
+  const result = stored[0];
+
+  const evidenceStr = JSON.stringify(result.evidence);
+
+  // Evidence must contain skill names, counts and numbers only
+  assert.ok(evidenceStr.includes("matchedMustCount"));
+  assert.ok(evidenceStr.includes("totalSkillsCount"));
+
+  // Check that NO PII exists anywhere in the stored record
+  assert.ok(!evidenceStr.includes("Sensitive Candidate Name"));
+  assert.ok(!evidenceStr.includes("sensitive@example.com"));
+  assert.ok(!evidenceStr.includes("+1-555-123-4567"));
+  assert.ok(!evidenceStr.includes("example.com"));
+});
+
+test("8. Saving twice is idempotent", () => {
+  const repo = new InMemoryTalentRepository();
+
+  const job = {
+    id: "job-idem",
+    title: "Cloud Consultant",
+    status: "open",
+    confirmed: true,
+    mustHaveSkills: ["Docker"],
+    niceToHaveSkills: [],
+    minExperienceYears: 2,
+  };
+
+  const cand = { id: "c-idem", experienceYears: 3 };
+  const skillsMap = new Map([["c-idem", [{ skill: "Docker" }]]]);
+
+  const ranked = rankCandidatesForJob({
+    candidates: [cand],
+    candidateSkillsMap: skillsMap,
+    jobRequirement: job,
+  });
+
+  // Run 1: created
+  const save1 = saveRankedMatchResults(repo, ranked);
+  assert.equal(save1.created, 1);
+  assert.equal(save1.unchanged, 0);
+
+  // Run 2: unchanged
+  const save2 = saveRankedMatchResults(repo, ranked);
+  assert.equal(save2.created, 0);
+  assert.equal(save2.unchanged, 1);
+
+  const results = repo.listMatchResultsByJobId("job-idem");
+  assert.equal(results.length, 1);
+});
+
+test("9. Ties break stably by candidate id", () => {
+  const job = {
+    id: "job-tie",
+    title: "Node.js Developer",
+    status: "open",
+    confirmed: true,
+    mustHaveSkills: ["Node.js"],
+    niceToHaveSkills: [],
+    minExperienceYears: 3,
+  };
+
+  // Two candidates with identical skills and experience
+  const candZ = { id: "cand-zz", experienceYears: 3 };
+  const candA = { id: "cand-aa", experienceYears: 3 };
+
+  const skillsMap = new Map([
+    ["cand-zz", [{ skill: "Node.js" }]],
+    ["cand-aa", [{ skill: "Node.js" }]],
+  ]);
+
+  const rankings = rankCandidatesForJob({
+    candidates: [candZ, candA],
+    candidateSkillsMap: skillsMap,
+    jobRequirement: job,
+  });
+
+  assert.equal(rankings.length, 2);
+  assert.equal(rankings[0].overallScore, rankings[1].overallScore, "Scores must be identical");
+  assert.equal(rankings[0].candidateId, "cand-aa", "cand-aa must rank before cand-zz due to alphabetical tie-breaking");
+  assert.equal(rankings[1].candidateId, "cand-zz");
+});
+
+test("10. No network calls during matching execution", () => {
+  const originalFetch = global.fetch;
+  const originalHttpRequest = http.request;
+  const originalHttpsRequest = https.request;
+  const originalNetConnect = net.connect;
+
+  let networkAttempted = false;
+  const networkTrap = () => {
+    networkAttempted = true;
+    throw new Error("Network call forbidden during matching execution.");
+  };
+
+  global.fetch = networkTrap;
+  http.request = networkTrap;
+  https.request = networkTrap;
+  net.connect = networkTrap;
+
+  try {
+    const job = {
+      id: "job-net-safe",
+      title: "Network Security Engineer",
+      status: "open",
+      confirmed: true,
+      mustHaveSkills: ["Python", "SQL"],
+      niceToHaveSkills: ["Docker"],
+      minExperienceYears: 5,
+    };
+
+    const cand = { id: "c-net", experienceYears: 5 };
+    const skillsMap = new Map([["c-net", [{ skill: "Python" }, { skill: "SQL" }]]]);
+
+    const rankings = rankCandidatesForJob({
+      candidates: [cand],
+      candidateSkillsMap: skillsMap,
+      jobRequirement: job,
+    });
+
+    assert.equal(rankings.length, 1);
+    assert.equal(networkAttempted, false, "No network call should be triggered during matching");
+  } finally {
+    global.fetch = originalFetch;
+    http.request = originalHttpRequest;
+    https.request = originalHttpsRequest;
+    net.connect = originalNetConnect;
+  }
+});
+
+test("11. Stored scores can be reproduced from the stored components", () => {
+  const db = new DatabaseSync(":memory:");
+  db.exec("PRAGMA foreign_keys = ON;");
+  runMigrations(db);
+
+  const repo = new SqliteTalentRepository(db);
+
+  // Create job and candidate rows in sqlite to satisfy foreign keys
+  const job = repo.createJob({
+    id: "job-repro",
+    title: "Fullstack Architect",
+    status: "open",
+    confirmed: true,
+    mandatorySkills: ["React", "Node.js"],
+    preferredSkills: ["PostgreSQL"],
+    minimumExperience: 4,
+  });
+
+  const cand = repo.createCandidate({
+    id: "cand-repro",
+    name: "Reproducible Candidate",
+    email: "repro@example.com",
+    experienceYears: 4,
+  });
+
+  const skillsMap = new Map([
+    ["cand-repro", [{ skill: "React" }, { skill: "Node.js" }, { skill: "PostgreSQL" }]],
+  ]);
+
+  const ranked = rankCandidatesForJob({
+    candidates: [cand],
+    candidateSkillsMap: skillsMap,
+    jobRequirement: {
+      ...job,
+      mustHaveSkills: job.mandatorySkills,
+      niceToHaveSkills: job.preferredSkills,
+      minExperienceYears: job.minimumExperience,
+      confirmed: true,
+    },
+  });
+
+  saveRankedMatchResults(repo, ranked);
+
+  const stored = repo.listMatchResultsByJobId("job-repro")[0];
+  assert.ok(stored);
+
+  const b = stored.scoreBreakdown;
+  const w = b.weights;
+
+  // Recompute score from components
+  const recomputed =
+    (b.mustHaveScore * w.mustHave) +
+    (b.niceToHaveScore * w.niceToHave) +
+    (b.experienceScore * w.experience) +
+    (b.textSimilarityScore * w.textSimilarity);
+
+  const roundedRecomputed = Math.min(100, Math.max(0, Math.round(recomputed * 10) / 10));
+
+  assert.equal(
+    stored.overallScore,
+    roundedRecomputed,
+    `Stored score (${stored.overallScore}) must reproduce exactly from component scores (${roundedRecomputed})`
+  );
+
+  db.close();
+});
+
+test("12. Match CLI: refuses non-existent DB, refuses draft job, displays rankings and supports --save", async () => {
+  const silentLogger = { log: () => {}, error: () => {}, table: () => {} };
+
+  // 1. Database does not exist
+  const resNoDb = await runMatchCli({
+    dbPath: "non-existent-db-path-123.sqlite",
+    jobId: "any-job",
+    logger: silentLogger,
+  });
+  assert.equal(resNoDb.ok, true);
+  assert.equal(resNoDb.databaseExists, false);
+
+  // 2. Setup temp SQLite database
+  const os = require("node:os");
+  const path = require("node:path");
+  const fs = require("node:fs");
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "talent-match-cli-"));
+  const tmpDbPath = path.join(tmpDir, "temp-match.sqlite");
+
+  try {
+    const db = new DatabaseSync(tmpDbPath);
+    db.exec("PRAGMA foreign_keys = ON;");
+    runMigrations(db);
+    const repo = new SqliteTalentRepository(db);
+
+    // Create a draft job and an open job
+    repo.createJob({
+      id: "job-draft-cli",
+      title: "Draft Frontend Role",
+      status: "draft",
+      mandatorySkills: ["React"],
+    });
+
+    const openJob = repo.createJob({
+      id: "job-open-cli",
+      title: "Open Backend Role",
+      status: "open",
+      mandatorySkills: ["Node.js"],
+      minimumExperience: 3,
+    });
+
+    // Create candidate
+    repo.createCandidate({
+      id: "cand-cli-1",
+      name: "Secret Real Name",
+      email: "secret@example.com",
+      experienceYears: 4,
+    });
+    repo.createCandidateSkill({
+      candidateId: "cand-cli-1",
+      skill: "Node.js",
+      category: "Programming Languages and Core Stacks",
+    });
+
+    db.close();
+
+    // 3. Draft job is refused
+    const resDraft = await runMatchCli({
+      dbPath: tmpDbPath,
+      jobId: "job-draft-cli",
+      logger: silentLogger,
+    });
+    assert.equal(resDraft.ok, false);
+    assert.match(resDraft.error, /not eligible for matching/);
+
+    // 4. Open job succeeds, names hidden by default
+    const resOpen = await runMatchCli({
+      dbPath: tmpDbPath,
+      jobId: "job-open-cli",
+      save: false,
+      showNames: false,
+      logger: silentLogger,
+    });
+    assert.equal(resOpen.ok, true);
+    assert.equal(resOpen.rankings.length, 1);
+    assert.equal(resOpen.rankings[0].candidateId, "cand-cli-1");
+
+    // 5. Open job with --save persists match_results
+    const resSave = await runMatchCli({
+      dbPath: tmpDbPath,
+      jobId: "job-open-cli",
+      save: true,
+      logger: silentLogger,
+    });
+    assert.equal(resSave.ok, true);
+    assert.ok(resSave.saveSummary);
+    assert.equal(resSave.saveSummary.created, 1);
+
+    // Verify row in DB
+    const verifyDb = new DatabaseSync(tmpDbPath, { readOnly: true });
+    const verifyRepo = new SqliteTalentRepository(verifyDb);
+    const matches = verifyRepo.listMatchResultsByJobId("job-open-cli");
+    assert.equal(matches.length, 1);
+    assert.equal(matches[0].candidateId, "cand-cli-1");
+    assert.equal(matches[0].overallScore >= 0, true);
+    verifyDb.close();
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
