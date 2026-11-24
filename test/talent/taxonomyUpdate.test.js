@@ -7,14 +7,14 @@ const { extractCandidateProfile } = require("../../server/talent/extraction/prof
 const { validateTaxonomy } = require("../../server/talent/taxonomy/taxonomyValidator");
 const { getDefaultTaxonomy } = require("../../server/talent/extraction/processResumeProfile");
 
-test("Taxonomy Update - Validator verifies version 1.1.0 with no alias or name collisions", () => {
+test("Taxonomy Update - Validator verifies version 1.1.1 with no alias or name collisions", () => {
   const taxonomy = getDefaultTaxonomy();
-  assert.equal(taxonomy.version, "1.1.0");
+  assert.equal(taxonomy.version, "1.1.1");
   assert.equal(taxonomy.status, "draft for owner review");
 
   const val = validateTaxonomy(taxonomy);
   assert.equal(val.ok, true, `Validation failed: ${(val.errors || []).join("; ")}`);
-  assert.equal(val.skillsCount, 106);
+  assert.equal(val.skillsCount, 107);
   assert.equal(val.categoriesCount, 9);
 });
 
@@ -157,3 +157,43 @@ Java, Spring, Hibernate
     "Exact-case 'Spring' inside SKILLS section matches Spring Framework"
   );
 });
+
+test("Taxonomy Update - Detects SailPoint skill and preserves IdentityIQ and IdentityNow", () => {
+  // 1. Resume saying only "SailPoint" or "Sailpoint" detects "SailPoint"
+  const sailPointOnlyText = `
+SKILLS
+SailPoint, Okta, CyberArk
+`;
+  const p1 = extractCandidateProfile(sailPointOnlyText);
+  const s1 = p1.skills.map((s) => s.skill);
+  assert.ok(s1.includes("SailPoint"), "Resume with 'SailPoint' detects SailPoint");
+  assert.ok(!s1.includes("SailPoint IdentityIQ"), "'SailPoint' alone must NOT detect IdentityIQ");
+  assert.ok(!s1.includes("SailPoint IdentityNow"), "'SailPoint' alone must NOT detect IdentityNow");
+
+  const aliasSailpointText = `
+EXPERIENCE
+Worked as a Sailpoint Developer delivering IAM solutions.
+`;
+  const p2 = extractCandidateProfile(aliasSailpointText);
+  const s2 = p2.skills.map((s) => s.skill);
+  assert.ok(s2.includes("SailPoint"), "Resume with alias 'Sailpoint' detects SailPoint");
+
+  // 2. Resume saying "SailPoint IdentityIQ" still resolves IdentityIQ
+  const iiqText = `
+SKILLS
+SailPoint IdentityIQ, Okta
+`;
+  const p3 = extractCandidateProfile(iiqText);
+  const s3 = p3.skills.map((s) => s.skill);
+  assert.ok(s3.includes("SailPoint IdentityIQ"), "'SailPoint IdentityIQ' resolves IdentityIQ");
+
+  // 3. Resume saying "SailPoint IdentityNow" still resolves IdentityNow
+  const idnText = `
+SKILLS
+SailPoint IdentityNow, Ping Identity
+`;
+  const p4 = extractCandidateProfile(idnText);
+  const s4 = p4.skills.map((s) => s.skill);
+  assert.ok(s4.includes("SailPoint IdentityNow"), "'SailPoint IdentityNow' resolves IdentityNow");
+});
+
