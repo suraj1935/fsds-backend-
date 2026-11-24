@@ -583,6 +583,65 @@ Profile extraction (`server/talent/extraction/profileExtractor.js`) is strictly 
   - `node scripts/talent-match.js --job <id> [--top N] [--save] [--show-names] [--db <path>]`
   - Read-only by default (`query_only = ON`). Candidate names hidden unless `--show-names` is passed. `--save` commits match results to the database. Refuses non-existent databases.
 
+### 8.6 Evaluation Harness, Blind Split, and Feature Export (Step 8c)
+- **Label Template (`scripts/talent-label-template.js`)**:
+  - Generates `data/labels/label-template.csv` with one row per candidate and confirmed open job.
+  - Columns: `candidate_id, job_id, job_title, fit, rater, notes` (and optional `resume_filename` with `--with-filenames` for local manual review only).
+  - Strictly omits candidate names, email addresses, and phone numbers.
+  - Never overwrites an existing template file without `--force`.
+- **Label Validation (`server/talent/eval/labelLoader.js`)**:
+  - Rejects: `fit` outside 0 to 3, duplicate rows for the same candidate/job/rater, unknown candidate or job IDs, and erased candidates.
+  - Skips empty `fit` rows with an explicit count.
+  - Inter-rater agreement: calculates exact match % and within-1-point % across multiple raters for the same pair.
+  - Aggregates multi-rater fits by average rounded down (`Math.floor(sum / count)`).
+- **Blind Split and Folds (`scripts/talent-split.js`)**:
+  - Generates `data/labels/split.json` partitioned into dev (e.g. 70%) and test (e.g. 30%), and partitions dev resumes into $K$ cross-validation folds (default 5).
+  - Grouped strictly by resume: a resume NEVER appears in two folds or in both dev and test.
+  - 100% deterministic for a given random seed.
+  - Never changes once written unless `--force`.
+  - **Blind-Set Rule**: Developers and models must NEVER inspect, evaluate, or tune against the test set during iterative development.
+  - Evaluating on the test set requires `--confirm-test` and appends an audit line (date, system name) to `data/labels/test-runs.log` so test snooping is permanently visible.
+- **Model Shipping Criterion**:
+  - A new or outside machine learning model ships to production ONLY if it statistically beats `baseline-1` on the blind test set with a 95% bootstrap confidence interval that clears it.
+- **Metrics & Formulas**:
+  - **Precision@K**: $\frac{|\{i \le K : \text{fit}_i \ge 2\}|}{K}$ (relevant defined as fit $\ge 2$).
+  - **Recall@K**: $\frac{|\{i \le K : \text{fit}_i \ge 2\}|}{\text{total relevant for this job}}$.
+  - **DCG@K**: $\sum_{i=1}^K \frac{\text{fit}_i}{\log_2(i + 1)}$.
+  - **IDCG@K**: DCG@K of the ideal descending sort of all available fits for this job.
+  - **NDCG@K**: $\frac{\text{DCG}@K}{\text{IDCG}@K}$.
+  - Any job with no relevant candidates (0 candidates with fit $\ge 2$) prints `"n/a"`, never 0.
+  - **Spearman Correlation ($r_s$)**: Pearson correlation across fractional ranks of predicted scores and human fits.
+  - **Overall NDCG@5 Confidence Interval**: 95% percentile interval computed by cluster bootstrap resampling resumes across 1000 rounds with a fixed random seed.
+- **Outside Model Scoring (`scripts/talent-eval.js --scores <csv>`)**:
+  - Evaluates outside model prediction CSVs (`candidate_id, job_id, score`).
+  - Strict validation: rejects unknown IDs, duplicate pairs, and missing required pairs.
+- **Feature & Dataset Export (`scripts/talent-export-features.js`)**:
+  - Exports `ml/data/features.csv` and optional `ml/data/dataset.csv` (when `--with-labels` is passed).
+  - Columns:
+    - `candidate_id`: Candidate identifier.
+    - `job_id`: Job requirement identifier.
+    - `must_coverage`: Float $[0.0, 1.0]$, share of must-have skills matched.
+    - `must_missing_count`: Integer, count of missing must-have skills.
+    - `nice_coverage`: Float $[0.0, 1.0]$, share of nice-to-have skills matched.
+    - `nice_missing_count`: Integer, count of missing nice-to-have skills.
+    - `ambiguous_skill_count`: Integer, count of ambiguous skills candidate possesses.
+    - `experience_status`: Categorical (`met`, `below`, `not_stated`, `not_required`).
+    - `candidate_years`: Numeric stated experience years (empty string if not stated).
+    - `job_min_years`: Numeric minimum experience requirement (empty string if none).
+    - `experience_gap_years`: Numeric gap `job_min_years - candidate_years` (empty string if either missing).
+    - `text_similarity`: Float $[0.0, 1.0]$, TF-IDF cosine similarity.
+    - `skills_detected_count`: Integer, total skills found in candidate profile.
+    - `certification_match_count`: Integer, certifications matching job requirements.
+    - `education_level_match`: `1` if candidate education level $\ge$ job requirement, `0` if below, empty string if job specifies no education requirement (compares level only, never institution).
+    - `baseline_score`: Float $[0.0, 100.0]$, baseline-1 matcher overall score.
+    - `skill_only_score`: Float $[0.0, 100.0]$, pure skills-coverage score.
+    - *(When `--with-labels` is passed for `dataset.csv`)*:
+      - `fit`: Agreed human relevance label ($0, 1, 2, 3$).
+      - `rater_count`: Number of raters who evaluated this pair.
+      - `split`: Split membership (`dev` or `test`).
+      - `fold`: Cross-validation fold integer ($1 \dots K$ for dev, empty for test).
+  - Non-Leakage Rule (`--idf-from-set dev`): Fits TF-IDF word weights on `dev` resumes only, avoiding data leakage from test resumes.
+
 ---
 
 ## 9. Open Decisions

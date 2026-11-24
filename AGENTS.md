@@ -87,13 +87,20 @@ All entities carry unique IDs (`crypto.randomUUID()`) and ISO `createdAt` / `upd
 - **Profile Link Extraction (Step 6b)**: Links are extracted from plain text (bare domains and HTTPS URLs; email addresses like `name@github.com` never produce links), PDF Link annotations (`page.getAnnotations({ intent: 'display' })`), and DOCX hyperlinks (`mammoth.convertToHtml` in worker, discarding HTML; `.doc` uses plain text pass only). Sanitization enforces `http`/`https` only, punycode hosts, strips tracking query parameters (`utm_*`, `fbclid`, `gclid`, `trk`, `ref`) and fragments, normalizes trailing slashes, caps at 25 links per resume, and classifies by platform (LinkedIn profile vs other, GitHub profile vs project, GitLab, Bitbucket, Kaggle, StackOverflow, LeetCode, HackerRank, CodeChef, CodeForces, HuggingFace, Medium, Behance, Dribbble, X/Twitter, or website/other). Shortened links (`bit.ly`, `lnkd.in`, etc.) are classified as `other` and never followed.
 - **Job Requirement Profiles & Confirmation Rule (Step 8a)**: A job requirement profile is **never usable for matching until confirmed** (`"confirmed": true`). Draft generation (`scripts/talent-jobs-draft.js`) is DB-free and marks generated profiles `"confirmed": false`. Recruiter review yields `data/job-requirements.json`. Only reviewed entries with `"confirmed": true` are imported by `scripts/talent-jobs-import.js` as active (`status: "open"`). Import is idempotent by stable ID, rejects non-canonical skills, logs audit changes by field names only, never creates a database without `--create-db`, and `--dry-run` writes nothing. Compact job listings are inspected read-only via `scripts/talent-jobs-list.js`.
 - **Baseline Matcher Engine & Advice-Only Rule (Step 8b)**: Matcher version is `baseline-1`. Scores (0–100) are computed deterministically from named weights: 50% must-have skills, 20% nice-to-have skills, 15% experience alignment, 15% text TF-IDF cosine similarity (fallback to 60% nice-to-have, 20% experience, 20% text similarity when no must-haves exist). When candidate experience is not stated, unknown is neutral: the experience component is omitted and remaining weights are rescaled so they sum to 1 (50/85 must-have, 20/85 nice-to-have, 15/85 text similarity; or 75% nice-to-have, 25% text similarity if no must-haves). Scores depend on the candidate pool because TF-IDF inverse document frequencies (IDF) are calculated across the active candidate corpus and the job description (`idfDocCount` is recorded in evidence). Candidate documents strictly omit names, contact headers, emails, phones, and URLs. The score is **advice only**: never auto-rejects, never mutates recruitment stages, and never writes to recruitment stages. Erased candidates are excluded. Ties break stably by candidate ID. CLI tool: `node scripts/talent-match.js --job <id> [--top N] [--save] [--show-names] [--db <path>]` (read-only by default; candidate names hidden unless `--show-names`; `--save` writes match results idempotently).
+- **Evaluation Harness, Blind Set & Model Shipping Rule (Step 8c)**:
+  - `data/labels/` and `ml/data/` are strictly gitignored.
+  - Label template (`scripts/talent-label-template.js`) contains candidate/job IDs, title, blank fit, rater, and notes only (no PII).
+  - Split generation (`scripts/talent-split.js`) is grouped by resume; dev and test sets are strictly disjoint; dev resumes belong to exactly one fold.
+  - **Blind-Set Rule**: The test set is completely blind and must NEVER be used for model tuning or iterative inspection. Evaluating on the test set requires `--confirm-test` and appends an audit line to `data/labels/test-runs.log`.
+  - **Model Shipping Rule**: A new model ships to production ONLY if it beats `baseline-1` on the blind test set with a 95% bootstrap confidence interval that clears it.
+  - Features exported by `scripts/talent-export-features.js` strictly exclude names, contact details, links, location, institution, age, and gender. Passing `--idf-from-set dev` prevents text leakage by fitting TF-IDF vocabulary on dev resumes only.
 
 ## Version Control & Git Rules
 - Work exclusively on the `talent-foundation` branch.
 - Make small, atomic commits after each verified step.
 - Never commit `.env`, `leads/`, `data/talent/`, or `*.sqlite*`.
 - **Exact `.gitignore` Rule**:
-  `data/talent/`, `*.sqlite*`, and `local-samples/` are ignored. The rest of `data/` (`conversation.json`, `openings.json`, `resources.json`, `knowledge/`) is website content and remains tracked.
+  `data/talent/`, `*.sqlite*`, `local-samples/`, `data/labels/`, and `ml/data/` are ignored. The rest of `data/` (`conversation.json`, `openings.json`, `resources.json`, `knowledge/`) is website content and remains tracked.
 
 ## Commands
 - **Install dependencies**: `npm install`
@@ -110,6 +117,10 @@ All entities carry unique IDs (`crypto.randomUUID()`) and ISO `createdAt` / `upd
 - **Import reviewed job requirements**: `node scripts/talent-jobs-import.js [--file=path] [--db=path] [--dry-run] [--create-db]` (imports confirmed job requirements into database idempotently; rejects unknown skills)
 - **List job requirements**: `node scripts/talent-jobs-list.js [--file=path] [--db=path]` (prints compact read-only table of job requirement profiles)
 - **Match candidates to job**: `node scripts/talent-match.js --job <id> [--top N] [--save] [--show-names] [--db <path>]` (scores and ranks active candidates for an open confirmed job; advice-only ranking; `--save` persists to match_results)
+- **Generate label template**: `node scripts/talent-label-template.js [--out=path] [--with-filenames] [--force] [--db=path]` (generates clean PII-free labeling template for confirmed open jobs)
+- **Create blind split**: `node scripts/talent-split.js [--test-share=0.3] [--folds=5] [--seed=42] [--labels=path] [--out=path] [--force]` (creates deterministic resume-grouped blind dev/test split and folds)
+- **Evaluate systems**: `node scripts/talent-eval.js --labels <file> --set dev|test [--confirm-test] [--scores <csv>] [--seed 42] [--db <path>]` (evaluates random, skill-only, baseline-1, and outside model against human fit labels)
+- **Export ML features**: `node scripts/talent-export-features.js [--out=path] [--with-labels=path] [--split=path] [--idf-from-set=dev] [--db <path>]` (exports ML feature vectors and dataset without personal columns)
 
 ## Implementation Roadmap
 - **Step 1**: Git, environment, and foundational directory structure (Completed)
