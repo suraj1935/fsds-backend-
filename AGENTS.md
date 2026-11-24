@@ -131,6 +131,8 @@ All entities carry unique IDs (`crypto.randomUUID()`) and ISO `createdAt` / `upd
 - **Build CSV sample pack**: `node scripts/rehearsal-build-csv-pack.js [--csv=path] [--out=path] [--seed=42]` (builds scrubbed 30-resume rehearsal pack from Resume.csv)
 - **Build synthetic pack**: `node scripts/rehearsal-build-synthetic.js [--out=path] [--seed=42]` (generates 30 synthetic test candidates across 5 roles and 15 edge cases with answer key)
 - **Run synthetic rehearsal**: `node scripts/talent-rehearsal.js [--reset] [--db=path] [--seed=42] [--quiet]` (runs full end-to-end rehearsal pipeline on isolated rehearsal DB and prints extraction accuracy)
+- **Train and compare ML models**: `python ml/train_compare.py --data <dataset.csv> --out ml/reports/<run-name>/ [--seed 42] [--final --confirm-test]` (trains baseline, linear, tree, and ranking models with grouped candidate CV and LOJO; evaluates NDCG@3, NDCG@5, P@3, P@5, R@5, Spearman, and bootstrap CIs; exports `model-1.json`)
+- **Run ML unittests**: `python -m unittest discover -s ml/tests -p "test_*.py"` (runs metric vector verification, pipeline integrity, candidate disjointness, skip rules, and model-1 arithmetic checks)
 
 ## Implementation Roadmap
 - **Step 1**: Git, environment, and foundational directory structure (Completed)

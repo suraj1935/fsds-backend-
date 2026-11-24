@@ -677,6 +677,44 @@ Profile extraction (`server/talent/extraction/profileExtractor.js`) is strictly 
   - All rehearsal outputs (`data/rehearsal/`, `local-samples/`, `ml/data/`) are fully covered by `.gitignore`.
   - Rehearsal logs never output resume text, names, emails, or phone numbers—reporting only aggregate counts and skill names.
 
+### 8.8 Machine Learning Model Comparison and Verification (Step 8f)
+
+- **Architecture & Offline Comparison**:
+  - Offline model exploration is implemented in Python under `ml/` (`ml/train_compare.py`, `ml/features.py`, `ml/metrics.py`).
+  - Python virtual environment is isolated at `ml/.venv/` (gitignored), with strictly approved, pinned dependencies in `ml/requirements.txt` (`pandas`, `numpy`, `scikit-learn`, `lightgbm`, `matplotlib`).
+  - **Zero Server Wiring**: Machine learning models are strictly offline benchmarking tools. No model is wired into the Node server, and the production matcher and schema remain completely unchanged.
+- **Rehearsal Safety & Banner**:
+  - Whenever dataset or output paths contain `"rehearsal"`, every report, printout, and summary prominently displays:
+    `REHEARSAL DATA, results do not measure real ranking quality.`
+- **Systems Evaluated**:
+  1. `random`: Uniform pseudo-random ranking score $[0, 100]$.
+  2. `skill_only_score`: Pure skill coverage score from candidate export.
+  3. `baseline_score`: Deterministic rule-based matcher (`baseline-1`).
+  4. `mean_predictor`: Constant predictor predicting mean training fit.
+  5. `Ridge`: Regularized linear regression with inner CV alpha tuning (`RidgeCV(alphas=[0.01, 0.1, 1.0, 10.0, 100.0])`).
+  6. `Logistic`: L2-regularized logistic regression on binary relevance (`fit >= 2`), using predicted probability as score.
+  7. `Random Forest`: `RandomForestRegressor(n_estimators=100, max_depth=4, min_samples_leaf=5, random_state=seed)`.
+  8. `LightGBM Regressor`: `LGBMRegressor(num_leaves=7, max_depth=3, n_estimators=100, min_child_samples=10, random_state=seed)`. Skipped if dev set has $< 300$ rows to avoid small-N overfitting.
+  9. `LightGBM Ranker`: `LGBMRanker(objective="lambdarank", num_leaves=7, n_estimators=100, min_child_samples=10, random_state=seed)`. Skipped if dataset has $< 15$ jobs to ensure sufficient query groups.
+- **Feature Pipeline & Neutral Fills**:
+  - Runs twice for all trained models: `with_experience` and `no_experience`.
+  - Base numeric features: `must_coverage`, `must_missing_count`, `nice_coverage`, `nice_missing_count`, `ambiguous_skill_count`, `text_similarity`, `skills_detected_count`, `certification_match_count`.
+  - Experience group features: `candidate_years`, `job_min_years`, `experience_gap_years`, and one-hot `experience_status` (`met`, `below`, `not_stated`).
+  - Missing indicator pattern: Every numeric feature receives an explicit missing indicator (`<name>_missing` $= 1.0$ if null, $0.0$ if present) and a neutral fill ($0.0$ for counts/coverages/years, `"not_stated"` for categorical status).
+  - Protected exclusions: Excludes identifiers (`candidate_id`, `job_id`), partitions (`split`, `fold`), target labels (`fit`, `rater_count`), benchmark scores (`baseline_score`, `skill_only_score`), and all demographic/institutional attributes.
+- **Cross-Validation & Blind Test Governance**:
+  - Candidate-Grouped 5-Fold CV: Candidates are grouped by `fold`, guaranteeing zero candidate overlap between training and validation folds.
+  - Leave-One-Job-Out (LOJO) CV: Models are trained on $J-1$ jobs and evaluated out-of-sample on the held-out job to test generalizability across roles.
+  - Blind Test Lock: The blind test set is strictly untouched during training and tuning. Evaluating on test requires `--final --confirm-test`, appending an audit entry to `data/labels/test-runs.log`.
+- **Metrics & Parity Cross-Check**:
+  - Metric computation in Python (`ml/metrics.py`) is verified against shared ground truth fixtures in `test/fixtures/metric-vectors.json`.
+  - Reports macro-averaged NDCG@3, NDCG@5 (with candidate-resampled 95% bootstrap intervals), P@3, P@5, R@5, Spearman rank correlation, MAE, RMSE, R², and paired difference $\Delta$ vs `baseline_score`.
+  - Parity cross-check: Out-of-fold predictions exported to CSV (`preds_Ridge_with_exp.csv`) and loaded into Node's `scripts/talent-eval.js --scores` yield exactly identical overall NDCG@5 (difference $< 10^{-9}$).
+- **Production Artifact (`ml/models/model-1.json`)**:
+  - Exports a transparent, auditable linear model representation containing: `intercept`, `coefficients`, `feature_order`, `fill_rules`, and `arithmetic_rule`.
+  - Computable without machine learning libraries using standard arithmetic:
+    $$\text{prediction} = \text{intercept} + \sum_{i} (\text{coef}_i \times \text{feature}_i)$$
+
 ---
 
 ## 9. Open Decisions
