@@ -540,6 +540,38 @@ Profile extraction (`server/talent/extraction/profileExtractor.js`) is strictly 
   - Displays a compact summary table of all jobs from database or JSON file: ID, Title, Status, Must-Have Skills, Nice-To-Have Skills, Min Years, Domain, and Confirmed / Draft.
   - Operates completely read-only (`query_only = ON`).
 
+### 8.5 Baseline Matcher Engine (Step 8b)
+- **Matcher Version**: `baseline-1`
+- **Core Principles**:
+  - **Pure Functions & Determinism**: Pure JavaScript calculations with no database access inside scoring logic, no network calls, and deterministic ordering (ties break stably by candidate ID ascending).
+  - **Advice-Only Rule**: The score is strictly advisory. It never automatically rejects candidates, never mutates recruitment stages, and never writes to recruitment stages. The score solely orders candidate lists for human review.
+  - **Strict Job Eligibility**: Only open, confirmed jobs (`status === "open"` and `confirmed !== false`) are matched; draft or unconfirmed jobs are rejected with a clear error.
+  - **Exclusion of Erased Candidates**: Candidates with `erased_at IS NOT NULL` or `name === "Erased"` are completely excluded from matching.
+- **Scoring Architecture & Weights**:
+  Scores range from 0 to 100, broken down into 4 transparent components:
+  
+  | Component | Standard Weight | No-Must-Have Fallback | Description |
+  | :--- | :--- | :--- | :--- |
+  | **Must-Have Skills Coverage** | **50%** (`0.50`) | 0% | Proportion of job's must-have skills matched by candidate. |
+  | **Nice-To-Have Skills Coverage** | **20%** (`0.20`) | **60%** (`0.60`) | Proportion of nice-to-have skills matched by candidate. |
+  | **Experience Alignment** | **15%** (`0.15`) | **20%** (`0.20`) | Explicitly stated years vs. required years. Met = 100%, below = partial credit (`stated/required * 100`), unstated = 100% (neutral, no penalty, concern added). |
+  | **Text TF-IDF Cosine Similarity** | **15%** (`0.15`) | **20%** (`0.20`) | Plain JS TF-IDF with sublinear TF ($1 + \ln(f)$) and smooth IDF ($\ln((1+N)/(1+df)) + 1$) over the candidate corpus + job document. |
+
+- **PII-Safe Document Construction Approach**:
+  - Candidate text documents are constructed strictly from non-PII components: canonical skill names and categories, degree names, certifications, and isolated resume sections (`Skills`, `Experience`, `Projects`, `Summary`).
+  - Contact headers, candidate names, email addresses, phone numbers, and profile URLs are strictly omitted before tokenization.
+- **Actionable Concerns List**:
+  - Plain-language feedback explaining gaps (e.g. `"Missing must-have: SQL"`, `"Below minimum experience (stated 2, needs 5)"`, `"Experience not stated"`, `"Matched an ambiguous skill: Spring Framework, check context"`, `"No skills detected in resume"`, `"Resume needs manual review"`).
+  - Never outputs recommendations to reject.
+- **Storage & Idempotency**:
+  - Saved to `match_results` via repository (`one row per candidate, job, and matcher version`).
+  - Running repeatedly is idempotent (does not write or log audit entries if scores and evidence are unchanged).
+  - Stored evidence contains only skill names, counts, and numbers (no resume text or PII).
+  - Audit log entries record field names and IDs only.
+- **CLI Tooling (`scripts/talent-match.js`)**:
+  - `node scripts/talent-match.js --job <id> [--top N] [--save] [--show-names] [--db <path>]`
+  - Read-only by default (`query_only = ON`). Candidate names hidden unless `--show-names` is passed. `--save` commits match results to the database. Refuses non-existent databases.
+
 ---
 
 ## 9. Open Decisions
