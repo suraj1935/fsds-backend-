@@ -58,6 +58,10 @@ function arraysEqual(a, b) {
   return a.every((val, idx) => val === b[idx]);
 }
 
+function deepObjectsEqual(a, b) {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
 /**
  * Saves ranked match results to repository idempotently.
  */
@@ -95,8 +99,10 @@ function saveRankedMatchResults(repo, rankedResults, actor = "cli_matcher") {
       const skillsDiff = !arraysEqual(existing.matchedSkills, matchedSkills);
       const missingDiff = !arraysEqual(existing.missingMandatorySkills, missingMandatorySkills);
       const concernsDiff = !arraysEqual(existing.concerns, res.concerns);
+      const breakdownDiff = !deepObjectsEqual(existing.scoreBreakdown, res.scoreBreakdown);
+      const evidenceDiff = !deepObjectsEqual(existing.evidence, res.evidence);
 
-      if (!scoreDiff && !skillsDiff && !missingDiff && !concernsDiff) {
+      if (!scoreDiff && !skillsDiff && !missingDiff && !concernsDiff && !breakdownDiff && !evidenceDiff) {
         summary.unchanged++;
       } else {
         repo.updateMatchResult(existing.id, record, actor);
@@ -123,7 +129,7 @@ function formatRankingsTable(rankedResults, options = {}) {
       Score: r.overallScore,
       "Must %": breakdown.mustHaveScore !== undefined ? `${breakdown.mustHaveScore}%` : "-",
       "Nice %": breakdown.niceToHaveScore !== undefined ? `${breakdown.niceToHaveScore}%` : "-",
-      "Exp %": breakdown.experienceScore !== undefined ? `${breakdown.experienceScore}%` : "-",
+      "Exp %": breakdown.experienceScore !== null && breakdown.experienceScore !== undefined ? `${breakdown.experienceScore}%` : "neutral",
       "Text %": breakdown.textSimilarityScore !== undefined ? `${breakdown.textSimilarityScore}%` : "-",
       Concerns: r.concerns && r.concerns.length > 0 ? r.concerns.join("; ") : "None",
     };

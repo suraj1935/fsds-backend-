@@ -37,6 +37,7 @@ function scoreCandidateMatch({
   candidateProfile = null,
   jobRequirement,
   textSimilarity = 0,
+  idfDocCount = 1,
 }) {
   const candidateId = candidate.id;
   const concerns = [];
@@ -114,7 +115,7 @@ function scoreCandidateMatch({
   if (minExp !== null && minExp > 0) {
     if (statedExp === null || statedExp === undefined) {
       experienceStatus = "not_stated";
-      experienceScore = 100; // No penalty for unstated experience
+      experienceScore = null; // Neutral: left out of scoring and weights rescaled
       concerns.push("Experience not stated");
     } else if (statedExp >= minExp) {
       experienceStatus = "met";
@@ -156,29 +157,63 @@ function scoreCandidateMatch({
   let overallScore = 0;
   let weightsUsed = {};
 
-  if (mustHaveReqs.length > 0) {
-    weightsUsed = {
-      mustHave: WEIGHT_MUST_HAVE,
-      niceToHave: WEIGHT_NICE_TO_HAVE,
-      experience: WEIGHT_EXPERIENCE,
-      textSimilarity: WEIGHT_TEXT_SIMILARITY,
-    };
-    overallScore =
-      (mustHaveScore * WEIGHT_MUST_HAVE) +
-      (niceToHaveScore * WEIGHT_NICE_TO_HAVE) +
-      (experienceScore * WEIGHT_EXPERIENCE) +
-      (textSimScore * WEIGHT_TEXT_SIMILARITY);
+  if (experienceScore !== null) {
+    // Experience stated (or not required by the job)
+    if (mustHaveReqs.length > 0) {
+      weightsUsed = {
+        mustHave: WEIGHT_MUST_HAVE,
+        niceToHave: WEIGHT_NICE_TO_HAVE,
+        experience: WEIGHT_EXPERIENCE,
+        textSimilarity: WEIGHT_TEXT_SIMILARITY,
+      };
+      overallScore =
+        (mustHaveScore * WEIGHT_MUST_HAVE) +
+        (niceToHaveScore * WEIGHT_NICE_TO_HAVE) +
+        (experienceScore * WEIGHT_EXPERIENCE) +
+        (textSimScore * WEIGHT_TEXT_SIMILARITY);
+    } else {
+      weightsUsed = {
+        mustHave: 0,
+        niceToHave: WEIGHT_NO_MUST_NICE_TO_HAVE,
+        experience: WEIGHT_NO_MUST_EXPERIENCE,
+        textSimilarity: WEIGHT_NO_MUST_TEXT_SIMILARITY,
+      };
+      overallScore =
+        (niceToHaveScore * WEIGHT_NO_MUST_NICE_TO_HAVE) +
+        (experienceScore * WEIGHT_NO_MUST_EXPERIENCE) +
+        (textSimScore * WEIGHT_NO_MUST_TEXT_SIMILARITY);
+    }
   } else {
-    weightsUsed = {
-      mustHave: 0,
-      niceToHave: WEIGHT_NO_MUST_NICE_TO_HAVE,
-      experience: WEIGHT_NO_MUST_EXPERIENCE,
-      textSimilarity: WEIGHT_NO_MUST_TEXT_SIMILARITY,
-    };
-    overallScore =
-      (niceToHaveScore * WEIGHT_NO_MUST_NICE_TO_HAVE) +
-      (experienceScore * WEIGHT_NO_MUST_EXPERIENCE) +
-      (textSimScore * WEIGHT_NO_MUST_TEXT_SIMILARITY);
+    // Experience not stated: leave experience component out and rescale remaining weights to sum to 1
+    if (mustHaveReqs.length > 0) {
+      const remSum = WEIGHT_MUST_HAVE + WEIGHT_NICE_TO_HAVE + WEIGHT_TEXT_SIMILARITY; // 0.85
+      const wMust = WEIGHT_MUST_HAVE / remSum;
+      const wNice = WEIGHT_NICE_TO_HAVE / remSum;
+      const wSim = WEIGHT_TEXT_SIMILARITY / remSum;
+      weightsUsed = {
+        mustHave: wMust,
+        niceToHave: wNice,
+        experience: 0,
+        textSimilarity: wSim,
+      };
+      overallScore =
+        (mustHaveScore * wMust) +
+        (niceToHaveScore * wNice) +
+        (textSimScore * wSim);
+    } else {
+      const remSum = WEIGHT_NO_MUST_NICE_TO_HAVE + WEIGHT_NO_MUST_TEXT_SIMILARITY; // 0.80
+      const wNice = WEIGHT_NO_MUST_NICE_TO_HAVE / remSum;
+      const wSim = WEIGHT_NO_MUST_TEXT_SIMILARITY / remSum;
+      weightsUsed = {
+        mustHave: 0,
+        niceToHave: wNice,
+        experience: 0,
+        textSimilarity: wSim,
+      };
+      overallScore =
+        (niceToHaveScore * wNice) +
+        (textSimScore * wSim);
+    }
   }
 
   const roundedOverallScore = Math.min(100, Math.max(0, Math.round(overallScore * 10) / 10));
@@ -202,6 +237,7 @@ function scoreCandidateMatch({
     {
       type: "text_similarity",
       cosineSimilarity: Math.round(textSimilarity * 1000) / 1000,
+      idfDocCount,
     },
   ];
 
@@ -209,7 +245,7 @@ function scoreCandidateMatch({
     overallScore: roundedOverallScore,
     mustHaveScore: Math.round(mustHaveScore * 10) / 10,
     niceToHaveScore: Math.round(niceToHaveScore * 10) / 10,
-    experienceScore: Math.round(experienceScore * 10) / 10,
+    experienceScore: experienceScore !== null ? Math.round(experienceScore * 10) / 10 : null,
     textSimilarityScore: textSimScore,
     weights: weightsUsed,
   };
@@ -228,7 +264,7 @@ function scoreCandidateMatch({
       statedYears: statedExp,
       requiredYears: minExp,
       status: experienceStatus,
-      score: Math.round(experienceScore * 10) / 10,
+      score: experienceScore !== null ? Math.round(experienceScore * 10) / 10 : null,
     },
     textSimilarity: Math.round(textSimilarity * 1000) / 1000,
     evidence,
@@ -301,6 +337,7 @@ function rankCandidatesForJob({
 
   // Corpus = all candidate documents + the job document
   const corpus = [...candidateDocTokensList, jobTokens];
+  const idfDocCount = corpus.length;
   const idf = computeIdf(corpus);
 
   const jobVector = buildTfidfVector(jobTokens, idf);
@@ -322,6 +359,7 @@ function rankCandidatesForJob({
       candidateProfile: prof,
       jobRequirement,
       textSimilarity: textSim,
+      idfDocCount,
     });
 
     scoredResults.push({
