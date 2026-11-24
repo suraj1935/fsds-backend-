@@ -5,6 +5,7 @@ const assert = require("node:assert/strict");
 const http = require("node:http");
 const https = require("node:https");
 const net = require("node:net");
+const dns = require("node:dns");
 const { DatabaseSync } = require("node:sqlite");
 
 const {
@@ -73,7 +74,7 @@ test("1. Candidate with all must-haves ranks above one missing a must-have, and 
   assert.deepEqual(missingCandResult.missingMust, ["SQL"]);
 });
 
-test("2. Experience below minimum lowers score; experience not stated does not lower and adds concern", () => {
+test("2. Experience below minimum lowers score; experience not stated is neutral (weights rescaled to 1)", () => {
   const job = {
     id: "job-exp-test",
     title: "Java Architect",
@@ -118,13 +119,41 @@ test("2. Experience below minimum lowers score; experience not stated does not l
     "Concern states gap accurately"
   );
 
-  // Unstated experience receives 100 (neutral, no guess, no penalty) + concern note
-  assert.equal(resUnstated.scoreBreakdown.experienceScore, 100);
+  // Unstated experience leaves component out (score null, weight 0) + adds concern
+  assert.equal(resUnstated.scoreBreakdown.experienceScore, null);
   assert.equal(resUnstated.experienceResult.status, "not_stated");
   assert.ok(
     resUnstated.concerns.includes("Experience not stated"),
     "Unstated experience adds an 'Experience not stated' concern"
   );
+
+  // A candidate who states the required years never scores lower than an otherwise identical one who does not state them
+  assert.ok(
+    resMet.overallScore >= resUnstated.overallScore,
+    `Candidate meeting minimum experience (${resMet.overallScore}) must never score lower than identical candidate with unstated experience (${resUnstated.overallScore})`
+  );
+
+  // Rescaled weights sum to 1
+  const w = resUnstated.scoreBreakdown.weights;
+  assert.equal(w.experience, 0);
+  const weightSum = w.mustHave + w.niceToHave + w.experience + w.textSimilarity;
+  assert.ok(Math.abs(weightSum - 1.0) < 1e-9, `Rescaled weights must sum to 1, got ${weightSum}`);
+
+  // Stored score can be reproduced from the stored components
+  const b = resUnstated.scoreBreakdown;
+  const recomputed =
+    b.mustHaveScore * w.mustHave +
+    b.niceToHaveScore * w.niceToHave +
+    ((b.experienceScore || 0) * w.experience) +
+    b.textSimilarityScore * w.textSimilarity;
+  const roundedRecomputed = Math.min(100, Math.max(0, Math.round(recomputed * 10) / 10));
+  assert.equal(resUnstated.overallScore, roundedRecomputed);
+
+  // idfDocCount is stored in evidence
+  const textSimEv = resMet.evidence.find((e) => e.type === "text_similarity");
+  assert.ok(textSimEv, "Evidence must contain text_similarity entry");
+  assert.equal(typeof textSimEv.idfDocCount, "number", "idfDocCount must be stored as a number");
+  assert.equal(textSimEv.idfDocCount, 4, "idfDocCount must equal the corpus size (3 candidates + 1 job)");
 });
 
 test("3. Job with no must-haves is flagged with a concern", () => {
@@ -351,22 +380,30 @@ test("9. Ties break stably by candidate id", () => {
   assert.equal(rankings[1].candidateId, "cand-zz");
 });
 
-test("10. No network calls during matching execution", () => {
+test("10. Full match run with fetch, http, https, net and dns stubbed to throw", () => {
   const originalFetch = global.fetch;
   const originalHttpRequest = http.request;
+  const originalHttpGet = http.get;
   const originalHttpsRequest = https.request;
+  const originalHttpsGet = https.get;
   const originalNetConnect = net.connect;
+  const originalNetCreateConnection = net.createConnection;
+  const originalDnsLookup = dns.lookup;
+  const originalDnsResolve = dns.resolve;
 
-  let networkAttempted = false;
-  const networkTrap = () => {
-    networkAttempted = true;
-    throw new Error("Network call forbidden during matching execution.");
+  const throwOnNetwork = () => {
+    throw new Error("Forbidden network/DNS call attempted during pure matching run.");
   };
 
-  global.fetch = networkTrap;
-  http.request = networkTrap;
-  https.request = networkTrap;
-  net.connect = networkTrap;
+  global.fetch = throwOnNetwork;
+  http.request = throwOnNetwork;
+  http.get = throwOnNetwork;
+  https.request = throwOnNetwork;
+  https.get = throwOnNetwork;
+  net.connect = throwOnNetwork;
+  net.createConnection = throwOnNetwork;
+  dns.lookup = throwOnNetwork;
+  dns.resolve = throwOnNetwork;
 
   try {
     const job = {
@@ -379,22 +416,42 @@ test("10. No network calls during matching execution", () => {
       minExperienceYears: 5,
     };
 
-    const cand = { id: "c-net", experienceYears: 5 };
-    const skillsMap = new Map([["c-net", [{ skill: "Python" }, { skill: "SQL" }]]]);
+    const cand1 = { id: "c-net-1", experienceYears: 5 };
+    const cand2 = { id: "c-net-2", experienceYears: 3 };
+    const skillsMap = new Map([
+      ["c-net-1", [{ skill: "Python" }, { skill: "SQL" }]],
+      ["c-net-2", [{ skill: "Python" }, { skill: "Docker" }]],
+    ]);
+    const candidateProfilesMap = new Map([
+      ["c-net-1", { summary: "Experienced backend engineer specializing in Python and SQL databases." }],
+      ["c-net-2", { summary: "Junior developer working with Docker and basic Python scripts." }],
+    ]);
 
+    // Full match run: corpus building, TF-IDF calculation, pure scoring and ranking
     const rankings = rankCandidatesForJob({
-      candidates: [cand],
+      candidates: [cand1, cand2],
       candidateSkillsMap: skillsMap,
+      candidateProfilesMap,
       jobRequirement: job,
     });
 
-    assert.equal(rankings.length, 1);
-    assert.equal(networkAttempted, false, "No network call should be triggered during matching");
+    assert.equal(rankings.length, 2);
+    assert.equal(rankings[0].candidateId, "c-net-1");
+
+    // Also verify saving to an in-memory repository succeeds with zero network calls
+    const repo = new InMemoryTalentRepository();
+    const saveSummary = saveRankedMatchResults(repo, rankings);
+    assert.equal(saveSummary.created, 2);
   } finally {
     global.fetch = originalFetch;
     http.request = originalHttpRequest;
+    http.get = originalHttpGet;
     https.request = originalHttpsRequest;
+    https.get = originalHttpsGet;
     net.connect = originalNetConnect;
+    net.createConnection = originalNetCreateConnection;
+    dns.lookup = originalDnsLookup;
+    dns.resolve = originalDnsResolve;
   }
 });
 
@@ -542,24 +599,44 @@ test("12. Match CLI: refuses non-existent DB, refuses draft job, displays rankin
     assert.equal(resOpen.rankings.length, 1);
     assert.equal(resOpen.rankings[0].candidateId, "cand-cli-1");
 
-    // 5. Open job with --save persists match_results
-    const resSave = await runMatchCli({
+    // 5. Open job with --save persists match_results (Run 1: created)
+    const resSave1 = await runMatchCli({
       dbPath: tmpDbPath,
       jobId: "job-open-cli",
       save: true,
       logger: silentLogger,
     });
-    assert.equal(resSave.ok, true);
-    assert.ok(resSave.saveSummary);
-    assert.equal(resSave.saveSummary.created, 1);
+    assert.equal(resSave1.ok, true);
+    assert.ok(resSave1.saveSummary);
+    assert.equal(resSave1.saveSummary.created, 1);
+    assert.equal(resSave1.saveSummary.unchanged, 0);
 
-    // Verify row in DB
+    // 6. Running --save twice leaves the row count and stored values unchanged the second time
+    const resSave2 = await runMatchCli({
+      dbPath: tmpDbPath,
+      jobId: "job-open-cli",
+      save: true,
+      logger: silentLogger,
+    });
+    assert.equal(resSave2.ok, true);
+    assert.ok(resSave2.saveSummary);
+    assert.equal(resSave2.saveSummary.created, 0);
+    assert.equal(resSave2.saveSummary.updated, 0);
+    assert.equal(resSave2.saveSummary.unchanged, 1);
+
+    // Verify row count and stored values in DB
     const verifyDb = new DatabaseSync(tmpDbPath, { readOnly: true });
     const verifyRepo = new SqliteTalentRepository(verifyDb);
     const matches = verifyRepo.listMatchResultsByJobId("job-open-cli");
-    assert.equal(matches.length, 1);
-    assert.equal(matches[0].candidateId, "cand-cli-1");
-    assert.equal(matches[0].overallScore >= 0, true);
+    assert.equal(matches.length, 1, "Row count must remain exactly 1 after running --save twice");
+    const m = matches[0];
+    assert.equal(m.candidateId, "cand-cli-1");
+    assert.equal(m.jobId, "job-open-cli");
+    assert.equal(m.overallScore >= 0, true);
+    assert.deepEqual(m.matchedSkills, ["Node.js"]);
+    assert.deepEqual(m.missingMandatorySkills, []);
+    assert.equal(typeof m.scoreBreakdown, "object");
+    assert.equal(typeof m.evidence, "object");
     verifyDb.close();
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
