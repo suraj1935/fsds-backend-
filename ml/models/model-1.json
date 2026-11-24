@@ -1,9 +1,12 @@
 {
+  "rehearsal_only": true,
+  "rehearsal_warning": "REHEARSAL DATA ONLY: This model was trained on synthetic rehearsal data and must not be used for real ranking.",
+  "note": "Trained on synthetic rehearsal data; must not be used for real ranking.",
   "model_name": "model-1",
   "model_type": "Ridge",
   "version": "1.0",
   "trained_on": "dev",
-  "intercept": 0.11325720076565571,
+  "intercept": 0.14024729805791794,
   "best_alpha": 0.1,
   "feature_order": [
     "must_coverage",
@@ -17,29 +20,25 @@
     "candidate_years_missing",
     "candidate_years",
     "job_min_years",
-    "experience_gap_years_missing",
     "experience_gap_years",
     "experience_status_met",
-    "experience_status_below",
-    "experience_status_not_stated"
+    "experience_status_below"
   ],
   "coefficients": {
-    "must_coverage": 2.0820764363540456,
-    "must_missing_count": 0.016588779157340916,
-    "nice_coverage": 0.629243985306589,
-    "nice_missing_count": -0.07932699226985607,
-    "ambiguous_skill_count": -0.047366804638149934,
-    "text_similarity": -0.41606475249055563,
-    "skills_detected_count": -0.003670832744251465,
-    "certification_match_count": -2.330341532874975e-14,
-    "candidate_years_missing": 0.039282226767262785,
-    "candidate_years": 0.026910815970952018,
-    "job_min_years": -0.004484839208922176,
-    "experience_gap_years_missing": 0.039282226766994555,
-    "experience_gap_years": 0.026227847281061645,
-    "experience_status_met": -0.0011849315835670282,
-    "experience_status_below": -0.038097295183305846,
-    "experience_status_not_stated": 0.03928222676720061
+    "must_coverage": 2.08207697791591,
+    "must_missing_count": 0.016573841979987916,
+    "nice_coverage": 0.6291099203724455,
+    "nice_missing_count": -0.07932769909207592,
+    "ambiguous_skill_count": -0.04735627415734706,
+    "text_similarity": -0.4157854525836699,
+    "skills_detected_count": -0.0036676503257266754,
+    "certification_match_count": -2.1069362893891197e-14,
+    "candidate_years_missing": 0.0897011848564695,
+    "candidate_years": 0.026181162841358435,
+    "job_min_years": -0.004192282235971331,
+    "experience_gap_years": 0.025509307537079612,
+    "experience_status_met": -0.026474286307196948,
+    "experience_status_below": -0.0632268985495621
   },
   "fill_rules": {
     "must_coverage": {
@@ -84,17 +83,18 @@
     },
     "experience_gap_years": {
       "neutral_fill": 0.0,
-      "indicator": true
+      "indicator": false,
+      "note": "Missingness covered by candidate_years_missing"
     },
     "experience_status": {
       "categories": [
         "met",
-        "below",
-        "not_stated"
+        "below"
       ],
-      "neutral_fill": "not_stated"
+      "neutral_fill": "not_stated",
+      "note": "not_stated state covered by candidate_years_missing"
     }
   },
   "arithmetic_rule": "prediction = intercept + sum(coef[i] * feature[i])",
-  "created_at": "2026-11-24T09:45:22.078657+00:00"
+  "created_at": "2026-11-24T10:05:53.642341+00:00"
 }

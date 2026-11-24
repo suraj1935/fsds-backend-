@@ -161,9 +161,52 @@ def run_model_comparison(data_path, out_dir, seed=42, is_final=False, confirm_te
         preds_df = dev_df[["candidate_id", "job_id", col]].rename(columns={col: "score"})
         preds_df.to_csv(os.path.join(out_dir, f"preds_{bsys}.csv"), index=False)
 
+    # 1b. Evaluate non-trained baselines under LOJO
+    jobs = sorted(dev_df["job_id"].unique())
+    dev_df["score_mean_predictor_lojo"] = np.zeros(len(dev_df))
+    for jid in jobs:
+        train_idx = dev_df["job_id"] != jid
+        val_idx = dev_df["job_id"] == jid
+        dev_df.loc[val_idx, "score_mean_predictor_lojo"] = float(dev_df.loc[train_idx, "fit"].mean())
+
+    baseline_lojo_cols = {
+        "random": "score_random",
+        "skill_only_score": "score_skill_only",
+        "baseline_score": "score_baseline",
+        "mean_predictor": "score_mean_predictor_lojo",
+    }
+
+    for bsys in baseline_systems:
+        col = baseline_lojo_cols[bsys]
+        overall, _ = evaluate_all_jobs(dev_df, score_col=col, fit_col="fit")
+        ci_res = compute_bootstrap_ci_and_delta(dev_df, col, baseline_score_col="score_baseline", rounds=1000, seed=seed)
+
+        mae = mean_absolute_error(dev_df["fit"], dev_df[col]) if bsys in ["mean_predictor"] else None
+        rmse = np.sqrt(mean_squared_error(dev_df["fit"], dev_df[col])) if bsys in ["mean_predictor"] else None
+        r2 = r2_score(dev_df["fit"], dev_df[col]) if bsys in ["mean_predictor"] else None
+
+        all_results.append({
+            "system": bsys,
+            "feature_set": "n/a",
+            "eval_scheme": "leave_one_job_out",
+            "ndcg3": overall["ndcg3"],
+            "ndcg5": overall["ndcg5"],
+            "ndcg5_ci_low": ci_res["model_ci"][0],
+            "ndcg5_ci_high": ci_res["model_ci"][1],
+            "p3": overall["p3"],
+            "p5": overall["p5"],
+            "r5": overall["r5"],
+            "spearman": overall["spearman"],
+            "mae": mae,
+            "rmse": rmse,
+            "r2": r2,
+            "paired_delta_low": ci_res["paired_ci"][0],
+            "paired_delta_high": ci_res["paired_ci"][1],
+            "clears_baseline": ci_res["clears_baseline"],
+        })
+
     # 2. Train and evaluate ML models under both feature configs
     folds = sorted(dev_df["fold"].dropna().unique())
-    jobs = sorted(dev_df["job_id"].unique())
 
     trained_models = [
         {"name": "Ridge", "type": "linear_reg"},
@@ -310,6 +353,10 @@ def run_model_comparison(data_path, out_dir, seed=42, is_final=False, confirm_te
                 "clears_baseline": ci_res["clears_baseline"],
             })
 
+            # Save LOJO prediction CSV
+            preds_file_lojo = os.path.join(out_dir, f"preds_{mname}_{fset_name}_lojo.csv")
+            dev_df[["candidate_id", "job_id", score_col_name]].rename(columns={score_col_name: "score"}).to_csv(preds_file_lojo, index=False)
+
         # C. Full-Dev fit for final coefficients and model-1 export
         full_ridge = RidgeCV(alphas=[0.01, 0.1, 1.0, 10.0, 100.0, 1000.0]).fit(X_dev, y_dev)
         coeff_records["Ridge"][fset_name] = dict(zip(feat_cols, full_ridge.coef_))
@@ -325,6 +372,9 @@ def run_model_comparison(data_path, out_dir, seed=42, is_final=False, confirm_te
         # Export ml/models/model-1.json (trained with experience group)
         if with_exp:
             model_1_payload = {
+                "rehearsal_only": bool(is_rehearsal),
+                "rehearsal_warning": "REHEARSAL DATA ONLY: This model was trained on synthetic rehearsal data and must not be used for real ranking." if is_rehearsal else None,
+                "note": "Trained on synthetic rehearsal data; must not be used for real ranking." if is_rehearsal else None,
                 "model_name": "model-1",
                 "model_type": "Ridge",
                 "version": "1.0",
@@ -360,6 +410,8 @@ def run_model_comparison(data_path, out_dir, seed=42, is_final=False, confirm_te
 
     # Generate results.md summary
     results_md_path = os.path.join(out_dir, "results.md")
+    fmt = lambda v: f"{v:.3f}" if v is not None and not np.isnan(v) else "n/a"
+
     with open(results_md_path, "w", encoding="utf-8") as f:
         f.write("# Model Comparison Summary Report\n\n")
         if is_rehearsal:
@@ -371,14 +423,47 @@ def run_model_comparison(data_path, out_dir, seed=42, is_final=False, confirm_te
                 f.write(f"- {sm}\n")
             f.write("\n")
 
-        f.write("### Evaluation Results Table (Grouped 5-Fold CV on Dev Set)\n\n")
+        # 1. Side-by-side comparison table
+        f.write("### Evaluation Results Summary (Grouped 5-Fold vs Leave-One-Job-Out on Dev Set)\n\n")
+        f.write("| System | Features | NDCG@5 (5-Fold) | NDCG@5 (LOJO) | P@5 (5-Fold) | P@5 (LOJO) | R@5 (5-Fold) | R@5 (LOJO) | Spearman (5-Fold) | Spearman (LOJO) | Paired Δ (5-Fold) | Paired Δ (LOJO) | Clears (5-Fold / LOJO) |\n")
+        f.write("| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |\n")
+
+        # Pair up 5-fold and LOJO results by (system, feature_set)
+        grouped_dict = {(r["system"], r["feature_set"]): r for r in all_results if r["eval_scheme"] == "grouped_5fold"}
+        lojo_dict = {(r["system"], r["feature_set"]): r for r in all_results if r["eval_scheme"] == "leave_one_job_out"}
+
+        for key in list(grouped_dict.keys()):
+            r_g = grouped_dict[key]
+            r_l = lojo_dict.get(key, {})
+            sys_name = r_g["system"]
+            fset = r_g["feature_set"]
+
+            g_ndcg5 = f"{fmt(r_g.get('ndcg5'))}"
+            l_ndcg5 = f"{fmt(r_l.get('ndcg5'))}"
+            g_p5 = f"{fmt(r_g.get('p5'))}"
+            l_p5 = f"{fmt(r_l.get('p5'))}"
+            g_r5 = f"{fmt(r_g.get('r5'))}"
+            l_r5 = f"{fmt(r_l.get('r5'))}"
+            g_sp = f"{fmt(r_g.get('spearman'))}"
+            l_sp = f"{fmt(r_l.get('spearman'))}"
+
+            g_delta = f"[{fmt(r_g.get('paired_delta_low'))}, {fmt(r_g.get('paired_delta_high'))}]" if sys_name != "baseline_score" else "0.000 (ref)"
+            l_delta = f"[{fmt(r_l.get('paired_delta_low'))}, {fmt(r_l.get('paired_delta_high'))}]" if sys_name != "baseline_score" else "0.000 (ref)"
+
+            clears_g = "YES" if r_g.get("clears_baseline") else "NO"
+            clears_l = "YES" if r_l.get("clears_baseline") else "NO"
+
+            f.write(
+                f"| `{sys_name}` | {fset} | {g_ndcg5} | {l_ndcg5} | {g_p5} | {l_p5} | {g_r5} | {l_r5} | {g_sp} | {l_sp} | {g_delta} | {l_delta} | **{clears_g}** / **{clears_l}** |\n"
+            )
+
+        f.write("\n### Detailed Evaluation Results (Grouped 5-Fold CV on Dev Set)\n\n")
         f.write("| System | Features | NDCG@3 | NDCG@5 (95% CI) | P@3 | P@5 | R@5 | Spearman | MAE | RMSE | R² | Paired Δ vs Baseline [95% CI] | Clears Baseline? |\n")
         f.write("| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |\n")
 
         for r in all_results:
             if r["eval_scheme"] != "grouped_5fold":
                 continue
-            fmt = lambda v: f"{v:.3f}" if v is not None and not np.isnan(v) else "n/a"
             ci_str = f"{fmt(r['ndcg5'])} [{fmt(r['ndcg5_ci_low'])}, {fmt(r['ndcg5_ci_high'])}]"
             delta_str = f"[{fmt(r['paired_delta_low'])}, {fmt(r['paired_delta_high'])}]" if r["system"] != "baseline_score" else "0.000 (ref)"
             clears = "YES" if r["clears_baseline"] else "NO"
@@ -386,14 +471,13 @@ def run_model_comparison(data_path, out_dir, seed=42, is_final=False, confirm_te
                 f"| `{r['system']}` | {r['feature_set']} | {fmt(r['ndcg3'])} | {ci_str} | {fmt(r['p3'])} | {fmt(r['p5'])} | {fmt(r['r5'])} | {fmt(r['spearman'])} | {fmt(r['mae'])} | {fmt(r['rmse'])} | {fmt(r['r2'])} | {delta_str} | **{clears}** |\n"
             )
 
-        f.write("\n### Evaluation Results Table (Leave-One-Job-Out CV on Dev Set)\n\n")
+        f.write("\n### Detailed Evaluation Results (Leave-One-Job-Out CV on Dev Set)\n\n")
         f.write("| System | Features | NDCG@3 | NDCG@5 (95% CI) | P@3 | P@5 | R@5 | Spearman | MAE | RMSE | R² | Paired Δ vs Baseline [95% CI] | Clears Baseline? |\n")
         f.write("| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |\n")
 
         for r in all_results:
             if r["eval_scheme"] != "leave_one_job_out":
                 continue
-            fmt = lambda v: f"{v:.3f}" if v is not None and not np.isnan(v) else "n/a"
             ci_str = f"{fmt(r['ndcg5'])} [{fmt(r['ndcg5_ci_low'])}, {fmt(r['ndcg5_ci_high'])}]"
             delta_str = f"[{fmt(r['paired_delta_low'])}, {fmt(r['paired_delta_high'])}]" if r["system"] != "baseline_score" else "0.000 (ref)"
             clears = "YES" if r["clears_baseline"] else "NO"
