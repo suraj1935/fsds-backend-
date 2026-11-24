@@ -1,0 +1,100 @@
+{
+  "model_name": "model-1",
+  "model_type": "Ridge",
+  "version": "1.0",
+  "trained_on": "dev",
+  "intercept": 0.11325720076565571,
+  "best_alpha": 0.1,
+  "feature_order": [
+    "must_coverage",
+    "must_missing_count",
+    "nice_coverage",
+    "nice_missing_count",
+    "ambiguous_skill_count",
+    "text_similarity",
+    "skills_detected_count",
+    "certification_match_count",
+    "candidate_years_missing",
+    "candidate_years",
+    "job_min_years",
+    "experience_gap_years_missing",
+    "experience_gap_years",
+    "experience_status_met",
+    "experience_status_below",
+    "experience_status_not_stated"
+  ],
+  "coefficients": {
+    "must_coverage": 2.0820764363540456,
+    "must_missing_count": 0.016588779157340916,
+    "nice_coverage": 0.629243985306589,
+    "nice_missing_count": -0.07932699226985607,
+    "ambiguous_skill_count": -0.047366804638149934,
+    "text_similarity": -0.41606475249055563,
+    "skills_detected_count": -0.003670832744251465,
+    "certification_match_count": -2.330341532874975e-14,
+    "candidate_years_missing": 0.039282226767262785,
+    "candidate_years": 0.026910815970952018,
+    "job_min_years": -0.004484839208922176,
+    "experience_gap_years_missing": 0.039282226766994555,
+    "experience_gap_years": 0.026227847281061645,
+    "experience_status_met": -0.0011849315835670282,
+    "experience_status_below": -0.038097295183305846,
+    "experience_status_not_stated": 0.03928222676720061
+  },
+  "fill_rules": {
+    "must_coverage": {
+      "neutral_fill": 0.0,
+      "indicator": true
+    },
+    "must_missing_count": {
+      "neutral_fill": 0.0,
+      "indicator": true
+    },
+    "nice_coverage": {
+      "neutral_fill": 0.0,
+      "indicator": true
+    },
+    "nice_missing_count": {
+      "neutral_fill": 0.0,
+      "indicator": true
+    },
+    "ambiguous_skill_count": {
+      "neutral_fill": 0.0,
+      "indicator": true
+    },
+    "text_similarity": {
+      "neutral_fill": 0.0,
+      "indicator": true
+    },
+    "skills_detected_count": {
+      "neutral_fill": 0.0,
+      "indicator": true
+    },
+    "certification_match_count": {
+      "neutral_fill": 0.0,
+      "indicator": true
+    },
+    "candidate_years": {
+      "neutral_fill": 0.0,
+      "indicator": true
+    },
+    "job_min_years": {
+      "neutral_fill": 0.0,
+      "indicator": true
+    },
+    "experience_gap_years": {
+      "neutral_fill": 0.0,
+      "indicator": true
+    },
+    "experience_status": {
+      "categories": [
+        "met",
+        "below",
+        "not_stated"
+      ],
+      "neutral_fill": "not_stated"
+    }
+  },
+  "arithmetic_rule": "prediction = intercept + sum(coef[i] * feature[i])",
+  "created_at": "2026-11-24T09:45:22.078657+00:00"
+}
