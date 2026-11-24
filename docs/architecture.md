@@ -515,6 +515,31 @@ Profile extraction (`server/talent/extraction/profileExtractor.js`) is strictly 
    - `extraction_history` appends counts and versions only (`skills_found`, `taxonomy_version`), never text.
 - **Anonymisation**: `anonymiseCandidate` erases all `candidate_profiles` records for the candidate and logs `"candidateProfiles"` in audit changes.
 
+### 8.4 Job Requirement Profiles (Step 8a)
+- **Draft Generation (`scripts/talent-jobs-draft.js`)**:
+  - Reads source openings (`data/openings.json`) and produces `data/job-requirements.draft.json` without opening or creating a database.
+  - Protects against accidental overwrites: requires `--force` to overwrite existing draft files.
+  - Maps stable IDs (`id` from opening or title slug), `title`, `location if present`, `mustHaveSkills`, `niceToHaveSkills`, `minExperienceYears`, `experienceText`, `domain` (`category`), and `"confirmed": false`.
+  - Conforms to both `JobRequirementProfile_v1.0` schema validator and Step 8a draft structure.
+  - Skills use canonical names from `server/talent/taxonomy/skills.json` only.
+  - Must-have skills are populated only when opening text explicitly indicates requirements (e.g. `Requirements:`, `Must have:`, `Required:`); all other mentioned skills default to nice-to-have.
+  - Experience years: extracted only from explicitly stated figures; if unstated, `minExperienceYears` is strictly `null` (never guessed).
+  - Unknown skills detection: scans openings for skills or technical keywords not present in the taxonomy and prints a review list so they can be added to the taxonomy.
+- **Review and Confirmation Rule**:
+  - **Rule**: A job is **not usable for candidate matching until confirmed** (`"confirmed": true`).
+  - The hiring team reviews `data/job-requirements.draft.json`, adjusts requirements and sets `"confirmed": true`, saving the verified copy as `data/job-requirements.json`.
+- **Database Import (`scripts/talent-jobs-import.js`)**:
+  - Reads `data/job-requirements.json` (never falls back to draft file).
+  - Skips and lists any unconfirmed entries (`"confirmed": false`).
+  - Strict taxonomy validation: rejects any skill name not recognized in the canonical taxonomy with a clear error naming the job and skill.
+  - Idempotent synchronization: matched by stable ID; re-importing unchanged entries performs no database writes.
+  - Modifying requirements on an already imported job updates it and records an audit log entry listing changed field names only.
+  - Supports `--dry-run` to preview changes without database writes.
+  - Adheres to database safety: never creates the database unless `--create-db` is explicitly passed.
+- **Read-Only Inspection (`scripts/talent-jobs-list.js`)**:
+  - Displays a compact summary table of all jobs from database or JSON file: ID, Title, Status, Must-Have Skills, Nice-To-Have Skills, Min Years, Domain, and Confirmed / Draft.
+  - Operates completely read-only (`query_only = ON`).
+
 ---
 
 ## 9. Open Decisions
