@@ -752,6 +752,50 @@ class InMemoryTalentRepository extends ITalentRepository {
     return clone(this.matchResults.get(id));
   }
 
+  findMatchResult(candidateId, jobId, matcherVersion) {
+    if (!candidateId || !jobId || !matcherVersion) return null;
+    for (const m of this.matchResults.values()) {
+      if (m.candidateId === candidateId && m.jobId === jobId && m.matcherVersion === matcherVersion) {
+        return clone(m);
+      }
+    }
+    return null;
+  }
+
+  updateMatchResult(id, updates, actor = "system") {
+    const existing = this.getMatchResultById(id);
+    if (!existing) {
+      throw new Error(`MatchResult with id "${id}" not found.`);
+    }
+
+    const updated = {
+      ...existing,
+      ...updates,
+      id: existing.id,
+      candidateId: existing.candidateId,
+      jobId: existing.jobId,
+      matcherVersion: existing.matcherVersion,
+      createdAt: existing.createdAt,
+    };
+
+    const val = validateMatchResultEntity(updated);
+    if (!val.ok) {
+      throw new Error(`MatchResult validation failed: ${val.errors.join("; ")}`);
+    }
+
+    this.matchResults.set(id, clone(updated));
+
+    this.createAuditEntry({
+      entityType: "MatchResult",
+      entityId: id,
+      action: "update",
+      changes: { fields: Object.keys(updates), entityId: id },
+      actor,
+    });
+
+    return clone(updated);
+  }
+
   listMatchResultsByCandidateId(candidateId) {
     if (!candidateId) return [];
     return Array.from(this.matchResults.values())

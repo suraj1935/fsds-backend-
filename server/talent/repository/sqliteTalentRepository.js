@@ -1112,6 +1112,63 @@ class SqliteTalentRepository extends ITalentRepository {
     return rowToMatchResult(row);
   }
 
+  findMatchResult(candidateId, jobId, matcherVersion) {
+    if (!candidateId || !jobId || !matcherVersion) return null;
+    const row = this.db
+      .prepare("SELECT * FROM match_results WHERE candidate_id = ? AND job_id = ? AND matcher_version = ?;")
+      .get(candidateId, jobId, matcherVersion);
+    return rowToMatchResult(row);
+  }
+
+  updateMatchResult(id, updates, actor = "system") {
+    const existing = this.getMatchResultById(id);
+    if (!existing) {
+      throw new Error(`MatchResult with id "${id}" not found.`);
+    }
+
+    const updated = {
+      ...existing,
+      ...updates,
+      id: existing.id,
+      candidateId: existing.candidateId,
+      jobId: existing.jobId,
+      matcherVersion: existing.matcherVersion,
+      createdAt: existing.createdAt,
+    };
+
+    const val = validateMatchResultEntity(updated);
+    if (!val.ok) {
+      throw new Error(`MatchResult validation failed: ${val.errors.join("; ")}`);
+    }
+
+    const stmt = this.db.prepare(`
+      UPDATE match_results SET
+        overall_score = ?, score_breakdown = ?, matched_skills = ?,
+        missing_mandatory_skills = ?, evidence = ?, concerns = ?
+      WHERE id = ?;
+    `);
+
+    stmt.run(
+      updated.overallScore,
+      JSON.stringify(updated.scoreBreakdown),
+      JSON.stringify(updated.matchedSkills),
+      JSON.stringify(updated.missingMandatorySkills),
+      JSON.stringify(updated.evidence),
+      JSON.stringify(updated.concerns),
+      id
+    );
+
+    this.createAuditEntry({
+      entityType: "MatchResult",
+      entityId: id,
+      action: "update",
+      changes: { fields: Object.keys(updates), entityId: id },
+      actor,
+    });
+
+    return updated;
+  }
+
   listMatchResultsByCandidateId(candidateId) {
     if (!candidateId) return [];
     const rows = this.db.prepare("SELECT * FROM match_results WHERE candidate_id = ? ORDER BY created_at DESC;").all(candidateId);

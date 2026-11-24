@@ -41,6 +41,8 @@ class ITalentRepository {
   // MatchResults
   createMatchResult(matchResult, actor) { throw new Error("Not implemented"); }
   getMatchResultById(id) { throw new Error("Not implemented"); }
+  findMatchResult(candidateId, jobId, matcherVersion) { throw new Error("Not implemented"); }
+  updateMatchResult(id, updates, actor) { throw new Error("Not implemented"); }
   listMatchResultsByCandidateId(candidateId) { throw new Error("Not implemented"); }
   listMatchResultsByJobId(jobId) { throw new Error("Not implemented"); }
 
