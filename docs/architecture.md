@@ -664,6 +664,19 @@ Profile extraction (`server/talent/extraction/profileExtractor.js`) is strictly 
 - **Spearman Correlation Threshold**:
   - In evaluation reports, Spearman correlation returns `n/a` (`null`) for jobs with fewer than 3 labelled pairs, preventing misleading correlation values from tiny sample sets.
 
+### 8.5 Synthetic Rehearsal Pipeline & Safety Isolation
+- **Rehearsal Pipeline Runner (`scripts/talent-rehearsal.js`)**:
+  - Executes the full 11-step end-to-end rehearsal: jobs import, candidate pack ingestion, baseline matching for 5 roles, label template generation, synthetic labeling with seeded noise and dual raters, blind dev/test split, dev evaluation, feature/dataset export, and extraction accuracy verification.
+  - Supports `--reset` to cleanly remove rehearsal artifacts, `--db=<path>` for database selection, and `--seed=<num>` (default 42) for deterministic labeling and split.
+- **Data Generators (`scripts/rehearsal-build-csv-pack.js`, `scripts/rehearsal-build-synthetic.js`)**:
+  - `rehearsal-build-csv-pack.js`: Selects 30 resumes from `local-samples/Resume.csv` across IT, Engineering, and Consultant categories. Scrubs all contact info into `sampleNN@example.com`, `+9198765432NN`, `https://example.com/portfolio`. Generates alternating PDF and DOCX files.
+  - `rehearsal-build-synthetic.js`: Deterministically generates 30 synthetic candidate files across 5 roles (15 core archetypes: strong, borderline, weak) and 15 edge cases (no-contact, unstated experience, link annotations, hyperlinks, scanned PDF, ambiguous Spring in prose vs tech, cross-role IT, combinations). Emits `answer-key.csv` with true skills, experience, and link counts.
+- **Strict Isolation & Zero PII Leak**:
+  - The rehearsal runs exclusively against `data/rehearsal/talent-rehearsal.db` and managed files in `data/rehearsal/managed/`.
+  - Production database (`data/talent/talent.sqlite`) and production requirements (`data/job-requirements.json`) are never opened, created, or modified.
+  - All rehearsal outputs (`data/rehearsal/`, `local-samples/`, `ml/data/`) are fully covered by `.gitignore`.
+  - Rehearsal logs never output resume text, names, emails, or phone numbers—reporting only aggregate counts and skill names.
+
 ---
 
 ## 9. Open Decisions

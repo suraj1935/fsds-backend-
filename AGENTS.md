@@ -128,6 +128,9 @@ All entities carry unique IDs (`crypto.randomUUID()`) and ISO `createdAt` / `upd
 - **Create blind split**: `node scripts/talent-split.js [--test-share=0.3] [--folds=5] [--seed=42] [--labels=path] [--out=path] [--force]` (creates deterministic resume-grouped blind dev/test split and folds)
 - **Evaluate systems**: `node scripts/talent-eval.js --labels <file> --set dev|test [--confirm-test] [--scores <csv>] [--seed 42] [--db <path>]` (evaluates random, skill-only, baseline-1, and outside model against human fit labels)
 - **Export ML features**: `node scripts/talent-export-features.js [--out=path] [--with-labels=path] [--split=path] [--idf-from-set=dev] [--db <path>]` (exports ML feature vectors and dataset without personal columns)
+- **Build CSV sample pack**: `node scripts/rehearsal-build-csv-pack.js [--csv=path] [--out=path] [--seed=42]` (builds scrubbed 30-resume rehearsal pack from Resume.csv)
+- **Build synthetic pack**: `node scripts/rehearsal-build-synthetic.js [--out=path] [--seed=42]` (generates 30 synthetic test candidates across 5 roles and 15 edge cases with answer key)
+- **Run synthetic rehearsal**: `node scripts/talent-rehearsal.js [--reset] [--db=path] [--seed=42] [--quiet]` (runs full end-to-end rehearsal pipeline on isolated rehearsal DB and prints extraction accuracy)
 
 ## Implementation Roadmap
 - **Step 1**: Git, environment, and foundational directory structure (Completed)
