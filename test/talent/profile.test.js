@@ -37,7 +37,7 @@ function createTestSqliteDb() {
 // -------------------------------------------------------------------------
 test("Taxonomy Validator - Validates server/talent/taxonomy/skills.json", () => {
   const taxonomy = getDefaultTaxonomy();
-  assert.equal(taxonomy.version, "1.0.0");
+  assert.equal(taxonomy.version, "1.1.0");
   assert.equal(taxonomy.status, "draft for owner review");
 
   const validation = validateTaxonomy(taxonomy);
@@ -249,7 +249,7 @@ Implemented high-throughput data processing in Go and Java.
   assert.ok(skillNames.includes("Ruby"));
   assert.ok(skillNames.includes("Rust"));
   assert.ok(skillNames.includes("Scala"));
-  assert.ok(skillNames.includes("Spring"));
+  assert.ok(skillNames.includes("Spring Framework") || skillNames.includes("Spring"));
   assert.ok(skillNames.includes("Express"));
   assert.ok(skillNames.includes("Excel"));
 
@@ -404,7 +404,7 @@ test("processResumeProfile - Transitions Extracted -> Completed when skills foun
   assert.equal(lastHistory.from_status, "Extracted");
   assert.equal(lastHistory.to_status, "Completed");
   assert.equal(lastHistory.skills_found, 3);
-  assert.equal(lastHistory.taxonomy_version, "1.0.0");
+  assert.equal(lastHistory.taxonomy_version, "1.1.0");
   assert.equal(lastHistory.extractor_version, "1.0.0");
 
   // Verify candidate profile saved in DB

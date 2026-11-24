@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "status": "draft for owner review",
   "skills": [
     {
@@ -17,7 +17,7 @@
     {
       "name": "Okta",
       "category": "Identity and Access Management",
-      "aliases": ["Okta Identity"],
+      "aliases": ["Okta Identity", "Okta Workforce Identity"],
       "ambiguous": false
     },
     {
@@ -27,9 +27,9 @@
       "ambiguous": false
     },
     {
-      "name": "Omada Identity",
+      "name": "Omada",
       "category": "Identity and Access Management",
-      "aliases": ["Omada", "Omada Identity Suite"],
+      "aliases": ["Omada Identity Suite", "Omada Identity"],
       "ambiguous": false
     },
     {
@@ -41,7 +41,7 @@
     {
       "name": "CyberArk",
       "category": "Identity and Access Management",
-      "aliases": ["CyberArk PAM", "CyberArk Vault"],
+      "aliases": ["CyberArk PAM", "CyberArk Vault", "CyberArk PAS"],
       "ambiguous": false
     },
     {
@@ -308,6 +308,30 @@
       "name": "Natural Language Processing",
       "category": "Data Engineering and AI",
       "aliases": ["NLP"],
+      "ambiguous": false
+    },
+    {
+      "name": "Deep Learning",
+      "category": "Data Engineering and AI",
+      "aliases": ["DL"],
+      "ambiguous": false
+    },
+    {
+      "name": "Large Language Models",
+      "category": "Data Engineering and AI",
+      "aliases": ["LLM", "LLMs"],
+      "ambiguous": false
+    },
+    {
+      "name": "Power BI",
+      "category": "Data Engineering and AI",
+      "aliases": ["PowerBI", "Microsoft Power BI"],
+      "ambiguous": false
+    },
+    {
+      "name": "Tableau",
+      "category": "Data Engineering and AI",
+      "aliases": ["Tableau Desktop", "Tableau Server"],
       "ambiguous": false
     },
     {
@@ -598,16 +622,29 @@
     },
 
     {
+      "name": "Spring Framework",
+      "category": "Java and Backend",
+      "aliases": ["Spring", "Spring Boot", "Spring MVC"],
+      "ambiguous": true
+    },
+
+    {
       "name": "Excel",
       "category": "Enterprise and Office Tools",
       "aliases": ["Microsoft Excel", "MS Excel"],
       "ambiguous": true
     },
     {
-      "name": "Spring",
+      "name": "Jira",
       "category": "Enterprise and Office Tools",
-      "aliases": ["Spring Boot", "Spring Framework"],
-      "ambiguous": true
+      "aliases": ["Atlassian Jira"],
+      "ambiguous": false
+    },
+    {
+      "name": "Agile",
+      "category": "Enterprise and Office Tools",
+      "aliases": ["Agile Methodology", "Scrum"],
+      "ambiguous": false
     }
   ],
   "certifications": [
