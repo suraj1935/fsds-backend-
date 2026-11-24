@@ -99,14 +99,17 @@ class TestPipelineIntegrity(unittest.TestCase):
 
         X, cols = prepare_features(sample_data, with_experience=True)
 
-        # Check row 0 (missing must_coverage)
+        # Check row 0 (missing must_coverage and candidate_years)
         row0 = dict(zip(cols, X.iloc[0].values))
         self.assertEqual(row0["must_coverage_missing"], 1.0)
         self.assertEqual(row0["must_coverage"], 0.0)  # neutral fill
         self.assertEqual(row0["candidate_years_missing"], 1.0)
         self.assertEqual(row0["candidate_years"], 0.0)
-        self.assertEqual(row0["experience_status_not_stated"], 1.0)
         self.assertEqual(row0["experience_status_met"], 0.0)
+        self.assertEqual(row0["experience_status_below"], 0.0)
+        # Deduplication check: duplicate indicator columns must not exist
+        self.assertNotIn("experience_gap_years_missing", cols)
+        self.assertNotIn("experience_status_not_stated", cols)
 
         # Check row 1 (complete values)
         row1 = dict(zip(cols, X.iloc[1].values))
@@ -114,8 +117,8 @@ class TestPipelineIntegrity(unittest.TestCase):
         self.assertEqual(row1["must_coverage"], 0.8)
         self.assertEqual(row1["candidate_years_missing"], 0.0)
         self.assertEqual(row1["candidate_years"], 5.0)
-        self.assertEqual(row1["experience_status_not_stated"], 0.0)
         self.assertEqual(row1["experience_status_met"], 1.0)
+        self.assertEqual(row1["experience_status_below"], 0.0)
 
     def test_seed_reproducibility(self):
         """Verifies that fixed seed produces deterministic model training results."""
