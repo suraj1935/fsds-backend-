@@ -11,5 +11,10 @@ ml/data/
 data/rehearsal/
 data/talent-resumes/
 test-output.txt
+ml/.venv/
+.venv/
+ml/reports/
+__pycache__/
+*.pyc
 
 
