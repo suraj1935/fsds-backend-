@@ -6,5 +6,7 @@ public/demo.html
 data/talent/
 *.sqlite*
 local-samples/
+data/labels/
+ml/data/
 
 

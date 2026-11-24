@@ -1,0 +1,57 @@
+{
+  "description": "Standard ground-truth test vectors for ranking metrics (NDCG, Precision, Recall, Spearman). Shared across Node and Python test suites.",
+  "examples": [
+    {
+      "id": "vector-1-mixed",
+      "scores": [90, 80, 70, 60, 50],
+      "fits": [3, 2, 0, 1, 2],
+      "expected": {
+        "precisionAt3": 0.6666666667,
+        "precisionAt5": 0.6,
+        "recallAt5": 1.0,
+        "ndcgAt3": 0.8099530419,
+        "ndcgAt5": 0.9602472719,
+        "spearman": 0.4616902584
+      }
+    },
+    {
+      "id": "vector-2-perfect",
+      "scores": [95, 85, 75, 65, 55],
+      "fits": [3, 2, 2, 1, 0],
+      "expected": {
+        "precisionAt3": 1.0,
+        "precisionAt5": 0.6,
+        "recallAt5": 1.0,
+        "ndcgAt3": 1.0,
+        "ndcgAt5": 1.0,
+        "spearman": 0.9746794345
+      }
+    },
+    {
+      "id": "vector-3-inverted",
+      "scores": [90, 80, 70, 60, 50],
+      "fits": [0, 1, 1, 2, 3],
+      "expected": {
+        "precisionAt3": 0.0,
+        "precisionAt5": 0.4,
+        "recallAt5": 1.0,
+        "ndcgAt3": 0.2374974953,
+        "ndcgAt5": 0.6071871714,
+        "spearman": -0.9746794345
+      }
+    },
+    {
+      "id": "vector-4-no-relevant",
+      "scores": [90, 80, 70, 60],
+      "fits": [1, 0, 1, 0],
+      "expected": {
+        "precisionAt3": null,
+        "precisionAt5": null,
+        "recallAt5": null,
+        "ndcgAt3": null,
+        "ndcgAt5": null,
+        "spearman": 0.4472135955
+      }
+    }
+  ]
+}
