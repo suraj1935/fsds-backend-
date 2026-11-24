@@ -8,6 +8,7 @@ data/talent/
 local-samples/
 data/labels/
 ml/data/
+data/rehearsal/
 data/talent-resumes/
 test-output.txt
 
