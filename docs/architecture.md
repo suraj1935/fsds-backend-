@@ -548,14 +548,25 @@ Profile extraction (`server/talent/extraction/profileExtractor.js`) is strictly 
   - **Strict Job Eligibility**: Only open, confirmed jobs (`status === "open"` and `confirmed !== false`) are matched; draft or unconfirmed jobs are rejected with a clear error.
   - **Exclusion of Erased Candidates**: Candidates with `erased_at IS NOT NULL` or `name === "Erased"` are completely excluded from matching.
 - **Scoring Architecture & Weights**:
-  Scores range from 0 to 100, broken down into 4 transparent components:
+  Scores range from 0 to 100, broken down into 4 transparent components. Scores depend on the candidate pool because TF-IDF inverse document frequencies (IDF) are calculated across the active candidate corpus and the job description (the number of documents in the corpus, `idfDocCount`, is recorded in the stored evidence).
   
-  | Component | Standard Weight | No-Must-Have Fallback | Description |
-  | :--- | :--- | :--- | :--- |
-  | **Must-Have Skills Coverage** | **50%** (`0.50`) | 0% | Proportion of job's must-have skills matched by candidate. |
-  | **Nice-To-Have Skills Coverage** | **20%** (`0.20`) | **60%** (`0.60`) | Proportion of nice-to-have skills matched by candidate. |
-  | **Experience Alignment** | **15%** (`0.15`) | **20%** (`0.20`) | Explicitly stated years vs. required years. Met = 100%, below = partial credit (`stated/required * 100`), unstated = 100% (neutral, no penalty, concern added). |
-  | **Text TF-IDF Cosine Similarity** | **15%** (`0.15`) | **20%** (`0.20`) | Plain JS TF-IDF with sublinear TF ($1 + \ln(f)$) and smooth IDF ($\ln((1+N)/(1+df)) + 1$) over the candidate corpus + job document. |
+  | Component | Standard Weight (`hasMustHaves = true`) | Neutral Unstated Exp (`hasMustHaves = true`) | No-Must-Have Fallback (`hasMustHaves = false`) | No-Must + Unstated Exp Fallback | Description |
+  | :--- | :--- | :--- | :--- | :--- | :--- |
+  | **Must-Have Skills** | **50%** (`0.50`) | **58.82%** ($10/17 \approx 0.5882$) | 0% | 0% | Proportion of job's must-have skills matched by candidate. |
+  | **Nice-To-Have Skills** | **20%** (`0.20`) | **23.53%** ($4/17 \approx 0.2353$) | **60%** (`0.60`) | **75%** ($0.75$) | Proportion of nice-to-have skills matched by candidate. |
+  | **Experience Alignment** | **15%** (`0.15`) | **0%** (omitted, neutral) | **20%** (`0.20`) | **0%** (omitted, neutral) | Explicitly stated years vs. required years. Met = 100%, below = partial credit (`stated/required * 100`). Unstated = neutral: left out of scoring and remaining weights are rescaled so they sum to 1. |
+  | **Text TF-IDF Cos Similarity** | **15%** (`0.15`) | **17.65%** ($3/17 \approx 0.1765$) | **20%** (`0.20`) | **25%** ($0.25$) | Plain JS TF-IDF with sublinear TF ($1 + \ln(f)$) and smooth IDF ($\ln((1+N)/(1+df)) + 1$) over candidate corpus + job document. |
+  | **Total Weight** | **1.00** (`100%`) | **1.00** (`100%`) | **1.00** (`100%`) | **1.00** (`100%`) | All weight sets sum to exactly 1.0. |
+
+  **Formulas**:
+  - *Standard overall score*:
+    $$S_{\text{overall}} = 0.50 \cdot S_{\text{must}} + 0.20 \cdot S_{\text{nice}} + 0.15 \cdot S_{\text{exp}} + 0.15 \cdot S_{\text{sim}}$$
+  - *Neutral unstated experience overall score* ($S_{\text{exp}}$ omitted, weights divided by $0.85$):
+    $$S_{\text{overall}} = \frac{0.50}{0.85} \cdot S_{\text{must}} + \frac{0.20}{0.85} \cdot S_{\text{nice}} + \frac{0.15}{0.85} \cdot S_{\text{sim}}$$
+  - *No-must-have fallback overall score*:
+    $$S_{\text{overall}} = 0.60 \cdot S_{\text{nice}} + 0.20 \cdot S_{\text{exp}} + 0.20 \cdot S_{\text{sim}}$$
+  - *No-must-have + unstated experience overall score* ($S_{\text{exp}}$ omitted, weights divided by $0.80$):
+    $$S_{\text{overall}} = 0.75 \cdot S_{\text{nice}} + 0.25 \cdot S_{\text{sim}}$$
 
 - **PII-Safe Document Construction Approach**:
   - Candidate text documents are constructed strictly from non-PII components: canonical skill names and categories, degree names, certifications, and isolated resume sections (`Skills`, `Experience`, `Projects`, `Summary`).
