@@ -67,10 +67,11 @@ function pearsonCorrelation(x, y) {
 
 /**
  * Computes Spearman rank correlation between predictions and true fits.
+ * Returns null if either vector is missing, lengths differ, or length < 3 (fewer than 3 pairs is undefined/unreliable).
  */
 function computeSpearman(scores, fits) {
-  if (!scores || !fits || scores.length !== fits.length || scores.length <= 1) {
-    return 0;
+  if (!scores || !fits || scores.length !== fits.length || scores.length < 3) {
+    return null;
   }
   // Check if all values in either vector are identical (zero variance)
   const allScoresEqual = scores.every((s) => s === scores[0]);
