@@ -9,6 +9,7 @@ local-samples/
 data/labels/
 ml/data/
 data/rehearsal/
+data/real/
 data/talent-resumes/
 test-output.txt
 ml/.venv/

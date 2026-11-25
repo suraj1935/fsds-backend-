@@ -740,6 +740,12 @@ Profile extraction (`server/talent/extraction/profileExtractor.js`) is strictly 
    - Audits low evidence when $\ge 15$ skills are detected and $\ge 80\%$ appear in the skills list only with no project or employment evidence.
    - Both concerns are surfaced purely for recruiter review with zero algorithmic score alteration.
 
+### Step 10a (Draft): Owner Test Pack for Real Resumes (`data/real/`)
+- **Strict Local Isolation**: `data/real/` (including `data/real/talent-real.db` and `data/real/<run-name>/`) and `local-samples/real-resumes/` are gitignored.
+- **Pre-Check Import (`scripts/talent-real-import.js`)**: Scans `local-samples/real-resumes/` for file count, readability, and real-looking contact info without printing addresses/numbers. Dry-run by default; requires `--yes` to import into `data/real/talent-real.db`.
+- **Anonymised Demo Report (`scripts/talent-demo.js --real-local`)**: Enforces `data/real/` DB and output paths (refusing `data/talent/talent.sqlite` and tracked paths), renders pseudonyms only, and displays `"Real resumes, anonymised, for internal testing only. Not for sharing outside the team."`.
+- **Rating Sheet & Owner Summary**: `scripts/talent-real-rating-sheet.js` generates `rating-sheet.csv` (applied role + up to 2 random roles) and `rating-instructions.txt`; `scripts/talent-owner-summary.js` writes plain-language `summary.md` against `data/real/acceptance.json` on the DEV split only (`--set test` requires `--confirm-test` and logs to `data/labels/test-runs.log`).
+
 ---
 
 ## 9. Open Decisions

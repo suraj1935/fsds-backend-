@@ -96,6 +96,11 @@ All entities carry unique IDs (`crypto.randomUUID()`) and ISO `createdAt` / `upd
   - Features exported by `scripts/talent-export-features.js` strictly exclude names, contact details, links, location, institution, age, and gender. Passing `--idf-from-set dev` prevents text leakage by fitting TF-IDF vocabulary on dev resumes only.
 - **Local Benchmark Samples & Machine-Local Privacy Rule (Step 8d)**:
   - **Machine-Local Storage Rule**: Real resumes stay strictly local on this machine in gitignored folders (`local-samples/` and `data/talent-resumes/`). They must NEVER be committed to git or uploaded anywhere.
+- **Real-Resume Owner Test Pack (Step 10a Draft)**:
+  - `data/real/` and `local-samples/real-resumes/` are strictly gitignored.
+  - `scripts/talent-real-import.js` runs a PII pre-check (counts without printing contacts, dry-run by default) before importing into `data/real/talent-real.db`.
+  - `scripts/talent-demo.js --real-local` requires DB and output under `data/real/`, refuses `data/talent/talent.sqlite`, and shows pseudonyms only.
+  - `scripts/talent-owner-summary.js` evaluates DEV pairs only (`--set test` requires `--confirm-test` and logs to `data/labels/test-runs.log`) against `data/real/acceptance.json`.
   - **Candidate Origin**: The `candidates` table marks local benchmark samples using `status: "local_sample"` (no schema migration needed).
   - **Pseudonymization**: Candidate names are strictly pseudonymous (`Sample <8-char-sha256-hex>`). Real candidate names are never stored. Contact details (email or phone) are extracted from resume text to satisfy the deduplication and contact constraints; resumes with no contact info are skipped.
   - **Safety & Idempotency**: Original files in the source folder are never modified, moved, or deleted. Resumes are copied into `data/talent-resumes/<sha256>.<format>` and stored. Files with identical checksums are never imported twice.

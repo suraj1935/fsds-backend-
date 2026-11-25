@@ -10,12 +10,22 @@ const { evaluateRankings } = require("../server/talent/eval/evaluator");
 
 const REPO_ROOT = path.resolve(__dirname, "..");
 const REHEARSAL_ROOT = path.resolve(REPO_ROOT, "data", "rehearsal");
+const REAL_ROOT = path.resolve(REPO_ROOT, "data", "real");
+const PROD_DB_PATH = path.resolve(REPO_ROOT, "data", "talent", "talent.sqlite");
+
+function isInsideDir(targetPath, rootDir) {
+  if (!targetPath || typeof targetPath !== "string") return false;
+  const resolved = path.resolve(targetPath);
+  const rel = path.relative(rootDir, resolved);
+  return Boolean(rel) && !rel.startsWith("..") && !path.isAbsolute(rel);
+}
 
 function isInsideRehearsalDir(dbPath) {
-  if (!dbPath || typeof dbPath !== "string") return false;
-  const resolvedDb = path.resolve(dbPath);
-  const rel = path.relative(REHEARSAL_ROOT, resolvedDb);
-  return Boolean(rel) && !rel.startsWith("..") && !path.isAbsolute(rel);
+  return isInsideDir(dbPath, REHEARSAL_ROOT);
+}
+
+function isInsideRealDir(targetPath) {
+  return isInsideDir(targetPath, REAL_ROOT);
 }
 
 function escapeHtml(value) {
@@ -257,7 +267,12 @@ function buildDemoPayload({ dbPath, labelsPath, splitPath }) {
   }
 }
 
-function renderDemoHtml(payload) {
+function renderDemoHtml(payload, options = {}) {
+  const realLocal = Boolean(options.realLocal);
+  const bannerText = realLocal
+    ? "Real resumes, anonymised, for internal testing only. Not for sharing outside the team."
+    : "Demo on sample data. These are made-up resumes, not real applicants.";
+  const pageTitle = realLocal ? "Candidate Screening Report (Real Resumes, Anonymised)" : "Candidate Screening Demo (Sample Data)";
   const safeJson = JSON.stringify(payload).replace(/</g, "\\u003c");
 
   const devRowsHtml = (payload.devEval || [])
@@ -289,7 +304,7 @@ function renderDemoHtml(payload) {
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Candidate Screening Demo (Sample Data)</title>
+<title>${escapeHtml(pageTitle)}</title>
 <style>
   :root {
     --bg: #ffffff;
@@ -527,7 +542,7 @@ function renderDemoHtml(payload) {
 </style>
 </head>
 <body>
-  <div class="banner">Demo on sample data. These are made-up resumes, not real applicants.</div>
+  <div class="banner">${escapeHtml(bannerText)}</div>
   <div class="container">
     <h1>Candidate Screening Demo</h1>
 
@@ -698,14 +713,19 @@ function renderDemoHtml(payload) {
 }
 
 function parseArgs(argv) {
-  let dbPath = path.join(REPO_ROOT, "data", "rehearsal", "synthetic35", "talent.db");
-  let outPath = path.join(REPO_ROOT, "data", "rehearsal", "synthetic35", "demo", "demo.html");
-  let labelsPath = path.join(REPO_ROOT, "data", "rehearsal", "synthetic35", "labels.csv");
-  let splitPath = path.join(REPO_ROOT, "data", "rehearsal", "synthetic35", "split.json");
+  let realLocal = false;
+  let runName = "run-1";
+  let dbPath = null;
+  let outPath = null;
+  let labelsPath = null;
+  let splitPath = null;
 
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (a.startsWith("--db=")) dbPath = a.slice(5);
+    if (a === "--real-local") realLocal = true;
+    else if (a.startsWith("--run-name=")) runName = a.slice(11);
+    else if (a === "--run-name" && i + 1 < argv.length) runName = argv[++i];
+    else if (a.startsWith("--db=")) dbPath = a.slice(5);
     else if (a === "--db" && i + 1 < argv.length) dbPath = argv[++i];
     else if (a.startsWith("--out=")) outPath = a.slice(6);
     else if (a === "--out" && i + 1 < argv.length) outPath = argv[++i];
@@ -714,23 +734,49 @@ function parseArgs(argv) {
     else if (a.startsWith("--split=")) splitPath = a.slice(8);
     else if (a === "--split" && i + 1 < argv.length) splitPath = argv[++i];
   }
-  return { dbPath, outPath, labelsPath, splitPath };
+  return { realLocal, runName, dbPath, outPath, labelsPath, splitPath };
 }
 
 function runDemoCli(options = {}) {
   const logger = options.logger || console;
-  const dbPath = path.resolve(options.dbPath || path.join(REPO_ROOT, "data", "rehearsal", "synthetic35", "talent.db"));
-  const outPath = path.resolve(
-    options.outPath || path.join(REPO_ROOT, "data", "rehearsal", "synthetic35", "demo", "demo.html")
-  );
-  const labelsPath = path.resolve(
-    options.labelsPath || path.join(REPO_ROOT, "data", "rehearsal", "synthetic35", "labels.csv")
-  );
-  const splitPath = path.resolve(
-    options.splitPath || path.join(REPO_ROOT, "data", "rehearsal", "synthetic35", "split.json")
-  );
+  const realLocal = Boolean(options.realLocal);
+  const runName = (options.runName || "run-1").replace(/[^a-zA-Z0-9._-]+/g, "-");
 
-  if (!isInsideRehearsalDir(dbPath)) {
+  const defaultDb = realLocal
+    ? path.join(REAL_ROOT, "talent-real.db")
+    : path.join(REHEARSAL_ROOT, "synthetic35", "talent.db");
+  const defaultOut = realLocal
+    ? path.join(REAL_ROOT, runName, "demo.html")
+    : path.join(REHEARSAL_ROOT, "synthetic35", "demo", "demo.html");
+  const defaultLabels = realLocal
+    ? path.join(REAL_ROOT, runName, "labels.csv")
+    : path.join(REHEARSAL_ROOT, "synthetic35", "labels.csv");
+  const defaultSplit = realLocal
+    ? path.join(REAL_ROOT, runName, "split.json")
+    : path.join(REHEARSAL_ROOT, "synthetic35", "split.json");
+
+  const dbPath = path.resolve(options.dbPath || defaultDb);
+  const outPath = path.resolve(options.outPath || defaultOut);
+  const labelsPath = path.resolve(options.labelsPath || defaultLabels);
+  const splitPath = path.resolve(options.splitPath || defaultSplit);
+
+  if (realLocal) {
+    if (dbPath === PROD_DB_PATH) {
+      const msg = `Refused: production database "${dbPath}" is never allowed.`;
+      logger.error(msg);
+      return { ok: false, error: msg };
+    }
+    if (!isInsideRealDir(dbPath)) {
+      const msg = `Refused: with --real-local, database path "${dbPath}" must be inside data/real/.`;
+      logger.error(msg);
+      return { ok: false, error: msg };
+    }
+    if (!isInsideRealDir(outPath)) {
+      const msg = `Refused: with --real-local, output path "${outPath}" must be inside data/real/<run-name>/.`;
+      logger.error(msg);
+      return { ok: false, error: msg };
+    }
+  } else if (!isInsideRehearsalDir(dbPath)) {
     const msg = `Refused: database path "${dbPath}" must be inside data/rehearsal/.`;
     logger.error(msg);
     return { ok: false, error: msg };
@@ -743,7 +789,7 @@ function runDemoCli(options = {}) {
   }
 
   const payload = buildDemoPayload({ dbPath, labelsPath, splitPath });
-  const html = renderDemoHtml(payload);
+  const html = renderDemoHtml(payload, { realLocal });
 
   fs.mkdirSync(path.dirname(outPath), { recursive: true });
   fs.writeFileSync(outPath, html, "utf8");
@@ -761,6 +807,7 @@ if (require.main === module) {
 
 module.exports = {
   isInsideRehearsalDir,
+  isInsideRealDir,
   buildDemoPayload,
   renderDemoHtml,
   runDemoCli,
