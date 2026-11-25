@@ -61,6 +61,10 @@ const SECTION_HEADERS = [
     regex: /^(?:licenses\s*(?:&|and)?\s*certifications|professional\s+certifications|certifications\s*(?:&|and)?\s*licenses|certificates|certifications)\b[:\s-]*$/i,
   },
   {
+    name: "Learning",
+    regex: /^(?:currently\s+learning|planning\s+to\s+learn|courses\s+in\s+progress|learning|future\s+learning|to\s+learn|areas\s+of\s+interest|interests|hobbies)\b[:\s-]*$/i,
+  },
+  {
     name: "Summary",
     regex: /^(?:professional\s+summary|executive\s+summary|profile\s+summary|career\s+summary|summary\s+of\s+qualifications|about\s+me|summary|profile)\b[:\s-]*$/i,
   },
@@ -78,6 +82,7 @@ function parseResumeSections(text) {
     Projects: [],
     Education: [],
     Certifications: [],
+    Learning: [],
     Summary: [],
     Other: [],
   };
@@ -172,12 +177,18 @@ function extractExperienceYears(text) {
     /(?:over|more\s+than)\s+(\d{1,2}(?:\.\d+)?)\+?\s*(?:years?|yrs?)(?:\s+(?:of\s+)?experience|\s+working|\s+in)?/gi,
     /(?:having\s+)?(\d{1,2}(?:\.\d+)?)\+?\s*(?:years?|yrs?)\s+(?:of\s+)?(?:hands-on\s+)?experience/gi,
     /(\d{1,2}(?:\.\d+)?)\+?\s*(?:years?|yrs?)\s+(?:in|of)\s+[a-zA-Z0-9\s,.-]+(?:engineering|development|industry|software|cloud|security|management)/gi,
+    // Item 2: recognized role/years, in the field, and on technology patterns
+    /(?:developer|engineer|consultant|manager|analyst|architect|specialist|lead|administrator|director|officer|programmer|practitioner|coder|designer|scientist|tester|qa|devops|admin|support|technician|leader)\s*,\s*(\d{1,2}(?:\.\d+)?)\+?\s*(?:years?|yrs?)\b/gi,
+    /(\d{1,2}(?:\.\d+)?)\+?\s*(?:years?|yrs?)\s+in\s+the\s+field\b/gi,
+    /(\d{1,2}(?:\.\d+)?)\+?\s*(?:years?|yrs?)\s+on\s+[a-zA-Z0-9\s/-]{2,35}/gi,
+    /(?:with|having)\s+(\d{1,2}(?:\.\d+)?)\+?\s*(?:years?|yrs?)\s+in\b/gi,
   ];
 
   let maxYears = null;
 
   for (const pat of patterns) {
     let match;
+    pat.lastIndex = 0;
     while ((match = pat.exec(text)) !== null) {
       // If range like "5 to 8 years", check both
       const num1 = parseFloat(match[1]);
@@ -197,6 +208,90 @@ function extractExperienceYears(text) {
   }
 
   return maxYears;
+}
+
+const MONTHS_LOOKUP = {
+  jan: 1, january: 1, feb: 2, february: 2, mar: 3, march: 3,
+  apr: 4, april: 4, may: 5, jun: 6, june: 6, jul: 7, july: 7,
+  aug: 8, august: 8, sep: 9, sept: 9, september: 9, oct: 10, october: 10,
+  nov: 11, november: 11, dec: 12, december: 12
+};
+
+function parseDateMonths(monthStr, yearStr) {
+  const y = parseInt(yearStr, 10);
+  let m = 6;
+  if (monthStr) {
+    const clean = monthStr.toLowerCase().replace(/[^a-z0-9]/g, "");
+    if (MONTHS_LOOKUP[clean]) {
+      m = MONTHS_LOOKUP[clean];
+    } else {
+      const num = parseInt(clean, 10);
+      if (num >= 1 && num <= 12) m = num;
+    }
+  }
+  return y * 12 + (m - 1);
+}
+
+/**
+ * Computes total experience from employment date ranges when no total is stated.
+ * Merges overlapping or contiguous ranges.
+ */
+function extractExperienceFromDates(text, sections = null) {
+  if (!text || typeof text !== "string") return null;
+
+  let targetText = "";
+  if (sections) {
+    targetText = [sections.Experience, sections.Projects].filter(Boolean).join("\n");
+  }
+  if (!targetText.trim()) {
+    // Fall back to text excluding Education / Academic sections
+    targetText = text.split(/\b(?:education|academic)\b/i)[0] || text;
+  }
+
+  const monthNames = "jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?";
+  const datePart = `(?:(\\b(?:${monthNames})\\b|\\b\\d{1,2}\\/)?\\s*(\\b(?:19|20)\\d{2}\\b))`;
+  const endPart = `(?:(?:(\\b(?:${monthNames})\\b|\\b\\d{1,2}\\/)?\\s*(\\b(?:19|20)\\d{2}\\b))|\\b(present|current|now|till\\s+date|ongoing)\\b)`;
+  const rangeRegex = new RegExp(`${datePart}\\s*(?:-|–|—|to)\\s*${endPart}`, "gi");
+
+  let match;
+  const ranges = [];
+  while ((match = rangeRegex.exec(targetText)) !== null) {
+    const startM = match[1];
+    const startY = match[2];
+    const endM = match[3];
+    const endY = match[4];
+    const isPresent = Boolean(match[5]);
+
+    const startTotal = parseDateMonths(startM, startY);
+    let endTotal;
+    if (isPresent) {
+      endTotal = 2026 * 12 + 10; // Late 2026 reference
+    } else if (endY) {
+      endTotal = parseDateMonths(endM, endY);
+    } else {
+      continue;
+    }
+
+    if (endTotal >= startTotal) {
+      ranges.push({ start: startTotal, end: endTotal + 1 });
+    }
+  }
+
+  if (ranges.length === 0) return null;
+
+  ranges.sort((a, b) => a.start - b.start);
+  const merged = [];
+  for (const range of ranges) {
+    if (!merged.length || range.start > merged[merged.length - 1].end) {
+      merged.push({ start: range.start, end: range.end });
+    } else {
+      merged[merged.length - 1].end = Math.max(merged[merged.length - 1].end, range.end);
+    }
+  }
+
+  const totalMonths = merged.reduce((sum, r) => sum + (r.end - r.start), 0);
+  const totalYears = Math.round((totalMonths / 12) * 10) / 10;
+  return totalYears > 0 ? totalYears : null;
 }
 
 /**
@@ -267,7 +362,20 @@ function extractCandidateProfile(cleanedText, taxonomy = defaultTaxonomy) {
     sections.Projects,
   ].filter(Boolean).join("\n");
 
+  const hasRecognizedSections = Boolean(
+    (sections.Skills && sections.Skills.trim()) ||
+    (sections.Experience && sections.Experience.trim()) ||
+    (sections.Projects && sections.Projects.trim()) ||
+    (sections.Education && sections.Education.trim()) ||
+    (sections.Certifications && sections.Certifications.trim()) ||
+    (sections.Learning && sections.Learning.trim()) ||
+    (sections.Summary && sections.Summary.trim())
+  );
+
   const skillsFoundMap = new Map(); // canonicalName -> { skill, levelOfEvidence, sourceLocation, category }
+  const learningSkillsMap = new Map();
+
+  const LEARNING_PREFIX_REGEX = /(?:currently\s+studying|studying|currently\s+learning|learning|planning\s+to\s+learn|courses?\s+in\s+progress|areas?\s+of\s+interest|interests?|training\s+in|transitioning\s+to)/i;
 
   for (const entry of taxonomy.skills) {
     const isAmbiguous = Boolean(entry.ambiguous);
@@ -276,6 +384,7 @@ function extractCandidateProfile(cleanedText, taxonomy = defaultTaxonomy) {
     let matched = false;
     let inProjectSection = false;
     let matchedLocation = "Skills";
+    let matchedLearning = false;
 
     for (const term of allTerms) {
       if (isAmbiguous) {
@@ -299,6 +408,9 @@ function extractCandidateProfile(cleanedText, taxonomy = defaultTaxonomy) {
           matchedLocation = "Skills";
           break;
         }
+        if (sections.Learning && ambPattern.test(sections.Learning)) {
+          matchedLearning = true;
+        }
       } else {
         // Non-ambiguous skills: case-insensitive word-boundary matching
         const pattern = buildSkillPattern(term);
@@ -320,16 +432,42 @@ function extractCandidateProfile(cleanedText, taxonomy = defaultTaxonomy) {
           matchedLocation = "Skills";
           break;
         }
+
+        // Check if mentioned in Summary
         if (sections.Summary && pattern.test(sections.Summary)) {
-          matched = true;
-          matchedLocation = "Summary";
-          break;
+          // Check if the mention in Summary is qualified as learning/studying
+          const sentences = sections.Summary.split(/[.\n]+/);
+          let inLearningClause = false;
+          for (const s of sentences) {
+            if (pattern.test(s) && LEARNING_PREFIX_REGEX.test(s)) {
+              inLearningClause = true;
+              break;
+            }
+          }
+          if (inLearningClause) {
+            matchedLearning = true;
+          } else {
+            matched = true;
+            matchedLocation = "Summary";
+            break;
+          }
         }
-        // Fallback for unsectioned resumes
-        if (pattern.test(cleanedText)) {
+
+        // Check Header or Other (e.g. 2-column or unusual headings like Technical Proficiencies)
+        if (sections.Header && pattern.test(sections.Header)) {
           matched = true;
           matchedLocation = "Skills";
           break;
+        }
+        if (sections.Other && pattern.test(sections.Other)) {
+          matched = true;
+          matchedLocation = "Skills";
+          break;
+        }
+
+        // Check Learning section
+        if (sections.Learning && pattern.test(sections.Learning)) {
+          matchedLearning = true;
         }
       }
     }
@@ -342,13 +480,41 @@ function extractCandidateProfile(cleanedText, taxonomy = defaultTaxonomy) {
         sourceLocation: matchedLocation,
         category: entry.category,
       });
+    } else if (matchedLearning) {
+      learningSkillsMap.set(entry.name, {
+        skill: entry.name,
+        levelOfEvidence: "learning_only",
+        sourceLocation: "Learning",
+        category: entry.category,
+      });
     }
   }
 
   const skills = Array.from(skillsFoundMap.values());
+  const learningSkills = Array.from(learningSkillsMap.values());
 
-  // Experience: explicit statements only (or summary), largest plausible, else null
-  const experienceYears = extractExperienceYears(cleanedText);
+  // Experience: explicit statements first; fall back to date ranges
+  const statedYears = extractExperienceYears(cleanedText);
+  const datesYears = extractExperienceFromDates(cleanedText, sections);
+
+  let finalExperience = null;
+  let experienceSource = null;
+  let experienceDiscrepancy = null;
+
+  if (statedYears !== null) {
+    finalExperience = statedYears;
+    experienceSource = "stated";
+    if (datesYears !== null && Math.abs(statedYears - datesYears) > 2) {
+      experienceDiscrepancy = {
+        stated: statedYears,
+        fromDates: datesYears,
+        diff: Math.round(Math.abs(statedYears - datesYears) * 10) / 10,
+      };
+    }
+  } else if (datesYears !== null && datesYears > 0) {
+    finalExperience = datesYears;
+    experienceSource = "from dates";
+  }
 
   // Education: degree keywords
   const education = extractEducation(cleanedText);
@@ -358,7 +524,10 @@ function extractCandidateProfile(cleanedText, taxonomy = defaultTaxonomy) {
 
   return {
     skills,
-    experience: experienceYears,
+    learningSkills,
+    experience: finalExperience,
+    experienceSource,
+    experienceDiscrepancy,
     education,
     certifications,
   };
@@ -368,6 +537,8 @@ module.exports = {
   extractCandidateProfile,
   parseResumeSections,
   extractExperienceYears,
+  extractExperienceFromDates,
   extractEducation,
   extractCertifications,
 };
+

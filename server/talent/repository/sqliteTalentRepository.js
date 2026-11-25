@@ -754,12 +754,20 @@ class SqliteTalentRepository extends ITalentRepository {
     return rowToResume(row);
   }
 
-  listResumes({ status, limit } = {}) {
+  listResumes({ status, limit, candidateId } = {}) {
     let sql = "SELECT * FROM resumes";
+    const conditions = [];
     const params = [];
     if (status) {
-      sql += " WHERE processing_status = ?";
+      conditions.push("processing_status = ?");
       params.push(status);
+    }
+    if (candidateId) {
+      conditions.push("candidate_id = ?");
+      params.push(candidateId);
+    }
+    if (conditions.length > 0) {
+      sql += " WHERE " + conditions.join(" AND ");
     }
     sql += " ORDER BY created_at ASC";
     if (typeof limit === "number" && limit > 0) {

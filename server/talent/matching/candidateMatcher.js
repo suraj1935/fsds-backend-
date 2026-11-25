@@ -124,8 +124,17 @@ function scoreCandidateMatch({
       experienceStatus = "below";
       // Partial credit that shrinks with the gap
       experienceScore = Math.max(0, Math.round((statedExp / minExp) * 100));
-      concerns.push(`Below minimum experience (stated ${statedExp}, needs ${minExp})`);
+      const expSourceStr = (candidateProfile && (candidateProfile.experienceSource === "from dates" || candidateProfile.profileJson?.experienceSource === "from dates"))
+        ? `${statedExp} from dates`
+        : `stated ${statedExp}`;
+      concerns.push(`Below minimum experience (${expSourceStr}, needs ${minExp})`);
     }
+  }
+
+  // Experience discrepancy concern (> 2 years difference between stated and date ranges)
+  const expDisc = candidateProfile && (candidateProfile.experienceDiscrepancy || candidateProfile.profileJson?.experienceDiscrepancy);
+  if (expDisc) {
+    concerns.push(`Experience discrepancy: stated ${expDisc.stated} years, but date ranges total ${expDisc.fromDates} years`);
   }
 
   // Text similarity score (scaled 0-100)
@@ -134,6 +143,28 @@ function scoreCandidateMatch({
   // Additional concerns
   if (missingMust.length > 0) {
     concerns.push(`Missing must-have: ${missingMust.join(", ")}`);
+  }
+
+  // Check for learning-only skills
+  const learningSkills = candidateProfile && (candidateProfile.learningSkills || candidateProfile.profileJson?.learningSkills);
+  if (Array.isArray(learningSkills) && learningSkills.length > 0) {
+    const lNames = learningSkills.map((s) => s.skill).join(", ");
+    concerns.push(`Skills in learning/study sections only (not counted): ${lNames}`);
+  }
+
+  // High skill count concern (does not affect score)
+  if (candidateSkillNames.length > 40) {
+    concerns.push(`Unusually high skill count: ${candidateSkillNames.length} skills detected (>40 threshold), potential keyword stuffing`);
+  } else if (candidateSkills.length >= 15) {
+    const nonProjectCount = candidateSkills.filter((s) => s.levelOfEvidence !== "shown_in_project").length;
+    const nonProjectRatio = nonProjectCount / candidateSkills.length;
+    if (nonProjectRatio >= 0.8) {
+      concerns.push(
+        `High skill count with low evidence: ${nonProjectCount} of ${candidateSkills.length} skills (${Math.round(
+          nonProjectRatio * 100
+        )}%) appear only in skills list with no project evidence`
+      );
+    }
   }
 
   // Check for ambiguous skills like Spring Framework

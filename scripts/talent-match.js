@@ -189,7 +189,7 @@ async function runMatchCli(options = {}) {
       const skills = repo.listCandidateSkills(cand.id);
       candidateSkillsMap.set(cand.id, skills);
 
-      const resumes = repo.listResumes({ candidateId: cand.id });
+      const resumes = repo.listResumesByCandidateId(cand.id);
       if (resumes.length > 0) {
         const latestResume = resumes[0];
         cand.resumeStatus = latestResume.processingStatus;
@@ -199,8 +199,9 @@ async function runMatchCli(options = {}) {
           candidateProfilesMap.set(cand.id, prof.profileJson);
         }
 
-        if (latestResume.cleanedText) {
-          const sections = parseResumeSections(latestResume.cleanedText);
+        const resumeText = latestResume.extractedText || latestResume.cleanedText || "";
+        if (resumeText) {
+          const sections = parseResumeSections(resumeText);
           resumeSectionsMap.set(cand.id, sections);
         }
       }

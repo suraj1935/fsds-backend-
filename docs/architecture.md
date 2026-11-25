@@ -719,6 +719,26 @@ Profile extraction (`server/talent/extraction/profileExtractor.js`) is strictly 
   - Provably marked with `rehearsal_only: true`, `rehearsal_warning`, and explanatory note preventing real-world ranking use when trained on rehearsal data.
   - Computable without machine learning libraries using standard arithmetic:
     $$\text{prediction} = \text{intercept} + \sum_{i} (\text{coef}_i \times \text{feature}_i)$$
+  - **Model Isolation (Step 8g)**: Model training outputs `model-1.json` strictly to the run's `--out` directory by default. Promotion to `ml/models/model-1.json` requires an explicit `--publish-model` flag, and warns prominently if the training data path contains "rehearsal" or "synthetic" to prevent accidental promotion.
+
+### Step 8g Refinements: Extractor & Matcher Robustness
+1. **Unstated Experience Neutrality**:
+   - Fixed repository `listResumes({ candidateId })` filtering: previously returned all resumes in the database, causing unstated candidate profiles to fall back to the first loaded resume (`resume-01` with experience 5).
+   - When experience is unstated and date ranges are absent, `experienceScore = null` (neutral), rescaling weights without penalizing candidates.
+2. **Extended Stated Years Formats**:
+   - Extractor handles variations including `<Role>, N years`, `N years in the field`, `N+ years on <Tech>`, and `with N years in <Domain>`, while preserving all prior patterns.
+3. **Date-Based Experience & Interval Merging**:
+   - When no total years is stated, extracts employment date ranges (month and year, "Present" allowed) from experience sections.
+   - Merges contiguous and overlapping intervals inclusive of discrete calendar months.
+   - Sets `experienceSource: "from dates"`.
+   - If stated experience and date ranges differ by $> 2$ years, the stated value is preserved for scoring while surfacing an explanatory concern (`Experience discrepancy: stated X years, but date ranges total Y years`).
+4. **Section Awareness & Learning Isolation**:
+   - Headings such as `Currently Learning`, `Planning to learn`, `Courses in progress`, and `Interests` isolate skills into `learningSkills` (`levelOfEvidence: "learning_only"`).
+   - Skills appearing only under learning sections are excluded from active `skills`, preventing them from satisfying must-have job requirements, and surface an informational concern (`Skills in learning/study sections only (not counted): ...`).
+5. **High Skill Count & Evidence Auditing**:
+   - Detects keyword stuffing when $> 40$ skills are detected (`Unusually high skill count: ... (>40 threshold), potential keyword stuffing`).
+   - Audits low evidence when $\ge 15$ skills are detected and $\ge 80\%$ appear in the skills list only with no project or employment evidence.
+   - Both concerns are surfaced purely for recruiter review with zero algorithmic score alteration.
 
 ---
 

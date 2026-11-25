@@ -512,10 +512,13 @@ class InMemoryTalentRepository extends ITalentRepository {
     return null;
   }
 
-  listResumes({ status, limit } = {}) {
+  listResumes({ status, limit, candidateId } = {}) {
     let items = Array.from(this.resumes.values());
     if (status) {
       items = items.filter((r) => r.processingStatus === status);
+    }
+    if (candidateId) {
+      items = items.filter((r) => r.candidateId === candidateId);
     }
     items.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
     if (typeof limit === "number" && limit > 0) {

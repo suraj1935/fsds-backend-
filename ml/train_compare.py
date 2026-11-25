@@ -56,8 +56,8 @@ def print_rehearsal_banner(is_rehearsal):
         )
 
 
-def run_model_comparison(data_path, out_dir, seed=42, is_final=False, confirm_test=False):
-    is_rehearsal = "rehearsal" in data_path.lower()
+def run_model_comparison(data_path, out_dir, seed=42, is_final=False, confirm_test=False, publish_model=False):
+    is_rehearsal = "rehearsal" in data_path.lower() or "synthetic" in data_path.lower()
     print_rehearsal_banner(is_rehearsal)
 
     if not os.path.exists(data_path):
@@ -369,7 +369,7 @@ def run_model_comparison(data_path, out_dir, seed=42, is_final=False, confirm_te
         full_rf = RandomForestRegressor(n_estimators=100, max_depth=4, min_samples_leaf=5, random_state=seed).fit(X_dev, y_dev)
         rf_feature_importances[fset_name] = dict(zip(feat_cols, full_rf.feature_importances_))
 
-        # Export ml/models/model-1.json (trained with experience group)
+        # Export model-1.json (trained with experience group)
         if with_exp:
             model_1_payload = {
                 "rehearsal_only": bool(is_rehearsal),
@@ -387,10 +387,23 @@ def run_model_comparison(data_path, out_dir, seed=42, is_final=False, confirm_te
                 "arithmetic_rule": "prediction = intercept + sum(coef[i] * feature[i])",
                 "created_at": datetime.now(timezone.utc).isoformat(),
             }
-            model_1_path = os.path.join(models_dir, "model-1.json")
-            with open(model_1_path, "w", encoding="utf-8") as f:
+            # Save into the run output directory
+            out_model_path = os.path.join(out_dir, "model-1.json")
+            with open(out_model_path, "w", encoding="utf-8") as f:
                 json.dump(model_1_payload, f, indent=2)
-            print(f"Exported linear model definition to: {model_1_path}")
+            print(f"Exported linear model definition to run directory: {out_model_path}")
+
+            # Only copy to ml/models/model-1.json if --publish-model is explicitly requested
+            if publish_model:
+                if is_rehearsal:
+                    print("\n" + "*" * 80)
+                    print("  PROMINENT WARNING: PUBLISHING REHEARSAL / SYNTHETIC MODEL TO PRODUCTION!")
+                    print("  This model was trained on REHEARSAL data and must NOT be used for real candidate ranking.")
+                    print("*" * 80 + "\n")
+                prod_model_path = os.path.join(models_dir, "model-1.json")
+                with open(prod_model_path, "w", encoding="utf-8") as f:
+                    json.dump(model_1_payload, f, indent=2)
+                print(f"Published linear model definition to: {prod_model_path}")
 
     # Write results.csv
     results_df = pd.DataFrame(all_results)
@@ -505,6 +518,7 @@ def main():
     parser.add_argument("--seed", type=int, default=42, help="Random seed (default 42)")
     parser.add_argument("--final", action="store_true", help="Evaluate final model on test set")
     parser.add_argument("--confirm-test", action="store_true", help="Confirmation flag required for test set run")
+    parser.add_argument("--publish-model", action="store_true", help="Explicitly publish model-1.json to ml/models/model-1.json")
 
     args = parser.parse_args()
     run_model_comparison(
@@ -513,6 +527,7 @@ def main():
         seed=args.seed,
         is_final=args.final,
         confirm_test=args.confirm_test,
+        publish_model=args.publish_model,
     )
 
 
