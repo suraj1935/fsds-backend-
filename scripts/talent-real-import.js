@@ -53,15 +53,18 @@ async function precheckRealResumes(sourceDir) {
       if (ext === ".txt") {
         text = fs.readFileSync(filePath, "utf8");
       } else if (ext === ".pdf" || ext === ".docx" || ext === ".doc") {
-        const format = ext.slice(1);
         const mimeType =
           ext === ".pdf"
             ? "application/pdf"
             : ext === ".docx"
             ? "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
             : "application/msword";
-        const res = await queue.enqueue({ filePath, mimeType, detectedFormat: format });
-        text = res && res.rawText ? res.rawText : "";
+        const res = await queue.runTask({
+          filePath,
+          mimeType,
+          originalName: path.basename(filePath),
+        });
+        text = res && res.text ? res.text : "";
       }
     } catch {
       text = "";
@@ -141,13 +144,16 @@ async function runRealImportCli(options = {}) {
     return { ok: true, dryRun: true, precheck: check };
   }
 
-  const importRes = await runImportLocal({
-    dir,
-    dbPath,
-    managedDir,
-    yes: true,
-    logger,
-  });
+  const importRes = await runImportLocal(
+    {
+      folder: dir,
+      dbPath,
+      managedDir,
+      commit: true,
+      createDb: true,
+    },
+    { logger }
+  );
   return { ok: true, dryRun: false, precheck: check, importRes };
 }
 
