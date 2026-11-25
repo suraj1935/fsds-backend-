@@ -378,14 +378,14 @@ async function runLlmEvalCli(options = {}) {
     return { ok: false, error: msg };
   }
 
-  const modelsStr = options.modelsArg || process.env.LLM_MODEL || "";
+  const modelsStr = options.modelsArg || process.env.TALENT_LLM_MODEL || "";
   const models = modelsStr
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean);
 
   if (models.length === 0) {
-    const msg = "Error: no model specified. Set LLM_MODEL or pass --models=a,b,c.";
+    const msg = "Error: no model specified. Set TALENT_LLM_MODEL or pass --models=a,b,c.";
     logger.error(msg);
     return { ok: false, error: msg };
   }

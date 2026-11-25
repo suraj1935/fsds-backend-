@@ -14,8 +14,8 @@ function sleep(ms) {
 }
 
 function createLlmClient(options = {}) {
-  const baseUrlRaw = options.baseUrl ?? process.env.LLM_BASE_URL ?? "";
-  const apiKey = options.apiKey ?? process.env.LLM_API_KEY ?? "";
+  const baseUrlRaw = options.baseUrl ?? process.env.TALENT_LLM_BASE_URL ?? "";
+  const apiKey = options.apiKey ?? process.env.TALENT_LLM_API_KEY ?? "";
   const fetchImpl = options.fetchImpl || globalThis.fetch;
   const timeoutMs = typeof options.timeoutMs === "number" ? options.timeoutMs : 120000;
   const maxRetries = typeof options.maxRetries === "number" ? options.maxRetries : 3;
@@ -102,7 +102,7 @@ function createLlmClient(options = {}) {
 
   async function listModels() {
     if (!baseUrl) {
-      throw new Error("LLM_BASE_URL is not set.");
+      throw new Error("TALENT_LLM_BASE_URL is not set.");
     }
     const headers = { "Content-Type": "application/json" };
     if (apiKey) {
@@ -122,7 +122,7 @@ function createLlmClient(options = {}) {
 
   async function chatCompletions({ model, messages, responseFormat = null, maxTokens = null, extraBody = null }) {
     if (!baseUrl) {
-      throw new Error("LLM_BASE_URL is not set.");
+      throw new Error("TALENT_LLM_BASE_URL is not set.");
     }
     if (!model) {
       throw new Error("LLM model is not specified.");

@@ -228,3 +228,45 @@ test("LLM AI - Client retries on 429/5xx and never leaks API key in logs or erro
   assert.equal(logs.some((l) => l.includes(secretKey)), false, "API key must never appear in logs");
   assert.equal(scrubSecret(`Error with ${secretKey}`, secretKey).includes(secretKey), false);
 });
+
+test("LLM AI - Talent code never reads LLM_API_KEY, LLM_BASE_URL, or LLM_MODEL", async () => {
+  const aiFiles = [
+    ...fs.readdirSync(path.join(REPO_ROOT, "server/talent/ai")).map((f) => path.join(REPO_ROOT, "server/talent/ai", f)),
+    path.join(REPO_ROOT, "scripts/talent-llm-eval.js"),
+  ];
+  for (const filePath of aiFiles) {
+    const src = fs.readFileSync(filePath, "utf8");
+    assert.equal(/(?<![A-Z_])LLM_(?:API_KEY|BASE_URL|MODEL)\b/.test(src), false, `${filePath} must not reference LLM_*`);
+  }
+
+  const prevLlmKey = process.env.LLM_API_KEY;
+  const prevTalentKey = process.env.TALENT_LLM_API_KEY;
+  const prevTalentUrl = process.env.TALENT_LLM_BASE_URL;
+  let capturedAuth = null;
+
+  try {
+    process.env.LLM_API_KEY = "website-only-key-must-be-ignored";
+    delete process.env.TALENT_LLM_API_KEY;
+    process.env.TALENT_LLM_BASE_URL = "https://example.invalid/v1";
+
+    const client = createLlmClient({
+      fetchImpl: async (_url, init) => {
+        capturedAuth = init && init.headers ? init.headers.Authorization || null : null;
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ data: [{ id: "m1" }] }),
+        };
+      },
+    });
+    await client.listModels();
+    assert.equal(capturedAuth, null, "Client must not fall back to LLM_API_KEY");
+  } finally {
+    if (prevLlmKey === undefined) delete process.env.LLM_API_KEY;
+    else process.env.LLM_API_KEY = prevLlmKey;
+    if (prevTalentKey === undefined) delete process.env.TALENT_LLM_API_KEY;
+    else process.env.TALENT_LLM_API_KEY = prevTalentKey;
+    if (prevTalentUrl === undefined) delete process.env.TALENT_LLM_BASE_URL;
+    else process.env.TALENT_LLM_BASE_URL = prevTalentUrl;
+  }
+});
