@@ -229,6 +229,30 @@
     .orole{grid-template-columns:1fr}.oact{justify-content:flex-start}
     .f2{grid-template-columns:1fr}
   }
+  /* Reorganised admin shell */
+  .acct{position:relative;display:none}
+  .acct>button{background:var(--soft);border:1px solid var(--line);border-radius:999px;padding:6px 14px;font:inherit;font-size:.85rem;color:var(--ink);cursor:pointer}
+  .acct .menu{position:absolute;right:0;top:calc(100% + 6px);min-width:220px;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:12px;z-index:30}
+  .acct .menu p{margin:0 0 4px;font-size:.85rem;word-break:break-all}
+  .acct .menu .role{display:inline-block;background:var(--impact-soft);color:var(--impact-d);border-radius:999px;padding:1px 10px;font-size:.78rem;font-weight:700;text-transform:capitalize;margin-bottom:10px}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin-top:12px}
+  .card{border:1px solid var(--line);border-radius:16px;padding:16px;background:#fff}
+  .card h3{margin:0 0 6px}.card p{margin:8px 0 0;font-size:.92rem}
+  .badge{display:inline-block;background:var(--soft);border:1px solid var(--line);border-radius:999px;padding:1px 10px;font-size:.78rem;font-weight:700;color:var(--muted)}
+  .muted{color:var(--muted);font-size:.9rem}
+  .inline{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin:12px 0}
+  .inline .f{margin:0;min-width:200px;flex:1}
+  .trow{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+  .trow .who{flex:1;min-width:220px;word-break:break-all}.trow .who small{display:block;color:var(--muted)}
+  .trow select{width:auto}
+  .tag{display:inline-block;border-radius:999px;padding:1px 10px;font-size:.78rem;font-weight:700;background:var(--soft);color:var(--muted)}
+  .tag.on{background:var(--tech-soft);color:var(--tech-d)}
+  .ro #list select,.ro #list textarea,.ro #olist button,.ro #addRole{pointer-events:none;opacity:.45}
+  .ro #addRole{display:none}
+  .gate-sso{display:grid;gap:10px;margin:14px 0}
+  .gate-sso .btn{justify-content:center}
+  .sysrow{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-top:1px solid var(--line)}
+  .sysrow:first-child{border-top:0}
 </style>
 </head>
 <body>
@@ -237,8 +261,8 @@
   <form class="gate-card" id="gform">
     <img src="https://ml-media-center.s3.amazonaws.com/3a040b3a-f5d3-403d-8f74-27643c12017d/259713ce-4a01-11f1-93f2-7a5a47f120b9/FSDS-logo.png" alt="FSDS" />
     <h1>Admin panel</h1>
-    <p>For the FSDS owner. Enter your access key to see leads and manage job openings.</p>
-    <input id="gkey" type="password" placeholder="Access key" autocomplete="current-password" aria-label="Access key" />
+    <p>For the FSDS owner. Paste your admin key (the ADMIN_KEY value from the server settings) to see leads and manage job openings.</p>
+    <input id="gkey" type="password" placeholder="Paste admin key here" name="fsds-admin-key-field" autocomplete="new-password" aria-label="Admin key" autofocus />
     <button class="btn btn-primary" type="submit">Open dashboard</button>
     <p class="err" id="gerr" role="alert"></p>
     <button class="link" type="button" id="demo">Preview with sample data</button>
@@ -248,11 +272,12 @@
 <div id="app" style="display:none">
   <header class="top"><div class="wrap">
     <img src="https://ml-media-center.s3.amazonaws.com/3a040b3a-f5d3-403d-8f74-27643c12017d/259713ce-4a01-11f1-93f2-7a5a47f120b9/FSDS-logo.png" alt="" />
-    <h1>Admin <small>Leads and job openings</small></h1>
-    <nav class="views" aria-label="Sections"><button class="vw on" type="button" data-view="leads">Leads</button><button class="vw" type="button" data-view="openings">Job openings <em id="c-open">0</em></button></nav>
+    <h1>Admin <small>Leads, careers and talent</small></h1>
+    <nav class="views" aria-label="Sections"><button class="vw on" type="button" data-view="leads">Leads</button><button class="vw" type="button" data-view="openings">Careers <em id="c-open">0</em></button><button class="vw" type="button" data-view="talent">Talent</button><button class="vw" type="button" data-view="integrations">Integrations</button><button class="vw" type="button" data-view="settings">Settings</button></nav>
     <span class="sp"></span>
     <button class="btn btn-ghost btn-sm hide-s" id="csv" type="button">Export CSV</button>
     <button class="btn btn-ghost btn-sm" id="refresh" type="button">Refresh</button>
+    <span id="acct" class="acct"></span>
     <button class="btn btn-primary btn-sm" id="out" type="button">Sign out</button>
   </div></header>
   <main><div class="wrap" id="viewLeads">
@@ -299,6 +324,41 @@
     <p class="err" id="operr" role="alert"></p>
     <div id="olist"></div>
     <div class="empty" id="oempty"><h3>No roles yet.</h3><p>Add your first opening. It appears on the careers page straight away.</p></div>
+  </div>
+  <div class="wrap" id="viewTalent" style="display:none"></div>
+  <div class="wrap" id="viewIntegrations" style="display:none">
+    <div class="panel"><h2>Integrations</h2>
+      <p>Connect job boards so roles and applicants flow in one place. Nothing is connected yet.</p>
+      <div class="cards">
+        <div class="card" id="int-linkedin"><h3>LinkedIn</h3><span class="badge">Not connected</span><p>Connecting LinkedIn needs approval from LinkedIn.</p></div>
+        <div class="card" id="int-naukri"><h3>Naukri</h3><span class="badge">Not connected</span><p>Connecting Naukri needs approval from Naukri.</p></div>
+        <div class="card" id="int-indeed"><h3>Indeed</h3><span class="badge">Not connected</span><p>Connecting Indeed needs approval from Indeed.</p></div>
+      </div>
+    </div>
+  </div>
+  <div class="wrap" id="viewSettings" style="display:none">
+    <p class="err" id="seterr" role="alert"></p>
+    <div class="panel"><h2>System status</h2><p class="muted">Read only. Shows on or off, never a secret.</p><div id="sysStatus"></div></div>
+    <div class="panel" id="panelUsers"><h2>Users and access</h2>
+      <p class="muted" id="usersNote"></p>
+      <form id="userForm" class="inline" novalidate>
+        <label class="f">Email<input id="u-email" type="email" maxlength="254" placeholder="person@company.com" autocomplete="off" /></label>
+        <label class="f">Role<select id="u-role"><option value="viewer">Viewer</option><option value="recruiter">Recruiter</option><option value="owner">Owner</option></select></label>
+        <button class="btn btn-primary btn-sm" type="submit">Add person</button>
+      </form>
+      <div id="userList"></div>
+    </div>
+    <div class="panel" id="panelDomains"><h2>Allowed domains</h2>
+      <p class="muted">People with a work account on one of these company domains can sign in without being added one by one. Personal Gmail addresses never qualify.</p>
+      <form id="domainForm" class="inline" novalidate>
+        <label class="f">Domain<input id="d-domain" maxlength="253" placeholder="company.com" autocomplete="off" /></label>
+        <label class="f">Default role<select id="d-role"><option value="viewer">Viewer</option><option value="recruiter">Recruiter</option></select></label>
+        <button class="btn btn-primary btn-sm" type="submit">Add domain</button>
+      </form>
+      <div id="domainList"></div>
+    </div>
+    <div class="panel" id="panelAi"><h2>AI settings</h2><div id="aiSettingsSlot"></div></div>
+    <div class="panel" id="panelAudit"><h2>Recent activity</h2><p class="muted">Read only. Shows who did what, never personal details.</p><div id="auditList"></div></div>
   </div>
 </main>
 </div>
@@ -360,24 +420,39 @@
   }
 
   function api(path,opt){
-    opt=opt||{};opt.headers=Object.assign({Authorization:'Bearer '+sessionStorage.getItem(KEY)},opt.headers||{});
+    opt=opt||{};var k=sessionStorage.getItem(KEY),h={},S=window.AdminSession;
+    if(k)h.Authorization='Bearer '+k;
+    if(S&&S.mode==='session'&&S.csrf&&opt.method&&opt.method!=='GET')h['X-CSRF-Token']=S.csrf;
+    opt.headers=Object.assign(h,opt.headers||{});
     return fetch(path,opt);
+  }
+  var REJECTED='Key rejected. Sign in again.';
+  // The server refused the stored key (or the session ended): forget it and say so once, clearly.
+  function rejectKey(){
+    var session=window.AdminSession&&window.AdminSession.mode==='session';
+    sessionStorage.removeItem(KEY);try{sessionStorage.removeItem('fsds_talent_admin_key')}catch(e){}
+    sample=false;leads=[];openings=[];show(true);
+    $('gerr').textContent=session?'Your session has ended. Sign in again.':REJECTED;
   }
   function show(gate){$('gate').style.display=gate?'grid':'none';$('app').style.display=gate?'none':'block'}
 
   function loadLeads(){
     $('refresh').disabled=true;
     if(sample){leads=sampleData();$('sample').style.display='block';render();$('refresh').disabled=false;return Promise.resolve()}
-    return api('/api/admin/leads').then(function(r){
-      if(r.status===401||r.status===404){sessionStorage.removeItem(KEY);show(true);$('gerr').textContent=r.status===404?'The dashboard is switched off on this server. Set ADMIN_KEY in .env.':'Wrong access key.';throw 0}
-      if(!r.ok)throw new Error('load');return r.json()})
+    $('loaderr').textContent='';
+    return api('/api/admin/leads').catch(function(){throw 'net'}).then(function(r){
+      if(r.status===401){rejectKey();throw 0}
+      if(r.status===404){sessionStorage.removeItem(KEY);show(true);$('gerr').textContent='The admin panel is switched off on this server (ADMIN_KEY is not set).';throw 0}
+      if(r.status===429){$('loaderr').textContent='Too many attempts. Wait a few minutes.';throw 0}
+      if(!r.ok){$('loaderr').textContent='The server could not load the leads (error '+r.status+').';throw 0}
+      return r.json()})
     .then(function(j){leads=j.leads||[];$('sample').style.display='none';render()})
-    .catch(function(e){if(e!==0)$('loaderr').textContent='Could not load leads. Check the server and try Refresh.'})
+    .catch(function(e){if(e!==0)$('loaderr').textContent=e==='net'?'Cannot reach the server.':'Could not display the leads.'})
     .then(function(){$('refresh').disabled=false});
   }
 
 
-  function load(){return loadLeads().then(function(){return loadOpenings()}).then(function(){renderOpenings()})}
+  function load(){return loadLeads().then(function(){if(!sample&&!sessionStorage.getItem(KEY))return;return loadOpenings().then(function(){renderOpenings()})})}
 
   function ago(iso){
     var m=Math.round((Date.now()-new Date(iso))/6e4);
@@ -448,23 +523,23 @@
     var rows=[['Received','Type','Source','Name','Contact','Email','Phone','Role or requirement','Experience','Status','Note']].concat(filtered().map(function(l){return [l.receivedAt,LABEL[l.topic]||l.topic,l.source,l.name,l.contact,l.email,l.phone,l.query,l.experience,l.status,l.note]}));
     var txt=rows.map(function(r){return r.map(function(c){var v=String(c==null?'':c);if(/^[=+\-@\t\r]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'}).join(',')}).join('\r\n');
     var a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+txt],{type:'text/csv'}));a.download='fsds-leads-'+new Date().toISOString().slice(0,10)+'.csv';document.body.appendChild(a);a.click();a.remove()});
-  $('gform').addEventListener('submit',function(e){e.preventDefault();var k=$('gkey').value.trim();if(!k)return;sessionStorage.setItem(KEY,k);sample=false;$('gerr').textContent='';show(false);load()});
+  $('gform').addEventListener('submit',function(e){e.preventDefault();var k=$('gkey').value.trim().replace(/^["']|["']$/g,'');if(!k)return;if(k.length<20){$('gerr').textContent='That is only '+k.length+' characters. The admin key is much longer (64 characters if generated). The browser may have filled in a saved password. Clear the box and paste the key again.';$('gkey').value='';return}sessionStorage.setItem(KEY,k);sample=false;$('gerr').textContent='';show(false);load()});
   $('demo').addEventListener('click',function(){sample=true;show(false);load()});
 
   /* ================= Job openings ================= */
   var openings=[],opts={types:['','Full time','Contract','Contract to hire','Part time','Internship'],modes:['','Onsite','Hybrid','Remote'],categories:['salesforce','marketing','data-ai','security','erp','other']},view='leads',editing=null,pendingDel=null;
   var CAT={salesforce:'Salesforce',marketing:'Marketing Cloud','data-ai':'Data and AI',security:'Cybersecurity',erp:'ERP and CRM',other:'Other'};
   function toast(t){var el=$('toast');el.textContent=t;el.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(function(){el.classList.remove('show')},2600)}
-  function jerr(r){return r.json().catch(function(){return {}}).then(function(j){throw new Error(j.error||'Something went wrong.')})}
+  function jerr(r){if(r.status===401){rejectKey();throw new Error(REJECTED)}return r.json().catch(function(){return {}}).then(function(j){throw new Error(j.error||'Something went wrong.')})}
   function sampleOpenings(){return [
     {id:'s-o1',title:'Salesforce Vlocity Developer / Lead Developer',summary:'Hands-on Vlocity and OmniStudio work.',experience:'5+ years',locations:['Bangalore','Hyderabad'],type:'',workMode:'',skills:['Vlocity','OmniStudio'],category:'salesforce',status:'open',keywords:[]},
     {id:'s-o2',title:'Lead Salesforce Developer with Pardot',summary:'Sales, Service and Experience Cloud with Pardot.',experience:'4+ years Pardot',locations:['Bangalore'],type:'Contract to hire',workMode:'',skills:['Apex','Pardot (MCAE)'],category:'salesforce',status:'open',keywords:[]},
     {id:'s-o3',title:'Data Engineer',summary:'Sample role that is closed.',experience:'3 years',locations:['Pune'],type:'Full time',workMode:'Hybrid',skills:['Python','SQL'],category:'data-ai',status:'closed',keywords:[]}]}
   function loadOpenings(){
     if(sample){openings=sampleOpenings();$('sample2').style.display='block';renderOpenings();return Promise.resolve()}
-    return api('/api/admin/openings').then(function(r){if(!r.ok)throw new Error('load');return r.json()})
+    return api('/api/admin/openings').then(function(r){if(r.status===401){rejectKey();throw new Error('rejected')}if(!r.ok)throw new Error('load');return r.json()})
       .then(function(j){openings=j.openings||[];if(j.options)opts=j.options;$('sample2').style.display='none';renderOpenings()})
-      .catch(function(){$('operr').textContent='Could not load the job openings. Check the server and try Refresh.'});
+      .catch(function(e){if(e&&e.message==='rejected')return;$('operr').textContent='Could not load the job openings. Check the server and try Refresh.'});
   }
   function appsFor(o){return leads.filter(function(l){return isJob(l)&&String(l.query).trim().toLowerCase()===o.title.trim().toLowerCase()}).length}
   function renderOpenings(){
@@ -544,8 +619,13 @@
     $('viewLeads').style.display=view==='leads'?'':'none';$('viewOpenings').style.display=view==='openings'?'':'none';
     $('csv').style.display=view==='leads'?'':'none'})});
 
+  window.AdminLeads={start:function(){sample=false;show(false);load()},reject:rejectKey};
   if(sessionStorage.getItem(KEY)){show(false);load()}else show(true);
 })();
 </script>
+<script src="/admin/talent-escape.js"></script>
+<script src="/admin/talent-ui.js"></script>
+<script src="/admin/admin-settings.js"></script>
+<script src="/admin/admin-shell.js"></script>
 </body>
 </html>

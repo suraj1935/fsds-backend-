@@ -9,6 +9,9 @@ const multer = require("multer");
 const { createStore } = require("./storage");
 const { loadContent } = require("./content");
 const openings = require("./openings");
+const { smtpErrorInfo, smtpHint } = require("./diagnostics");
+const { normalizeKey, adminFailMax, devAuthNote } = require("./keys");
+const { createTalentAdminRouter } = require("./talent/api/talentAdminRouter");
 
 const publicDir = path.join(__dirname, "..", "public");
 const { check } = require(path.join(publicDir, "validate.js"));
@@ -47,7 +50,7 @@ function fileLooksValid(f) {
  * Build the Express app. Everything outside world-facing is injected so it can be tested:
  *   config, mailer ({ send(mailOptions) } or null), validateLead, leadsDir, retryDelaysMs
  */
-function createApp({ config, mailer, validateLead, leadsDir, store: givenStore, content: givenContent, ask = null, retryDelaysMs = [30_000, 120_000, 600_000], talentIntake = null }) {
+function createApp({ config, mailer, validateLead, leadsDir, store: givenStore, content: givenContent, ask = null, retryDelaysMs = [30_000, 120_000, 600_000], talentIntake = null, talentAdmin = null, adminSessions = null }) {
   const store = givenStore || createStore({ type: config.STORAGE || "file", dir: leadsDir });
   const content = givenContent || loadContent(path.join(__dirname, "..", "data"));
   const askEnabled = !!(ask && ask.enabled);
@@ -118,7 +121,13 @@ function createApp({ config, mailer, validateLead, leadsDir, store: givenStore, 
 
   // The website itself: the same server sends the pages, so the chatbot needs no extra address.
   app.get(["/leads", "/leads.html", "/admin"], (req, res) => res.set("X-Robots-Tag", "noindex, nofollow").sendFile(path.join(__dirname, "..", "site", "leads.html")));
+  app.get("/admin/talent-escape.js", (req, res) => res.type("application/javascript").set("Cache-Control", "no-store").sendFile(path.join(publicDir, "talent-escape.js")));
+  app.get("/admin/talent-ui.js", (req, res) => res.type("application/javascript").set("Cache-Control", "no-store").sendFile(path.join(publicDir, "talent-ui.js")));
+  for (const f of ["admin-shell.js", "admin-settings.js"]) {
+    app.get("/admin/" + f, (req, res) => res.type("application/javascript").set("Cache-Control", "no-store").sendFile(path.join(publicDir, f)));
+  }
   app.get("/careers", (req, res) => res.sendFile(path.join(__dirname, "..", "site", "careers.html")));
+  app.get("/privacy", (req, res) => res.sendFile(path.join(__dirname, "..", "site", "privacy.html")));
   app.use(express.static(path.join(__dirname, "..", "site"), { index: "index.html", maxAge: "5m" }));
 
   // A browser form post does not need CORS permission to arrive, so refuse unknown sites here too.
@@ -168,7 +177,8 @@ function createApp({ config, mailer, validateLead, leadsDir, store: givenStore, 
       rec.emailError = clip(e && e.message, 200);
       if (rec.emailAttempts >= MAX_EMAIL_ATTEMPTS) {
         rec.emailStatus = "failed";
-        console.error(JSON.stringify({ evt: "email_failed", id, attempts: rec.emailAttempts }));
+        const info = smtpErrorInfo(e);
+        console.error(JSON.stringify({ evt: "email_failed", id, attempts: rec.emailAttempts, code: info.code, category: info.category, check: smtpHint(info.category) }));
       } else {
         const t = setTimeout(() => { timers.delete(t); deliver(id); }, retryDelaysMs[rec.emailAttempts - 1] ?? 600_000);
         if (t.unref) t.unref();
@@ -336,16 +346,48 @@ function createApp({ config, mailer, validateLead, leadsDir, store: givenStore, 
   app.post("/api/apply", hourly, burst, handleApply);
 
   // ---- Owner's lead dashboard (site/leads.html). Off unless ADMIN_KEY is set. ----
-  const adminKey = String(config.ADMIN_KEY || "");
+  const adminKey = normalizeKey(config.ADMIN_KEY);
   const sha = (v) => crypto.createHash("sha256").update(String(v)).digest();
-  const adminFails = rateLimit({ windowMs: 10 * 60_000, max: 20, message: { ok: false, error: "Too many attempts. Try again later." }, standardHeaders: true, legacyHeaders: false, skipSuccessfulRequests: true });
-  const adminAuth = (req, res, next) => {
+  // Requests that carry no key and no session cookie guess nothing, so they never count toward the lockout.
+  // A wrong key or a stale session still counts (20 in 10 minutes), exactly as before.
+  const carriesCredentials = (req) => /^Bearer /.test(req.headers.authorization || "") || String(req.headers.cookie || "").includes("admin_session=");
+  const adminFails = rateLimit({ windowMs: 10 * 60_000, max: adminFailMax(process.env), message: { ok: false, error: "Too many attempts. Try again later." }, standardHeaders: true, legacyHeaders: false, skipSuccessfulRequests: true, skip: (req) => !carriesCredentials(req), handler: (req, res, next, options) => { devAuthNote(process.env, req, adminKey, "locked_429"); res.status(options.statusCode).json(options.message); } });
+  const adminKeyMatches = (v) => Boolean(adminKey) && crypto.timingSafeEqual(sha(normalizeKey(v)), sha(adminKey));
+  // The emergency key is the existing Bearer ADMIN_KEY. It counts as owner and every use is logged (at most once a minute).
+  let lastEmergencyLog = 0;
+  function noteEmergencyUse(req) {
+    const t = Date.now();
+    if (t - lastEmergencyLog < 60_000) return;
+    lastEmergencyLog = t;
+    try { if (adminSessions) adminSessions.store.audit("emergency-key", "emergency_key_use", req.method, ""); } catch { /* audit must not block */ }
+    console.log(JSON.stringify({ evt: "admin_emergency_key", method: req.method }));
+  }
+  // A guard accepts the emergency key (owner) or a signed-in session whose role is in `roles`.
+  const makeGuard = (roles) => (req, res, next) => {
     res.set("Cache-Control", "no-store");
-    if (!adminKey) return res.status(404).json({ ok: false, error: "Not found" });
     const m = /^Bearer (.+)$/.exec(req.headers.authorization || "");
-    if (!m || !crypto.timingSafeEqual(sha(m[1]), sha(adminKey))) return res.status(401).json({ ok: false, error: "Wrong access key." });
-    next();
+    if (m && adminKeyMatches(m[1])) {
+      req.admin = { type: "emergency", role: "owner" };
+      noteEmergencyUse(req);
+      return next();
+    }
+    if (adminSessions && !m) {
+      const r = adminSessions.check(req, roles);
+      if (r.ok) { req.admin = r.admin; return next(); }
+      return res.status(r.status).json({ ok: false, error: r.error });
+    }
+    if (!adminKey && !adminSessions) return res.status(404).json({ ok: false, error: "Not found" });
+    devAuthNote(process.env, req, adminKey, "wrong_key_401");
+    return res.status(401).json({ ok: false, error: "Wrong access key." });
   };
+  const ALL_ROLES = ["owner", "recruiter", "viewer"];
+  const adminAuth = makeGuard(ALL_ROLES); // read access: Leads and Careers
+  const adminWrite = makeGuard(["owner", "recruiter"]); // change leads and job openings
+  const adminOwner = makeGuard(["owner"]);
+  if (adminSessions) adminSessions.mount(app, { guards: { any: adminAuth, owner: adminOwner }, limiter: adminFails, authLimiter: rateLimit({ windowMs: 10 * 60_000, max: 60, standardHeaders: true, legacyHeaders: false, message: "Too many attempts. Try again later." }), adminKeyMatches });
+  app.get("/api/admin/system-status", adminFails, adminOwner, (req, res) => {
+    res.json({ ok: true, mail: Boolean(mailer), retentionDays: Number(config.LEADS_RETENTION_DAYS) || 36500, talent: Boolean(config.TALENT_ADMIN_ENABLED), googleSignIn: Boolean(adminSessions) });
+  });
   const STATUSES = ["new", "contacted", "qualified", "closed"];
   const publicLead = (r) => ({
     id: r.id, topic: r.topic, source: r.source || "chatbot", query: r.query, name: r.name, contact: r.contact, email: r.email || "",
@@ -369,7 +411,7 @@ function createApp({ config, mailer, validateLead, leadsDir, store: givenStore, 
       res.set({ "Content-Type": "application/octet-stream", "Content-Disposition": `attachment; filename="${encodeURIComponent(safeName(f.name))}"`, "X-Content-Type-Options": "nosniff" }).send(buf);
     } catch (e) { res.status(500).json({ ok: false, error: "Could not read the file." }); }
   });
-  app.patch("/api/admin/leads/:id", adminFails, adminAuth, express.json({ limit: "4kb" }), async (req, res) => {
+  app.patch("/api/admin/leads/:id", adminFails, adminWrite, express.json({ limit: "4kb" }), async (req, res) => {
     try {
       const r = await store.getLead(req.params.id);
       if (!r) return res.status(404).json({ ok: false, error: "Not found" });
@@ -393,16 +435,31 @@ function createApp({ config, mailer, validateLead, leadsDir, store: givenStore, 
   });
   const openingJson = express.json({ limit: "16kb" });
   const reply = (res, r, okStatus = 200) => r.ok ? res.status(okStatus).json({ ok: true, opening: r.opening }) : res.status(r.status || 400).json({ ok: false, error: r.error });
-  app.post("/api/admin/openings", adminFails, adminAuth, openingJson, (req, res) => {
+  app.post("/api/admin/openings", adminFails, adminWrite, openingJson, (req, res) => {
     try { reply(res, openings.create(req.body || {}), 201); } catch (e) { console.error("opening create:", e.message); res.status(500).json({ ok: false, error: "Could not save the role." }); }
   });
-  app.put("/api/admin/openings/:id", adminFails, adminAuth, openingJson, (req, res) => {
+  app.put("/api/admin/openings/:id", adminFails, adminWrite, openingJson, (req, res) => {
     try { reply(res, openings.update(String(req.params.id), req.body || {})); } catch (e) { console.error("opening update:", e.message); res.status(500).json({ ok: false, error: "Could not save the role." }); }
   });
-  app.delete("/api/admin/openings/:id", adminFails, adminAuth, (req, res) => {
+  app.delete("/api/admin/openings/:id", adminFails, adminWrite, (req, res) => {
     try { const r = openings.remove(String(req.params.id)); r.ok ? res.json({ ok: true }) : res.status(r.status || 400).json({ ok: false, error: r.error }); }
     catch (e) { console.error("opening delete:", e.message); res.status(500).json({ ok: false, error: "Could not delete the role." }); }
   });
+
+  // ---- Talent Admin API (Step 10b). Off (404) unless TALENT_ADMIN_ENABLED=true and TALENT_ADMIN_KEY (>=24 chars) is set. ----
+  app.use(
+    "/api/admin/talent",
+    createTalentAdminRouter({
+      config,
+      repo: (talentAdmin && talentAdmin.repo) || (talentIntake && talentIntake.repo) || null,
+      managedDir: (talentAdmin && talentAdmin.managedDir) || null,
+      extractorQueue: (talentAdmin && talentAdmin.extractorQueue) || null,
+      fetchImpl: (talentAdmin && talentAdmin.fetchImpl) || null,
+      dnsLookup: (talentAdmin && talentAdmin.dnsLookup) || null,
+      openingsLoader: (talentAdmin && talentAdmin.openingsLoader) || null,
+      sessionAuth: adminSessions ? { check: adminSessions.check } : null,
+    })
+  );
 
   app.use("/api", (req, res) => res.status(404).json({ ok: false, success: false, error: "Not found", reason: "Not found" }));
   // Last: never show stack traces or paths to the visitor.

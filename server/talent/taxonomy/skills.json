@@ -1,5 +1,5 @@
 {
-  "version": "1.1.1",
+  "version": "1.1.3",
   "status": "draft for owner review",
   "skills": [
     {
@@ -178,6 +178,24 @@
       "ambiguous": false
     },
     {
+      "name": "SOQL",
+      "category": "Salesforce",
+      "aliases": ["Salesforce Object Query Language"],
+      "ambiguous": false
+    },
+    {
+      "name": "SOSL",
+      "category": "Salesforce",
+      "aliases": ["Salesforce Object Search Language"],
+      "ambiguous": false
+    },
+    {
+      "name": "FlexCards",
+      "category": "Salesforce",
+      "aliases": ["FlexCard"],
+      "ambiguous": false
+    },
+    {
       "name": "Visualforce",
       "category": "Salesforce",
       "aliases": ["Visualforce Pages", "VF"],
@@ -204,7 +222,7 @@
     {
       "name": "Marketing Cloud Personalization",
       "category": "Salesforce",
-      "aliases": ["Interaction Studio", "MCP"],
+      "aliases": ["Interaction Studio"],
       "ambiguous": false
     },
     {
@@ -356,13 +374,15 @@
       "name": "Fraud Detection",
       "category": "Data Engineering and AI",
       "aliases": ["Fraud Prevention"],
-      "ambiguous": false
+      "ambiguous": false,
+      "strictCase": true
     },
     {
       "name": "Model Training",
       "category": "Data Engineering and AI",
       "aliases": ["Model Fine-Tuning"],
-      "ambiguous": false
+      "ambiguous": false,
+      "strictCase": true
     },
 
     {

@@ -37,7 +37,7 @@ function createTestSqliteDb() {
 // -------------------------------------------------------------------------
 test("Taxonomy Validator - Validates server/talent/taxonomy/skills.json", () => {
   const taxonomy = getDefaultTaxonomy();
-  assert.equal(taxonomy.version, "1.1.1");
+  assert.equal(taxonomy.version, "1.1.3");
   assert.equal(taxonomy.status, "draft for owner review");
 
   const validation = validateTaxonomy(taxonomy);
@@ -404,7 +404,7 @@ test("processResumeProfile - Transitions Extracted -> Completed when skills foun
   assert.equal(lastHistory.from_status, "Extracted");
   assert.equal(lastHistory.to_status, "Completed");
   assert.equal(lastHistory.skills_found, 3);
-  assert.equal(lastHistory.taxonomy_version, "1.1.1");
+  assert.equal(lastHistory.taxonomy_version, "1.1.3");
   assert.equal(lastHistory.extractor_version, "1.0.0");
 
   // Verify candidate profile saved in DB

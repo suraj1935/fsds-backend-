@@ -134,6 +134,19 @@ function computeExperienceFromJobs(jobs) {
   return totalYears > 0 ? totalYears : null;
 }
 
+/** True when the quote contains the skill name or one of its alternate names as whole words (a plural is fine). */
+function quoteNamesSkill(evidence, canonical, aliases) {
+  const text = String(evidence || "").toLowerCase();
+  const terms = [canonical, ...(Array.isArray(aliases) ? aliases : [])];
+  for (const term of terms) {
+    const t = String(term || "").trim().toLowerCase();
+    if (!t) continue;
+    const escaped = t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    if (new RegExp("(?<![a-z0-9])" + escaped + "(?:s|es)?(?![a-z0-9])").test(text)) return true;
+  }
+  return false;
+}
+
 /**
  * Validates an LLM reply against REPLY_JSON_SCHEMA, verifies every skill's
  * evidence quote against the redacted resume text, and computes total years
@@ -199,6 +212,19 @@ function validateAndFilterReply(rawReply, redactedResumeText, taxonomy = default
     canonicalByLower.set(entry.name.toLowerCase(), entry.name);
     categoryByCanonical.set(entry.name, entry.category || "general");
   }
+  // The model often writes a known alternate name ("Vlocity", "OmniScripts"). Accept it and map it to the
+  // canonical skill. Ambiguous entries (short names that mean other things) keep exact-name matching only.
+  // The word-for-word quote check below still applies to every skill.
+  for (const entry of taxonomy.skills || []) {
+    if (entry.ambiguous) continue;
+    for (const alias of entry.aliases || []) {
+      const key = String(alias).trim().toLowerCase();
+      if (key && !canonicalByLower.has(key)) canonicalByLower.set(key, entry.name);
+    }
+  }
+
+  const aliasesByCanonical = new Map();
+  for (const entry of taxonomy.skills || []) aliasesByCanonical.set(entry.name, entry.aliases || []);
 
   const normalizedResume = normalizeWhitespace(redactedResumeText);
   const keptSkillsMap = new Map();
@@ -218,6 +244,12 @@ function validateAndFilterReply(rawReply, redactedResumeText, taxonomy = default
       }
       const evidence = typeof item.evidence === "string" ? item.evidence : "";
       if (!isEvidenceSupported(evidence, normalizedResume)) {
+        unsupportedSkills.push({ name: canonical, evidence });
+        continue;
+      }
+      // The quote must really name the skill (its name or a known alternate name). A quote that exists in the
+      // resume but says something else ("SOQL" for SQL, "Apex" for JavaScript) is not proof of the skill.
+      if (!quoteNamesSkill(evidence, canonical, aliasesByCanonical.get(canonical))) {
         unsupportedSkills.push({ name: canonical, evidence });
         continue;
       }
