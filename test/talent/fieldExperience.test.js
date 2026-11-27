@@ -136,6 +136,9 @@ test("route: experience areas are suggested, saved with the job, checked against
 
     const cleared = await auth(request(ctx.app).put("/api/admin/talent/jobs/pardot")).send({ mustHave: ["Salesforce", "Salesforce Pardot"], niceToHave: [], minYears: 4, experienceSkills: [] });
     assert.deepEqual(cleared.body.experienceSkills, []);
+    const after = await auth(request(ctx.app).get("/api/admin/talent/jobs"));
+    assert.deepEqual(after.body.jobs[0].saved.experienceSkills, []);
+    assert.equal(after.body.jobs[0].saved.experienceSkillsSet, true); // a deliberate "none" is remembered, so the panel does not re-suggest
   } finally {
     ctx.cleanup();
   }

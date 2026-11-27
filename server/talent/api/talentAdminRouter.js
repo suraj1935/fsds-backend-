@@ -632,7 +632,7 @@ function createTalentAdminRouter({
             state: careersJobs.stateFor(o, saved),
             confirmedAt: saved ? saved.lastUpdatedAt || null : null,
             saved: saved
-              ? { mustHave: saved.mandatorySkills || [], niceToHave: saved.preferredSkills || [], minYears: saved.minimumExperience ?? null, experienceSkills: saved.experienceSkills || [] }
+              ? { mustHave: saved.mandatorySkills || [], niceToHave: saved.preferredSkills || [], minYears: saved.minimumExperience ?? null, experienceSkills: saved.experienceSkills || [], experienceSkillsSet: Boolean(saved.experienceSkillsSet) }
               : null,
             draft,
           };
@@ -680,6 +680,7 @@ function createTalentAdminRouter({
         mandatorySkills: must.skills,
         preferredSkills: niceOnly,
         experienceSkills: expArea.skills,
+        experienceSkillsSet: true,
         skills: Array.from(new Set([...must.skills, ...niceOnly])).sort(),
         status: "open",
         lastUpdatedAt: new Date().toISOString(),

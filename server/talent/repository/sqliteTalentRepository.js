@@ -83,6 +83,7 @@ function rowToJob(r) {
     mandatorySkills: parseJson(r.mandatory_skills, []),
     preferredSkills: parseJson(r.preferred_skills, []),
     experienceSkills: parseJson(r.experience_skills, []),
+    experienceSkillsSet: Boolean(r.experience_skills_set),
     educationRequirements: parseJson(r.education_requirements, []),
     certifications: parseJson(r.certifications, []),
     roleResponsibilities: parseJson(r.role_responsibilities, []),
@@ -803,6 +804,7 @@ class SqliteTalentRepository extends ITalentRepository {
       mandatorySkills: Array.isArray(job.mandatorySkills) ? job.mandatorySkills : [],
       preferredSkills: Array.isArray(job.preferredSkills) ? job.preferredSkills : [],
       experienceSkills: Array.isArray(job.experienceSkills) ? job.experienceSkills : [],
+      experienceSkillsSet: Boolean(job.experienceSkillsSet),
       educationRequirements: Array.isArray(job.educationRequirements) ? job.educationRequirements : [],
       certifications: Array.isArray(job.certifications) ? job.certifications : [],
       roleResponsibilities: Array.isArray(job.roleResponsibilities) ? job.roleResponsibilities : [],
@@ -825,8 +827,8 @@ class SqliteTalentRepository extends ITalentRepository {
         experience_text, minimum_experience, maximum_experience, skills,
         mandatory_skills, preferred_skills, education_requirements, certifications,
         role_responsibilities, job_priority, status, keywords, last_updated_at,
-        created_at, updated_at, experience_skills
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+        created_at, updated_at, experience_skills, experience_skills_set
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
     `);
 
     stmt.run(
@@ -852,7 +854,8 @@ class SqliteTalentRepository extends ITalentRepository {
       record.lastUpdatedAt,
       record.createdAt,
       record.updatedAt,
-      JSON.stringify(record.experienceSkills)
+      JSON.stringify(record.experienceSkills),
+      record.experienceSkillsSet ? 1 : 0
     );
 
     this.createAuditEntry({
@@ -899,7 +902,7 @@ class SqliteTalentRepository extends ITalentRepository {
         experience_text = ?, minimum_experience = ?, maximum_experience = ?, skills = ?,
         mandatory_skills = ?, preferred_skills = ?, education_requirements = ?, certifications = ?,
         role_responsibilities = ?, job_priority = ?, status = ?, keywords = ?, last_updated_at = ?,
-        updated_at = ?, experience_skills = ?
+        updated_at = ?, experience_skills = ?, experience_skills_set = ?
       WHERE id = ?;
     `);
 
@@ -925,6 +928,7 @@ class SqliteTalentRepository extends ITalentRepository {
       updated.lastUpdatedAt,
       updated.updatedAt,
       JSON.stringify(Array.isArray(updated.experienceSkills) ? updated.experienceSkills : []),
+      updated.experienceSkillsSet ? 1 : 0,
       id
     );
 

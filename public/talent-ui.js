@@ -528,7 +528,8 @@
     // Skills the years are counted in. A job saved before this existed starts from the title suggestion, to be saved.
     var savedExp = job.saved && Array.isArray(job.saved.experienceSkills) ? job.saved.experienceSkills : [];
     var suggestedExp = job.draft && Array.isArray(job.draft.experienceSkills) ? job.draft.experienceSkills : [];
-    var useSuggested = !job.saved || !savedExp.length;
+    // Once a person has saved the job after this existed, their choice stands, even when they chose no area.
+    var useSuggested = !job.saved || (!job.saved.experienceSkillsSet && !savedExp.length);
     var expSkills = (useSuggested ? suggestedExp : savedExp).filter(function (n) { return items.some(function (i) { return i.skill === n; }); });
     state.reqEdit = { jobId: jobId, job: job, items: items, expSkills: expSkills, expSuggested: Boolean(job.saved) && useSuggested && expSkills.length > 0, minYears: src.minYears === null || src.minYears === undefined ? "" : String(src.minYears), fromDraft: !job.saved, message: "", error: "" };
     renderRequirementEdit();
