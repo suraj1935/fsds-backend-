@@ -154,6 +154,7 @@ function getPublicSettings(repo) {
 
   return {
     aiEnabled: parseBool(strVal("aiEnabled", "false"), false),
+    aiPrimary: parseBool(strVal("aiPrimary", "false"), false),
     baseUrl: storedBaseUrl || process.env.TALENT_LLM_BASE_URL || "",
     model: storedModel || process.env.TALENT_LLM_MODEL || "",
     thinkingEnabled: parseBool(strVal("thinkingEnabled", "false"), false),
@@ -199,6 +200,11 @@ async function updateSettings(repo, patch = {}, { masterKey = process.env.TALENT
   if (patch.aiEnabled !== undefined) {
     repo.setSetting("aiEnabled", Boolean(patch.aiEnabled) ? "true" : "false");
     changedFields.push("aiEnabled");
+  }
+
+  if (patch.aiPrimary !== undefined) {
+    repo.setSetting("aiPrimary", Boolean(patch.aiPrimary) ? "true" : "false");
+    changedFields.push("aiPrimary");
   }
 
   if (patch.model !== undefined) {

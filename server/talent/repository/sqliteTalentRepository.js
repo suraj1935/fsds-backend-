@@ -554,6 +554,9 @@ class SqliteTalentRepository extends ITalentRepository {
         WHERE candidate_id = ?;
       `).run(id);
 
+      // 4b. Stored AI opinions are removed
+      repo.deleteAiFitsForCandidate(id);
+
       // 5. CandidateSkills: set source_location to NULL
       repo.db.prepare(`
         UPDATE candidate_skills SET
@@ -1705,6 +1708,37 @@ class SqliteTalentRepository extends ITalentRepository {
         application: savedApplication,
       };
     });
+  }
+
+  // --- Stored AI fit opinions (Migration 008) ---
+  saveAiFit({ candidateId, jobId, resumeId = "", jobStamp = "", promptVersion = "", model = "", opinion }) {
+    const now = new Date().toISOString();
+    this.db.prepare(`
+      INSERT INTO ai_fit_results (candidate_id, job_id, resume_id, job_stamp, prompt_version, model, opinion, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(candidate_id, job_id) DO UPDATE SET
+        resume_id = excluded.resume_id, job_stamp = excluded.job_stamp, prompt_version = excluded.prompt_version,
+        model = excluded.model, opinion = excluded.opinion, created_at = excluded.created_at;
+    `).run(String(candidateId), String(jobId), String(resumeId), String(jobStamp), String(promptVersion), String(model), JSON.stringify(opinion), now);
+    return this.getAiFit(candidateId, jobId);
+  }
+
+  _aiFitRow(r) {
+    return { candidateId: r.candidate_id, jobId: r.job_id, resumeId: r.resume_id, jobStamp: r.job_stamp, promptVersion: r.prompt_version, model: r.model, opinion: JSON.parse(r.opinion), createdAt: r.created_at };
+  }
+
+  getAiFit(candidateId, jobId) {
+    const r = this.db.prepare("SELECT * FROM ai_fit_results WHERE candidate_id = ? AND job_id = ?;").get(String(candidateId), String(jobId));
+    return r ? this._aiFitRow(r) : null;
+  }
+
+  listAiFitsForJob(jobId) {
+    return this.db.prepare("SELECT * FROM ai_fit_results WHERE job_id = ?;").all(String(jobId)).map((r) => this._aiFitRow(r));
+  }
+
+  deleteAiFitsForCandidate(candidateId) {
+    this.db.prepare("DELETE FROM ai_fit_results WHERE candidate_id = ?;").run(String(candidateId));
+    return true;
   }
 
   // --- Talent Settings (Migration 005) & Audit Listing ---

@@ -372,7 +372,7 @@ test("Talent Admin - Migrations 005 to 007 apply cleanly on a fresh and an exist
     assert.equal(preApplied.length, 4);
 
     const postApplied = runMigrations(existingDb, migrationsDir);
-    assert.deepEqual(postApplied.map((m) => m.version), [5, 6, 7]);
+    assert.deepEqual(postApplied.map((m) => m.version), [5, 6, 7, 8]);
     existingDb.close();
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });

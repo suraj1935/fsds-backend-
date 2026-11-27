@@ -17,7 +17,7 @@ const { loadMatchInputs } = require("../matching/matchInputs");
 const { createLlmClient, scrubSecret } = require("../ai/client");
 const { redactResumeText } = require("../ai/redact");
 const { buildExtractionMessages } = require("../ai/prompt");
-const { buildFitMessages, parseFitReply, guardFitOpinion } = require("../ai/fit");
+const { buildFitMessages, parseFitReply, guardFitOpinion, FIT_PROMPT_VERSION } = require("../ai/fit");
 const { validateAndFilterReply, applyAddOnlyMode } = require("../ai/schema");
 const { detectPromptInjection } = require("../ai/injection");
 const careersJobs = require("../jobs/careersJobs");
@@ -826,6 +826,58 @@ function createTalentAdminRouter({
     }
   });
 
+  // Rules score for one candidate and one job, or null when the job cannot be ranked.
+  function rulesScoreFor(job, candidateId) {
+    try {
+      const ranked = rankCandidatesForJob({ ...loadMatchInputs(repo), jobRequirement: job });
+      const row = ranked.find((r) => r.candidateId === candidateId);
+      return row ? row.overallScore : null;
+    } catch {
+      return null;
+    }
+  }
+
+  // A stored AI opinion is only reused while the resume, the job and the prompt are the same as when it was made.
+  function freshStoredFit(cand, job) {
+    const stored = repo.getAiFit(cand.id, job.id);
+    if (!stored) return null;
+    const latest = repo.listResumesByCandidateId(cand.id)[0] || null;
+    if (!latest || stored.resumeId !== latest.id) return null;
+    if (stored.jobStamp !== String(job.lastUpdatedAt || "")) return null;
+    if (stored.promptVersion !== FIT_PROMPT_VERSION) return null;
+    return stored;
+  }
+
+  function opinionFromStored(stored, job, cand, primary) {
+    const raw = stored.opinion;
+    const ruleSkills = new Set(repo.listCandidateSkills(cand.id).map((x) => String(x.skill).toLowerCase()));
+    const rulesScore = rulesScoreFor(job, cand.id);
+    const opinion = guardFitOpinion(raw, job, ruleSkills, rulesScore, { primary });
+    opinion.missingSkills = raw.missingSkillsShown || [];
+    opinion.unverifiedShown = raw.unverifiedShownStored || [];
+    return opinion;
+  }
+
+  // Stored AI scores for one job, with today's rules score, for the ranked list.
+  router.get("/job/:id/ai-fits", (req, res) => {
+    try {
+      const job = repo.getJobById(String(req.params.id));
+      if (!job) return res.status(404).json({ ok: false, error: "Job not found." });
+      const primary = getPublicSettings(repo).aiPrimary;
+      const out = [];
+      for (const stored of repo.listAiFitsForJob(job.id)) {
+        const cand = repo.getCandidateById(stored.candidateId);
+        if (!cand || cand.erasedAt) continue;
+        if (!freshStoredFit(cand, job)) continue;
+        const op = opinionFromStored(stored, job, cand, primary);
+        out.push({ candidateId: cand.id, aiScore: op.overall, rulesScore: op.rulesScore });
+      }
+      res.json({ ok: true, jobId: job.id, primary, fits: out });
+    } catch {
+      res.status(500).json({ ok: false, error: "Could not load AI scores." });
+    }
+  });
+
   // 5b. AI fit opinion for one candidate and one job. A second opinion with reasons; never changes the rules score.
   router.post("/candidate/:id/ai-fit", async (req, res) => {
     let runtime;
@@ -866,6 +918,19 @@ function createTalentAdminRouter({
 
     const redacted = redactResumeText(rawText, cand);
     const injCheck = detectPromptInjection(redacted);
+    const primary = Boolean(runtime.aiPrimary);
+
+    if (primary && !(req.query && req.query.refresh)) {
+      const stored = freshStoredFit(cand, job);
+      if (stored) {
+        return res.json({
+          ok: true, candidateId: cand.id, jobId: job.id, jobTitle: job.title, model: stored.model,
+          injectionFlagged: injCheck.flagged, injectionConcern: injCheck.concern, cached: true, primary,
+          opinion: opinionFromStored(stored, job, cand, primary),
+          note: "AI score from the saved result. It is used as the main score, within 5 points of the rules and never above 93. Nobody is accepted or rejected by this.",
+        });
+      }
+    }
 
     try {
       const client = createLlmClient({
@@ -898,15 +963,21 @@ function createTalentAdminRouter({
       // A skill the AI also lists as missing is the AI contradicting itself, so it is not flagged here.
       // The AI's numbers are tied to the rules evidence: skills fit comes from the rules, and the overall score cannot sit
       // far above the rules score. The first numbers the AI gave stay visible as aiOverallRaw and aiSkillsFitRaw.
-      let rulesScore = null;
-      try {
-        const ranked = rankCandidatesForJob({ ...loadMatchInputs(repo), jobRequirement: job });
-        const row = ranked.find((r) => r.candidateId === cand.id);
-        if (row) rulesScore = row.overallScore;
-      } catch { /* no rules score for this job, so no cap */ }
-      const opinion = guardFitOpinion(parsed, job, ruleSkills, rulesScore);
-      opinion.missingSkills = aiMissing.filter((x) => !ruleSkills.has(x.toLowerCase()));
-      opinion.unverifiedShown = asJobSkills(opinion.mustHaveShown, mustSet).filter((x) => !ruleSkills.has(x.toLowerCase()) && !aiMissingLower.has(x.toLowerCase()));
+      const rulesScore = rulesScoreFor(job, cand.id);
+      const missingShown = aiMissing.filter((x) => !ruleSkills.has(x.toLowerCase()));
+      const unverified = asJobSkills(parsed.mustHaveShown, mustSet).filter((x) => !ruleSkills.has(x.toLowerCase()) && !aiMissingLower.has(x.toLowerCase()));
+      repo.saveAiFit({
+        candidateId: cand.id,
+        jobId: job.id,
+        resumeId: latest ? latest.id : "",
+        jobStamp: String(job.lastUpdatedAt || ""),
+        promptVersion: FIT_PROMPT_VERSION,
+        model: runtime.model,
+        opinion: Object.assign({}, parsed, { missingSkillsShown: missingShown, unverifiedShownStored: unverified }),
+      });
+      const opinion = guardFitOpinion(parsed, job, ruleSkills, rulesScore, { primary });
+      opinion.missingSkills = missingShown;
+      opinion.unverifiedShown = unverified;
       repo.createAuditEntry({
         entityType: "Candidate",
         entityId: cand.id,
@@ -922,8 +993,10 @@ function createTalentAdminRouter({
         model: runtime.model,
         injectionFlagged: injCheck.flagged,
         injectionConcern: injCheck.concern,
+        cached: false,
+        primary,
         opinion,
-        note: "Second opinion only. The rules score, skills and years are unchanged, and nobody is accepted or rejected by this.",
+        note: primary ? "AI score is the main score, within 5 points of the rules and never above 93. Nobody is accepted or rejected by this." : "Second opinion only. The rules score, skills and years are unchanged, and nobody is accepted or rejected by this.",
       });
     } catch (err) {
       res.status(502).json({ ok: false, error: scrubSecret(err.message, runtime.apiKey) });

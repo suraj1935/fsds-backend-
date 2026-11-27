@@ -11,7 +11,7 @@ const { DatabaseSync } = require("node:sqlite");
 const { createApp } = require("../../server/app");
 const { runMigrations } = require("../../server/talent/db/migrator");
 const { SqliteTalentRepository } = require("../../server/talent/repository/sqliteTalentRepository");
-const { buildFitMessages, parseFitReply, guardFitOpinion } = require("../../server/talent/ai/fit");
+const { buildFitMessages, parseFitReply, guardFitOpinion, primaryScore } = require("../../server/talent/ai/fit");
 
 const KEY = "test-talent-admin-key-24plus-chars";
 const MASTER = "0123456789abcdef0123456789abcdef";
@@ -227,4 +227,71 @@ test("guardFitOpinion: no AI-written number goes above 95, even for a perfect ma
   const fine = guardFitOpinion({ overall: 80, skillsFit: 1, roleFit: 1, experienceFit: 1, missingSkills: [], mustHaveShown: [], reason: "" }, job, new Set(["sql"]), 90);
   assert.equal(fine.capped, false);
   assert.equal(fine.capReason, null);
+});
+
+test("primaryScore: stays within 5 of the rules score and never above 93", () => {
+  assert.equal(primaryScore(99, 90.4), 93);
+  assert.equal(primaryScore(99, 80), 85);
+  assert.equal(primaryScore(40, 80), 75);
+  assert.equal(primaryScore(82, 80), 82);
+  assert.equal(primaryScore(97, 97.2), 93);
+  assert.equal(primaryScore(20, 16.4), 20);
+  assert.equal(primaryScore(30, 16.4), 21);
+  assert.equal(primaryScore(88, null), 88);
+  assert.equal(primaryScore(100, null), 93);
+  assert.equal(primaryScore("x", 50), null);
+});
+
+test("guardFitOpinion primary mode: AI is the score, with band and max reasons and 93 on sub-scores", () => {
+  const job = { mandatorySkills: ["SQL"], preferredSkills: [] };
+  const mk = (overall) => ({ overall, skillsFit: 1, roleFit: 99, experienceFit: 99, missingSkills: [], mustHaveShown: [], reason: "" });
+  const hi = guardFitOpinion(mk(99), job, new Set(["sql"]), 91, { primary: true });
+  assert.equal(hi.overall, 93);
+  assert.equal(hi.capReason, "max");
+  assert.equal(hi.roleFit, 93);
+  assert.equal(hi.primary, true);
+  assert.equal(hi.aiOverallRaw, 99);
+  const lo = guardFitOpinion(mk(30), job, new Set(["sql"]), 60, { primary: true });
+  assert.equal(lo.overall, 55);
+  assert.equal(lo.capReason, "band");
+  const ok = guardFitOpinion(mk(62), job, new Set(["sql"]), 60, { primary: true });
+  assert.equal(ok.overall, 62);
+  assert.equal(ok.capped, false);
+});
+
+test("ai-fit route primary mode: off by default, then saved, reused, refreshed, stale after job edit, gone after erase", async () => {
+  const reply = JSON.stringify({ mustHaveShown: ["SQL"], missingSkills: [], skillsFit: 90, roleFit: 90, experienceFit: 90, overall: 99, reason: "Fine." });
+  const ctx = build(reply);
+  try {
+    ctx.repo.createJob({ id: "job-p", title: "SQL Developer", mandatorySkills: ["SQL"], preferredSkills: [], minimumExperience: 3, confirmed: true, status: "open" });
+    const up = await auth(request(ctx.app).post("/api/admin/talent/upload")).attach("resume", Buffer.from("%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF"), "r.pdf");
+    const id = up.body.candidateId;
+    const set0 = await auth(request(ctx.app).get("/api/admin/talent/settings"));
+    assert.equal(set0.body.settings.aiPrimary, false);
+    await auth(request(ctx.app).put("/api/admin/talent/settings")).send({ aiEnabled: true, aiPrimary: true, baseUrl: "https://integrate.api.nvidia.com/v1", model: "m", apiKey: SECRET });
+    const a = await auth(request(ctx.app).post(`/api/admin/talent/candidate/${id}/ai-fit?job=job-p`));
+    assert.equal(a.status, 200);
+    assert.equal(a.body.primary, true);
+    assert.equal(a.body.cached, false);
+    const o = a.body.opinion;
+    assert.ok(o.overall <= 93);
+    assert.ok(Math.abs(o.overall - o.rulesScore) <= 5.5);
+    const b = await auth(request(ctx.app).post(`/api/admin/talent/candidate/${id}/ai-fit?job=job-p`));
+    assert.equal(b.body.cached, true);
+    assert.equal(b.body.opinion.overall, o.overall);
+    const list = await auth(request(ctx.app).get("/api/admin/talent/job/job-p/ai-fits"));
+    assert.equal(list.body.fits.length, 1);
+    assert.equal(list.body.fits[0].aiScore, o.overall);
+    const c = await auth(request(ctx.app).post(`/api/admin/talent/candidate/${id}/ai-fit?job=job-p&refresh=1`));
+    assert.equal(c.body.cached, false);
+    // Editing the job makes the saved result stale.
+    const j = ctx.repo.getJobById("job-p");
+    ctx.repo.updateJob("job-p", { ...j, lastUpdatedAt: new Date(Date.now() + 5000).toISOString() });
+    const d = await auth(request(ctx.app).post(`/api/admin/talent/candidate/${id}/ai-fit?job=job-p`));
+    assert.equal(d.body.cached, false);
+    // Erase removes the saved opinion.
+    assert.ok(ctx.repo.getAiFit(id, "job-p"));
+    await auth(request(ctx.app).delete(`/api/admin/talent/candidate/${id}`));
+    assert.equal(ctx.repo.getAiFit(id, "job-p"), null);
+  } finally { ctx.cleanup(); }
 });

@@ -72,6 +72,10 @@ class ITalentRepository {
 
   // Privacy
   anonymiseCandidate(id, actor) { throw new Error("Not implemented"); }
+  saveAiFit(record) { throw new Error("Not implemented"); }
+  getAiFit(candidateId, jobId) { throw new Error("Not implemented"); }
+  listAiFitsForJob(jobId) { throw new Error("Not implemented"); }
+  deleteAiFitsForCandidate(candidateId) { throw new Error("Not implemented"); }
 
   // Transactions
   withTransaction(workFn) { throw new Error("Not implemented"); }

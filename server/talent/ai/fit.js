@@ -131,7 +131,22 @@ const FIT_MARGIN = 0;
 // A resume cannot prove a perfect fit (that needs an interview), so no AI-written number goes above this.
 const FIT_CEILING = 95;
 
-function guardFitOpinion(opinion, job, ruleSkills, rulesScore) {
+// AI-primary mode: the AI score is the main score. It follows the rules evidence, stays within FIT_PRIMARY_BAND points of
+// the rules score, and never goes above FIT_PRIMARY_MAX.
+const FIT_PRIMARY_BAND = 5;
+const FIT_PRIMARY_MAX = 93;
+
+function primaryScore(aiRaw, rulesScore) {
+  if (typeof aiRaw !== "number" || !Number.isFinite(aiRaw)) return null;
+  let v = aiRaw;
+  if (typeof rulesScore === "number" && Number.isFinite(rulesScore)) {
+    v = Math.min(Math.max(v, rulesScore - FIT_PRIMARY_BAND), rulesScore + FIT_PRIMARY_BAND);
+  }
+  return Math.max(0, Math.min(FIT_PRIMARY_MAX, Math.round(v)));
+}
+
+function guardFitOpinion(opinion, job, ruleSkills, rulesScore, opts) {
+  if (opts && opts.primary) return guardPrimaryOpinion(opinion, job, ruleSkills, rulesScore);
   const must = Array.isArray(job && job.mandatorySkills) ? job.mandatorySkills : [];
   const nice = Array.isArray(job && job.preferredSkills) ? job.preferredSkills : [];
   const has = (x) => ruleSkills.has(String(x).toLowerCase());
@@ -166,4 +181,36 @@ function guardFitOpinion(opinion, job, ruleSkills, rulesScore) {
   return out;
 }
 
-module.exports = { buildFitMessages, parseFitReply, guardFitOpinion, FIT_MARGIN, FIT_CEILING };
+function guardPrimaryOpinion(opinion, job, ruleSkills, rulesScore) {
+  const must = Array.isArray(job && job.mandatorySkills) ? job.mandatorySkills : [];
+  const nice = Array.isArray(job && job.preferredSkills) ? job.preferredSkills : [];
+  const has = (x) => ruleSkills.has(String(x).toLowerCase());
+  const rs = typeof rulesScore === "number" && Number.isFinite(rulesScore) ? rulesScore : null;
+  const out = Object.assign({}, opinion, {
+    aiOverallRaw: opinion.overall,
+    aiSkillsFitRaw: opinion.skillsFit,
+    rulesScore: rs,
+    primary: true,
+    capped: false,
+    capReason: null,
+  });
+  if (must.length) {
+    const pct = (must.filter(has).length / must.length) * 100;
+    const bonus = nice.length ? (nice.filter(has).length / nice.length) * 10 : 0;
+    out.skillsFit = Math.round(Math.min(100, pct + bonus));
+  }
+  const p = primaryScore(opinion.overall, rs);
+  out.overall = p;
+  if (p !== null && Math.round(opinion.overall) !== p) {
+    out.capped = true;
+    out.capReason = p >= FIT_PRIMARY_MAX && opinion.overall > p ? "max" : "band";
+  }
+  for (const k of ["roleFit", "experienceFit"]) {
+    if (typeof out[k] === "number" && out[k] > FIT_PRIMARY_MAX) out[k] = FIT_PRIMARY_MAX;
+  }
+  return out;
+}
+
+const FIT_PROMPT_VERSION = "fit-v1";
+
+module.exports = { FIT_PROMPT_VERSION, buildFitMessages, parseFitReply, guardFitOpinion, primaryScore, FIT_MARGIN, FIT_CEILING, FIT_PRIMARY_BAND, FIT_PRIMARY_MAX };

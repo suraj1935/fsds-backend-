@@ -286,6 +286,19 @@
     aiLabel.appendChild(aiChk);
     aiLabel.appendChild(document.createTextNode("Enable AI analysis (experimental; off by default)"));
     setForm.appendChild(aiLabel);
+    var prLabel = el("label", "f");
+    var prChk = el("input");
+    prChk.type = "checkbox";
+    prChk.id = "t-set-primary";
+    prChk.style.width = "auto";
+    prChk.style.display = "inline-block";
+    prChk.style.marginRight = "8px";
+    prLabel.appendChild(prChk);
+    prLabel.appendChild(document.createTextNode("Use the AI score as the main score (off by default)"));
+    setForm.appendChild(prLabel);
+    var prNote = el("p", "", "When this is on, every match sends that resume to the AI service, with name, email and phone removed. The company owner must agree to this in writing before it is switched on for real candidates. The AI score stays within 5 points of the rules score and never goes above 93.");
+    prNote.style.cssText = "font-size:.82rem;color:#c77d0a;margin:0 0 10px";
+    setForm.appendChild(prNote);
 
     var urlLabel = el("label", "f", "Base URL (https:// allowlisted)");
     var urlInput = el("input");
@@ -852,6 +865,7 @@
   function renderSettings() {
     var s = state.settings || {};
     document.getElementById("t-set-ai").checked = Boolean(s.aiEnabled);
+    document.getElementById("t-set-primary").checked = Boolean(s.aiPrimary);
     document.getElementById("t-set-url").value = safeText(s.baseUrl || "");
     document.getElementById("t-set-model").value = safeText(s.model || "");
     document.getElementById("t-set-thinking").checked = Boolean(s.thinkingEnabled);
@@ -965,6 +979,10 @@
           .then(function (j) {
             if (j && j.candidate) state.selectedCandidateDetail = j.candidate;
             renderCandidateDetail();
+            if (aiPrimaryOn()) {
+              var fb = document.getElementById("t-run-fit-btn");
+              if (fb && !fb.disabled) runAiFit(id, jobId, fb, true);
+            }
           });
       })
       .catch(function (err) {
@@ -1019,18 +1037,37 @@
       });
   }
 
-  function runAiFit(id, jobId, btn) {
+  function aiPrimaryOn() {
+    var s = state.settings || {};
+    return Boolean(s.aiPrimary && s.aiEnabled && s.apiKeySet && s.baseUrl);
+  }
+
+  function noteAiScore(candidateId, jobId, fit) {
+    if (!fit || !fit.opinion || typeof fit.opinion.overall !== "number") return;
+    if (!state.rankedByJob[jobId]) state.rankedByJob[jobId] = {};
+    var row = state.rankedByJob[jobId][candidateId];
+    if (!row) {
+      var cand = state.candidates.find(function (x) { return x.id === candidateId; });
+      row = state.rankedByJob[jobId][candidateId] = { pseudonym: cand ? cand.pseudonym : candidateId, score: fit.opinion.rulesScore };
+    }
+    row.aiScore = fit.opinion.overall;
+    if (typeof fit.opinion.rulesScore === "number") row.score = fit.opinion.rulesScore;
+  }
+
+  function runAiFit(id, jobId, btn, auto) {
     clearActionMessages();
     var idleLabel = btn.textContent;
     btn.disabled = true;
-    btn.textContent = "Getting AI opinion...";
+    btn.textContent = auto ? "Getting AI score..." : "Getting AI opinion...";
     var done = function () { btn.disabled = false; btn.textContent = idleLabel; };
     tApi("/api/admin/talent/candidate/" + encodeURIComponent(id) + "/ai-fit?job=" + encodeURIComponent(jobId), { method: "POST" })
       .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, body: j }; }); })
       .then(function (res) {
         if (!res.ok) throw new Error(res.body.error || "AI fit opinion failed.");
         state.lastFit = res.body;
+        noteAiScore(id, jobId, res.body);
         done();
+        renderRankedList();
         renderCandidateDetail();
         loadAudit();
       })
@@ -1126,14 +1163,21 @@
     // Header: big score, word, job
     var head = el("div");
     head.style.cssText = "display:flex;align-items:center;gap:16px;flex-wrap:wrap";
-    var big = el("div", "", overall === null ? "-" : String(overall));
-    big.style.cssText = "font-size:2.4rem;font-weight:800;line-height:1;color:" + scoreColour(overall);
+    var pf = state.lastFit;
+    var useAi = aiPrimaryOn() && pf && pf.candidateId === d.id && pf.jobId === m.jobId && pf.opinion && typeof pf.opinion.overall === "number" && pf.opinion.primary;
+    var shown = useAi ? pf.opinion.overall : overall;
+    var big = el("div", "", shown === null ? "-" : String(shown));
+    big.style.cssText = "font-size:2.4rem;font-weight:800;line-height:1;color:" + scoreColour(shown);
     head.appendChild(big);
     var hr = el("div");
-    var hw = el("div", "", scoreWord(overall) + " for " + safeText(m.jobTitle));
+    var hw = el("div", "", scoreWord(shown) + " for " + safeText(m.jobTitle));
     hw.style.cssText = "font-weight:700";
     hr.appendChild(hw);
-    var hs = el("div", "", "Rules score out of 100. A guide for the recruiter, not a decision.");
+    var hs = el("div", "", useAi
+      ? "AI score out of 100, checked against the rules score (" + String(overall) + "). A guide for the recruiter, not a decision."
+      : aiPrimaryOn()
+        ? "Rules score out of 100. The AI score is on its way or not available, so the rules score is shown. A guide, not a decision."
+        : "Rules score out of 100. A guide for the recruiter, not a decision.");
     hs.style.cssText = "font-size:.82rem;color:#76748f";
     hr.appendChild(hs);
     head.appendChild(hr);
@@ -1208,11 +1252,20 @@
         t.appendChild(a); t.appendChild(b); t.appendChild(c);
         return t;
       };
-      cmp.appendChild(mk("RULES SCORE", overall, "Used for ranking"));
-      cmp.appendChild(mk("AI OPINION", op.overall, "Model " + safeText(lf.model || "")));
+      if (op.primary) {
+        cmp.appendChild(mk("AI SCORE (MAIN)", op.overall, "Model " + safeText(lf.model || "") + (lf.cached ? ", saved result" : "")));
+        cmp.appendChild(mk("RULES CHECK", overall, "The AI stays within 5 points of this"));
+      } else {
+        cmp.appendChild(mk("RULES SCORE", overall, "Used for ranking"));
+        cmp.appendChild(mk("AI OPINION", op.overall, "Model " + safeText(lf.model || "")));
+      }
       fitBox.appendChild(cmp);
       if (op.capped) {
-        var cp = el("p", "", op.capReason === "ceiling"
+        var cp = el("p", "", op.capReason === "max"
+          ? "The AI first said " + String(op.aiOverallRaw) + ". It is shown as " + String(op.overall) + ", the highest score allowed. A resume alone cannot prove a perfect fit."
+          : op.capReason === "band"
+          ? "The AI first said " + String(op.aiOverallRaw) + ". It is shown as " + String(op.overall) + ", because the AI score stays within 5 points of the rules score (" + String(op.rulesScore) + ")."
+          : op.capReason === "ceiling"
           ? "The AI first said " + String(op.aiOverallRaw) + ". It is shown as " + String(op.overall) + ", because a resume alone cannot prove a perfect fit. That is decided at the interview."
           : "The AI first said " + String(op.aiOverallRaw) + ". It is held to " + String(op.overall) + " because the rules found less evidence in the resume. The AI score is never above the rules score.");
         cp.style.cssText = "font-size:.85rem;font-weight:600;color:#76748f;margin:6px 0";
@@ -1230,7 +1283,7 @@
       var rs = el("p", "", "Reason: " + safeText(op.reason || "No reason given."));
       rs.style.fontSize = ".9rem";
       fitBox.appendChild(rs);
-      var cn = el("p", "", "The AI score can differ from the rules score, but it is never above the rules score and never above 95, and it can vary a few points from one run to the next. The rules score is the one used for ranking. Compare the two and decide yourself.");
+      var cn = el("p", "", op.primary ? "The AI score is the main score. It reads the resume itself, but it must stay within 5 points of the rules score and never goes above 93. It can vary a few points from one run to the next. Compare it with the rules check and decide yourself." : "The AI score can differ from the rules score, but it is never above the rules score and never above 95, and it can vary a few points from one run to the next. The rules score is the one used for ranking. Compare the two and decide yourself.");
       cn.style.cssText = "font-size:.8rem;color:#76748f";
       fitBox.appendChild(cn);
     }
@@ -1323,12 +1376,19 @@
     if (!map) return;
     var entries = Object.keys(map)
       .map(function (k) { return map[k]; })
-      .sort(function (a, b) { return b.score - a.score; });
+      .sort(function (a, b) {
+        var pa = aiPrimaryOn() && typeof a.aiScore === "number" ? a.aiScore : a.score;
+        var pb = aiPrimaryOn() && typeof b.aiScore === "number" ? b.aiScore : b.score;
+        return pb - pa || b.score - a.score;
+      });
     if (entries.length === 0) return;
 
     box.appendChild(el("h4", "", "Ranked list for selected job"));
     entries.forEach(function (item, idx) {
-      box.appendChild(el("p", "", "#" + String(idx + 1) + " " + safeText(item.pseudonym) + " — Score: " + String(item.score)));
+      var line = aiPrimaryOn() && typeof item.aiScore === "number"
+        ? "AI score: " + String(item.aiScore) + " (rules check: " + String(item.score) + ")"
+        : "Score: " + String(item.score) + (aiPrimaryOn() ? " (rules, AI score not yet available)" : "");
+      box.appendChild(el("p", "", "#" + String(idx + 1) + " " + safeText(item.pseudonym) + " — " + line));
     });
   }
 
@@ -1409,6 +1469,7 @@
     var msgEl = document.getElementById("t-set-msg");
     var payload = {
       aiEnabled: document.getElementById("t-set-ai").checked,
+      aiPrimary: document.getElementById("t-set-primary").checked,
       baseUrl: document.getElementById("t-set-url").value.trim(),
       model: document.getElementById("t-set-model").value.trim(),
       thinkingEnabled: document.getElementById("t-set-thinking").checked,

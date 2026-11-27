@@ -39,6 +39,7 @@ class InMemoryTalentRepository extends ITalentRepository {
     this.candidateLinks = new Map();
     this.candidateProfiles = new Map();
     this.settings = new Map();
+    this.aiFits = new Map();
     this.auditLog = [];
   }
 
@@ -57,6 +58,7 @@ class InMemoryTalentRepository extends ITalentRepository {
       applications: new Map([...this.applications].map(([k, v]) => [k, clone(v)])),
       candidateLinks: new Map([...this.candidateLinks].map(([k, v]) => [k, clone(v)])),
       candidateProfiles: new Map([...this.candidateProfiles].map(([k, v]) => [k, clone(v)])),
+      aiFits: new Map([...this.aiFits].map(([k, v]) => [k, clone(v)])),
       auditLog: [...this.auditLog].map(clone),
     };
 
@@ -74,6 +76,7 @@ class InMemoryTalentRepository extends ITalentRepository {
       this.applications = snapshot.applications;
       this.candidateLinks = snapshot.candidateLinks;
       this.candidateProfiles = snapshot.candidateProfiles;
+      this.aiFits = snapshot.aiFits;
       this.auditLog = snapshot.auditLog;
       throw err;
     }
@@ -306,6 +309,8 @@ class InMemoryTalentRepository extends ITalentRepository {
         updatedAt: now,
       };
       repo.candidates.set(id, clone(erased));
+
+      repo.deleteAiFitsForCandidate(id);
 
       // 2. Resumes
       const storagePathsToDelete = [];
@@ -1247,6 +1252,27 @@ class InMemoryTalentRepository extends ITalentRepository {
         application: savedApplication,
       };
     });
+  }
+
+  // --- Stored AI fit opinions ---
+  saveAiFit({ candidateId, jobId, resumeId = "", jobStamp = "", promptVersion = "", model = "", opinion }) {
+    const rec = { candidateId: String(candidateId), jobId: String(jobId), resumeId: String(resumeId), jobStamp: String(jobStamp), promptVersion: String(promptVersion), model: String(model), opinion: clone(opinion), createdAt: new Date().toISOString() };
+    this.aiFits.set(rec.candidateId + "|" + rec.jobId, rec);
+    return clone(rec);
+  }
+
+  getAiFit(candidateId, jobId) {
+    const r = this.aiFits.get(String(candidateId) + "|" + String(jobId));
+    return r ? clone(r) : null;
+  }
+
+  listAiFitsForJob(jobId) {
+    return [...this.aiFits.values()].filter((r) => r.jobId === String(jobId)).map(clone);
+  }
+
+  deleteAiFitsForCandidate(candidateId) {
+    for (const [k, r] of [...this.aiFits]) if (r.candidateId === String(candidateId)) this.aiFits.delete(k);
+    return true;
   }
 
   // --- Talent Settings & Audit Listing ---
