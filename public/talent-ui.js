@@ -1169,8 +1169,15 @@
       cmp.appendChild(mk("RULES SCORE", overall, "Used for ranking"));
       cmp.appendChild(mk("AI OPINION", op.overall, "Model " + safeText(lf.model || "")));
       fitBox.appendChild(cmp);
+      if (op.capped) {
+        var cp = el("p", "", op.capReason === "ceiling"
+          ? "The AI first said " + String(op.aiOverallRaw) + ". It is shown as " + String(op.overall) + ", because a resume alone cannot prove a perfect fit. That is decided at the interview."
+          : "The AI first said " + String(op.aiOverallRaw) + ". It is held to " + String(op.overall) + " because the rules found less evidence in the resume. The AI score can be at most 10 points above the rules score.");
+        cp.style.cssText = "font-size:.85rem;font-weight:600;color:#76748f;margin:6px 0";
+        fitBox.appendChild(cp);
+      }
       fitBox.appendChild(scoreBar("AI role fit", op.roleFit, ""));
-      fitBox.appendChild(scoreBar("AI skills fit", op.skillsFit, ""));
+      fitBox.appendChild(scoreBar("Skills fit (from the rules)", op.skillsFit, ""));
       fitBox.appendChild(scoreBar("AI experience fit", op.experienceFit, ""));
       fitBox.appendChild(skillChips("Skills the AI did not see in the resume", (op.missingSkills || []).map(function (x) { return safeText(x); }), false));
       if ((op.unverifiedShown || []).length) {
@@ -1181,7 +1188,7 @@
       var rs = el("p", "", "Reason: " + safeText(op.reason || "No reason given."));
       rs.style.fontSize = ".9rem";
       fitBox.appendChild(rs);
-      var cn = el("p", "", "The two scores can differ, and the AI can vary a few points from one run to the next. The rules score is the one used for ranking. Compare the two and decide yourself.");
+      var cn = el("p", "", "The AI score can differ from the rules score, but never by more than 10 points above it, and never above 95, and it can vary a few points from one run to the next. The rules score is the one used for ranking. Compare the two and decide yourself.");
       cn.style.cssText = "font-size:.8rem;color:#76748f";
       fitBox.appendChild(cn);
     }

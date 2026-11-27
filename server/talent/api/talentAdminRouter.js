@@ -16,7 +16,7 @@ const { loadMatchInputs } = require("../matching/matchInputs");
 const { createLlmClient, scrubSecret } = require("../ai/client");
 const { redactResumeText } = require("../ai/redact");
 const { buildExtractionMessages } = require("../ai/prompt");
-const { buildFitMessages, parseFitReply } = require("../ai/fit");
+const { buildFitMessages, parseFitReply, guardFitOpinion } = require("../ai/fit");
 const { validateAndFilterReply, applyAddOnlyMode } = require("../ai/schema");
 const { detectPromptInjection } = require("../ai/injection");
 const careersJobs = require("../jobs/careersJobs");
@@ -860,8 +860,8 @@ function createTalentAdminRouter({
         maxTokens: Math.min(runtime.maxTokens || 1500, 1500),
         extraBody,
       });
-      const opinion = parseFitReply(resp.content);
-      if (!opinion) {
+      const parsed = parseFitReply(resp.content);
+      if (!parsed) {
         return res.status(502).json({ ok: false, error: "The AI answer could not be read. Try again." });
       }
       // Keep the AI's skill lists honest. Alternate names map to the job skill. Only skills that belong to this job stay.
@@ -870,11 +870,20 @@ function createTalentAdminRouter({
       const mustSet = new Set((job.mandatorySkills || []).map((x) => x.toLowerCase()));
       const jobSet = new Set([...(job.mandatorySkills || []), ...(job.preferredSkills || [])].map((x) => x.toLowerCase()));
       const asJobSkills = (list, set) => careersJobs.normalizeSkills(list).skills.filter((x) => set.has(x.toLowerCase()));
-      const aiMissing = asJobSkills(opinion.missingSkills, jobSet);
+      const aiMissing = asJobSkills(parsed.missingSkills, jobSet);
       const aiMissingLower = new Set(aiMissing.map((x) => x.toLowerCase()));
-      opinion.missingSkills = aiMissing.filter((x) => !ruleSkills.has(x.toLowerCase()));
       // Must-have skills the AI says are shown, but the rules did not find in the resume. The recruiter should look at these.
       // A skill the AI also lists as missing is the AI contradicting itself, so it is not flagged here.
+      // The AI's numbers are tied to the rules evidence: skills fit comes from the rules, and the overall score cannot sit
+      // far above the rules score. The first numbers the AI gave stay visible as aiOverallRaw and aiSkillsFitRaw.
+      let rulesScore = null;
+      try {
+        const ranked = rankCandidatesForJob({ ...loadMatchInputs(repo), jobRequirement: job });
+        const row = ranked.find((r) => r.candidateId === cand.id);
+        if (row) rulesScore = row.overallScore;
+      } catch { /* no rules score for this job, so no cap */ }
+      const opinion = guardFitOpinion(parsed, job, ruleSkills, rulesScore);
+      opinion.missingSkills = aiMissing.filter((x) => !ruleSkills.has(x.toLowerCase()));
       opinion.unverifiedShown = asJobSkills(opinion.mustHaveShown, mustSet).filter((x) => !ruleSkills.has(x.toLowerCase()) && !aiMissingLower.has(x.toLowerCase()));
       repo.createAuditEntry({
         entityType: "Candidate",

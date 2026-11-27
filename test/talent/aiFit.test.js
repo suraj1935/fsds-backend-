@@ -11,7 +11,7 @@ const { DatabaseSync } = require("node:sqlite");
 const { createApp } = require("../../server/app");
 const { runMigrations } = require("../../server/talent/db/migrator");
 const { SqliteTalentRepository } = require("../../server/talent/repository/sqliteTalentRepository");
-const { buildFitMessages, parseFitReply } = require("../../server/talent/ai/fit");
+const { buildFitMessages, parseFitReply, guardFitOpinion } = require("../../server/talent/ai/fit");
 
 const KEY = "test-talent-admin-key-24plus-chars";
 const MASTER = "0123456789abcdef0123456789abcdef";
@@ -157,4 +157,70 @@ test("ai-fit route does not flag a skill the AI also lists as missing", async ()
   } finally {
     ctx.cleanup();
   }
+});
+
+test("guardFitOpinion: skills fit comes from the rules and overall is held to 10 above the rules score", () => {
+  const job = { mandatorySkills: ["SQL", "Python", "Machine Learning", "NLP"], preferredSkills: ["Tableau", "Excel"] };
+  const op = { overall: 55, roleFit: 60, skillsFit: 80, experienceFit: 50, missingSkills: [], mustHaveShown: [], reason: "x" };
+  const g = guardFitOpinion(op, job, new Set(["python", "tableau"]), 29.7);
+  assert.equal(g.skillsFit, 30); // 1 of 4 must-haves = 25, plus 1 of 2 nice-to-have = +5
+  assert.equal(g.overall, 40);
+  assert.equal(g.capped, true);
+  assert.equal(g.aiOverallRaw, 55);
+  assert.equal(g.aiSkillsFitRaw, 80);
+  assert.equal(g.rulesScore, 29.7);
+  assert.equal(g.roleFit, 60);
+  assert.equal(g.reason, "x");
+});
+
+test("guardFitOpinion: a lower AI score is never raised, and no rules score means no cap", () => {
+  const job = { mandatorySkills: ["SQL"], preferredSkills: [] };
+  const low = guardFitOpinion({ overall: 40, skillsFit: 0, roleFit: 1, experienceFit: 1, missingSkills: [], mustHaveShown: [], reason: "" }, job, new Set(["sql"]), 54.2);
+  assert.equal(low.overall, 40);
+  assert.equal(low.capped, false);
+  assert.equal(low.skillsFit, 100);
+  const none = guardFitOpinion({ overall: 90, skillsFit: 90, roleFit: 1, experienceFit: 1, missingSkills: [], mustHaveShown: [], reason: "" }, job, new Set(), null);
+  assert.equal(none.overall, 90);
+  assert.equal(none.capped, false);
+  assert.equal(none.rulesScore, null);
+  const noMust = guardFitOpinion({ overall: 70, skillsFit: 66, roleFit: 1, experienceFit: 1, missingSkills: [], mustHaveShown: [], reason: "" }, { mandatorySkills: [], preferredSkills: [] }, new Set(), null);
+  assert.equal(noMust.skillsFit, 66);
+});
+
+test("ai-fit route holds a generous AI score to 10 above the rules score and keeps the first number visible", async () => {
+  const reply = JSON.stringify({ mustHaveShown: ["SQL", "Automation Studio"], missingSkills: [], skillsFit: 95, roleFit: 90, experienceFit: 90, overall: 96, reason: "Looks strong." });
+  const ctx = build(reply);
+  try {
+    ctx.repo.createJob({ id: "job-5", title: "SQL Developer", mandatorySkills: ["SQL", "Automation Studio"], preferredSkills: [], minimumExperience: 3, confirmed: true, status: "open" });
+    const up = await auth(request(ctx.app).post("/api/admin/talent/upload")).attach("resume", Buffer.from("%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF"), "r.pdf");
+    await auth(request(ctx.app).put("/api/admin/talent/settings")).send({ aiEnabled: true, baseUrl: "https://integrate.api.nvidia.com/v1", model: "m", apiKey: SECRET });
+    const r = await auth(request(ctx.app).post(`/api/admin/talent/candidate/${up.body.candidateId}/ai-fit?job=job-5`));
+    assert.equal(r.status, 200);
+    const o = r.body.opinion;
+    assert.equal(typeof o.rulesScore, "number");
+    assert.equal(o.aiOverallRaw, 96);
+    assert.equal(o.skillsFit, 50); // the rules found SQL but not Automation Studio
+    assert.equal(o.capped, true);
+    assert.ok(o.overall <= Math.round(o.rulesScore + 10));
+    assert.deepEqual(o.unverifiedShown, ["Automation Studio"]);
+  } finally {
+    ctx.cleanup();
+  }
+});
+
+test("guardFitOpinion: no AI-written number goes above 95, even for a perfect match", () => {
+  const job = { mandatorySkills: ["SQL"], preferredSkills: [] };
+  const g = guardFitOpinion({ overall: 100, skillsFit: 100, roleFit: 100, experienceFit: 100, missingSkills: [], mustHaveShown: [], reason: "" }, job, new Set(["sql"]), 90.9);
+  assert.equal(g.overall, 95);
+  assert.equal(g.roleFit, 95);
+  assert.equal(g.experienceFit, 95);
+  assert.equal(g.skillsFit, 100); // verified by the rules, so it can be 100
+  assert.equal(g.capped, true);
+  assert.equal(g.capReason, "ceiling");
+  assert.equal(g.aiOverallRaw, 100);
+  const weak = guardFitOpinion({ overall: 55, skillsFit: 1, roleFit: 1, experienceFit: 1, missingSkills: [], mustHaveShown: [], reason: "" }, job, new Set(), 29.7);
+  assert.equal(weak.capReason, "rules");
+  const fine = guardFitOpinion({ overall: 80, skillsFit: 1, roleFit: 1, experienceFit: 1, missingSkills: [], mustHaveShown: [], reason: "" }, job, new Set(["sql"]), 90);
+  assert.equal(fine.capped, false);
+  assert.equal(fine.capReason, null);
 });

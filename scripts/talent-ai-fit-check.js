@@ -9,7 +9,7 @@
 // from the admin panel, which compares against everyone uploaded.
 
 const { createLlmClient } = require("../server/talent/ai/client");
-const { buildFitMessages, parseFitReply } = require("../server/talent/ai/fit");
+const { buildFitMessages, parseFitReply, guardFitOpinion } = require("../server/talent/ai/fit");
 const { redactResumeText } = require("../server/talent/ai/redact");
 const { extractCandidateProfile, parseResumeSections } = require("../server/talent/extraction/profileExtractor");
 const { rankCandidatesForJob } = require("../server/talent/matching/candidateMatcher");
@@ -34,6 +34,10 @@ const CASES = [
   ["rohan", "vlocity"], ["rohan", "pardot"],
 ];
 
+function ruleSkillSet(who) {
+  return new Set(extractCandidateProfile(RESUMES[who]).skills.map((x) => String(x.skill).toLowerCase()));
+}
+
 function rulesScores() {
   const candidates = [];
   const candidateSkillsMap = new Map();
@@ -54,6 +58,8 @@ function rulesScores() {
   return out;
 }
 
+let rulesNow = {};
+
 async function aiScore(client, model, who, jobKey) {
   const job = JOBS[jobKey];
   const messages = buildFitMessages(redactResumeText(RESUMES[who]), job);
@@ -61,7 +67,8 @@ async function aiScore(client, model, who, jobKey) {
   const r = await client.chatCompletions({ model, messages, maxTokens: 1500, extraBody: extra });
   const op = parseFitReply(r.content);
   if (!op) throw new Error("answer could not be read");
-  return op;
+  // Same guard the admin panel applies: skills fit from the rules, overall at most 10 above the rules score.
+  return guardFitOpinion(op, job, ruleSkillSet(who), rulesNow[who + "-" + jobKey]);
 }
 
 async function main(env, argv, fetchImpl = globalThis.fetch, log = console.log) {
@@ -75,6 +82,7 @@ async function main(env, argv, fetchImpl = globalThis.fetch, log = console.log) 
   log("Model: " + model + ", runs per case: " + runs);
   const client = createLlmClient({ baseUrl, apiKey, timeoutMs: 120000, maxRetries: 0, fetchImpl });
   const rules = rulesScores();
+  rulesNow = rules;
   const rows = [];
   for (const [who, jobKey] of CASES) {
     const key = who + "-" + jobKey;

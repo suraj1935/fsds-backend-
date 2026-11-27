@@ -111,4 +111,47 @@ function parseFitReply(content) {
   };
 }
 
-module.exports = { buildFitMessages, parseFitReply };
+// The AI writes its own numbers, and on weak matches a small model is generous. This keeps the numbers tied to what the
+// rules actually found. The skills figure is the share of must-have skills the rules found (nice-to-have adds up to 10).
+// The overall figure may sit at most FIT_MARGIN points above the rules score. A lower AI score is never raised.
+// The first numbers the AI gave are kept as aiOverallRaw and aiSkillsFitRaw so nothing is hidden.
+const FIT_MARGIN = 10;
+// A resume cannot prove a perfect fit (that needs an interview), so no AI-written number goes above this.
+const FIT_CEILING = 95;
+
+function guardFitOpinion(opinion, job, ruleSkills, rulesScore) {
+  const must = Array.isArray(job && job.mandatorySkills) ? job.mandatorySkills : [];
+  const nice = Array.isArray(job && job.preferredSkills) ? job.preferredSkills : [];
+  const has = (x) => ruleSkills.has(String(x).toLowerCase());
+  const out = Object.assign({}, opinion, {
+    aiOverallRaw: opinion.overall,
+    aiSkillsFitRaw: opinion.skillsFit,
+    rulesScore: typeof rulesScore === "number" && Number.isFinite(rulesScore) ? rulesScore : null,
+    capped: false,
+  });
+  if (must.length) {
+    const pct = (must.filter(has).length / must.length) * 100;
+    const bonus = nice.length ? (nice.filter(has).length / nice.length) * 10 : 0;
+    out.skillsFit = Math.round(Math.min(100, pct + bonus));
+  }
+  out.capReason = null;
+  if (out.rulesScore !== null) {
+    const ceiling = Math.min(FIT_CEILING, Math.round(out.rulesScore + FIT_MARGIN));
+    if (out.overall > ceiling) {
+      out.capReason = out.rulesScore + FIT_MARGIN < FIT_CEILING ? "rules" : "ceiling";
+      out.overall = ceiling;
+      out.capped = true;
+    }
+  }
+  if (out.overall > FIT_CEILING) {
+    out.overall = FIT_CEILING;
+    out.capped = true;
+    out.capReason = "ceiling";
+  }
+  for (const k of ["roleFit", "experienceFit"]) {
+    if (typeof out[k] === "number" && out[k] > FIT_CEILING) out[k] = FIT_CEILING;
+  }
+  return out;
+}
+
+module.exports = { buildFitMessages, parseFitReply, guardFitOpinion, FIT_MARGIN, FIT_CEILING };
