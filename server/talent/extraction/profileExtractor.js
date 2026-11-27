@@ -367,6 +367,62 @@ function extractExperienceFromDates(text, sections = null) {
   return totalYears > 0 ? totalYears : null;
 }
 
+
+// ---- Role blocks and years per skill -------------------------------------------------------------------------
+// A role block is the text from one dated line (for example "Lead Developer | Acme | March 2023 to Present") up to
+// the next dated line. The skills in each block tell us which years were spent working with which skills.
+// The Skills list at the top of a resume is not used here, because it lists everything and proves nothing about time.
+
+function buildDateRangeRegex() {
+  const monthNames = "jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?";
+  const datePart = `(?:(\\b(?:${monthNames})\\b|\\b\\d{1,2}\\/)?\\s*(\\b(?:19|20)\\d{2}\\b))`;
+  const endPart = `(?:(?:(\\b(?:${monthNames})\\b|\\b\\d{1,2}\\/)?\\s*(\\b(?:19|20)\\d{2}\\b))|\\b(present|current|now|till\\s+date|ongoing)\\b)`;
+  return new RegExp(`${datePart}\\s*(?:-|\u2013|\u2014|to)\\s*${endPart}`, "gi");
+}
+
+function extractRoles(text, sections, taxonomy) {
+  let target = "";
+  if (sections) target = [sections.Experience, sections.Projects].filter(Boolean).join("\n");
+  if (!target.trim()) target = text.split(/\b(?:education|academic)\b/i)[0] || text;
+
+  const re = buildDateRangeRegex();
+  const hits = [];
+  let m;
+  while ((m = re.exec(target)) !== null) {
+    const start = parseDateMonths(m[1], m[2]);
+    let end;
+    if (m[5]) end = 2026 * 12 + 10;
+    else if (m[4]) end = parseDateMonths(m[3], m[4]);
+    else continue;
+    if (end < start) continue;
+    hits.push({ lineStart: target.lastIndexOf("\n", m.index) + 1, start, end: end + 1 });
+  }
+
+  return hits.map((h, i) => {
+    const blockEnd = i + 1 < hits.length ? hits[i + 1].lineStart : target.length;
+    const block = target.slice(h.lineStart, Math.max(h.lineStart, blockEnd));
+    const found = extractCandidateProfile("Experience\n" + block, taxonomy, { skipRoles: true });
+    return { start: h.start, end: h.end, skills: (found.skills || []).map((x) => x.skill) };
+  });
+}
+
+// "5 years of hands-on work in Pardot" or "6 years of experience in Salesforce and Vlocity": the years the
+// candidate states for the skills that follow. The highest figure for each skill is kept.
+function extractStatedSkillYears(text, taxonomy) {
+  const out = {};
+  const re = /(\d{1,2}(?:\.\d+)?)\+?\s*(?:years?|yrs?)\s+(?:of\s+)?(?:(?:hands-on|work|professional)\s+)*(?:experience\s+)?(?:in|with|on|using|across|of(?!\s+experience))\s+((?:(?!\d{1,2}(?:\.\d+)?\+?\s*(?:years?|yrs?)\b)[^.\n;]){2,80})/gi;
+  let m;
+  while ((m = re.exec(text)) !== null) {
+    const years = parseFloat(m[1]);
+    if (!(years > 0 && years <= 50)) continue;
+    const found = extractCandidateProfile("Skills\n" + m[2], taxonomy, { skipRoles: true });
+    for (const sk of found.skills || []) {
+      if (out[sk.skill] === undefined || years > out[sk.skill]) out[sk.skill] = years;
+    }
+  }
+  return out;
+}
+
 /**
  * Extracts education degree keywords from resume text.
  */
@@ -411,7 +467,7 @@ function extractCertifications(text, certList) {
  * @param {object} taxonomy Skills taxonomy (defaults to skills.json)
  * @returns {object} { skills, experience, education, certifications }
  */
-function extractCandidateProfile(cleanedText, taxonomy = defaultTaxonomy) {
+function extractCandidateProfile(cleanedText, taxonomy = defaultTaxonomy, opts = {}) {
   if (!cleanedText || typeof cleanedText !== "string") {
     return {
       skills: [],
@@ -598,7 +654,7 @@ function extractCandidateProfile(cleanedText, taxonomy = defaultTaxonomy) {
   // Certifications: matched against taxonomy list
   const certifications = extractCertifications(cleanedText, taxonomy.certifications || []);
 
-  return {
+  const profile = {
     skills,
     learningSkills,
     experience: finalExperience,
@@ -607,6 +663,11 @@ function extractCandidateProfile(cleanedText, taxonomy = defaultTaxonomy) {
     education,
     certifications,
   };
+  if (!opts.skipRoles) {
+    profile.roles = extractRoles(cleanedText, sections, taxonomy);
+    profile.statedSkillYears = extractStatedSkillYears(cleanedText, taxonomy);
+  }
+  return profile;
 }
 
 module.exports = {

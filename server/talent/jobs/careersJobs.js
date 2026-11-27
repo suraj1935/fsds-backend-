@@ -48,7 +48,11 @@ function parseMinYears(text) {
 function deriveDraft(opening, taxonomy = defaultTaxonomy) {
   const listed = skillsInText([...(opening.skills || []), opening.title || ""].join(", "), taxonomy);
   const inSummary = skillsInText(opening.summary || "", taxonomy).filter((s) => !listed.includes(s));
-  return { mustHave: listed, niceToHave: inSummary, minYears: parseMinYears(opening.experience) };
+  // Years are counted in the skills named in the job title, but not a general skill that is only part of a longer
+  // one in the same title (Salesforce inside Salesforce Vlocity). The reviewer can change this.
+  const inTitle = skillsInText(opening.title || "", taxonomy);
+  const experienceSkills = inTitle.filter((a) => !inTitle.some((b) => b !== a && b.toLowerCase().includes(a.toLowerCase())));
+  return { mustHave: listed, niceToHave: inSummary, minYears: parseMinYears(opening.experience), experienceSkills };
 }
 
 /** Maps typed names (canonical or alternate names) to canonical skills. Reports names that are not in the skill list. */

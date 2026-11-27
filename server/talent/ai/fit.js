@@ -6,7 +6,7 @@
  * the skills or the years, and it never accepts or rejects anyone.
  */
 
-function buildFitMessages(redactedResumeText, job, aliases) {
+function buildFitMessages(redactedResumeText, job, aliases, experienceFacts) {
   const must = Array.isArray(job.mandatorySkills) ? job.mandatorySkills : [];
   const nice = Array.isArray(job.preferredSkills) ? job.preferredSkills : [];
   const alt = aliases && typeof aliases === "object" ? aliases : {};
@@ -22,7 +22,7 @@ function buildFitMessages(redactedResumeText, job, aliases) {
     "Scoring steps. Follow them in this order:",
     "1. For each must-have skill, decide whether the resume clearly shows it. A skill counts only when it is written in the resume, or written under one of its alternate names shown in brackets. A related or nearby skill does NOT count. If it is not written, it is missing.",
     "2. skillsFit = the percent of must-have skills shown (3 of 6 shown = 50). Nice-to-have skills may add up to 10 points. Never above 100.",
-    "3. experienceFit = 100 when the relevant years meet the minimum. Below the minimum, scale it by years divided by the minimum.",
+    "3. experienceFit = 100 when the relevant years meet the minimum. Below the minimum, scale it by years divided by the minimum. When the user message gives years measured by the rules, use those numbers and do not estimate your own.",
     "4. roleFit = how close the candidate's past job titles and duties are to this job. If the main skill named in the job title is not shown in the resume, roleFit is at most 50.",
     "5. overall = about 60% skillsFit, 20% roleFit and 20% experienceFit.",
     "Hard limits: if fewer than half of the must-have skills are shown, overall must be below 55. If the main skill named in the job title is missing, overall must be below 50. If none of the must-have skills is shown, overall must be below 20.",
@@ -50,12 +50,23 @@ function buildFitMessages(redactedResumeText, job, aliases) {
   let description = [overview, ...duties.map((d) => "- " + d.trim())].filter(Boolean).join("\n");
   if (description.length > 2500) description = description.slice(0, 2500);
 
+  // Years measured by the rules from the resume dates: in total, and in the job's field when the job names one.
+  let facts = "";
+  if (experienceFacts && typeof experienceFacts === "object") {
+    const parts = [];
+    if (Number.isFinite(experienceFacts.totalYears)) parts.push(experienceFacts.totalYears + " years in total");
+    const area = Array.isArray(experienceFacts.fieldSkills) ? experienceFacts.fieldSkills.filter((x) => typeof x === "string" && x.trim()) : [];
+    if (area.length && Number.isFinite(experienceFacts.fieldYears)) parts.push(experienceFacts.fieldYears + " years in roles using " + area.join(" / "));
+    if (parts.length) facts = "Years measured by the rules from the resume: " + parts.join(", ") + ".";
+  }
+
   const user = [
     "Job: " + String(job.title || "Untitled"),
     ...(description ? ["Job description (use it to judge roleFit):", description] : []),
     "Must-have skills: " + (must.map(label).join(", ") || "none listed"),
     "Nice-to-have skills: " + (nice.map(label).join(", ") || "none listed"),
     "Minimum years of experience: " + minYears,
+    ...(facts ? [facts] : []),
     "<<<BEGIN_UNTRUSTED_RESUME_DATA>>>",
     redactedResumeText,
     "<<<END_UNTRUSTED_RESUME_DATA>>>",
@@ -113,9 +124,10 @@ function parseFitReply(content) {
 
 // The AI writes its own numbers, and on weak matches a small model is generous. This keeps the numbers tied to what the
 // rules actually found. The skills figure is the share of must-have skills the rules found (nice-to-have adds up to 10).
-// The overall figure may sit at most FIT_MARGIN points above the rules score. A lower AI score is never raised.
+// The overall figure may sit at most FIT_MARGIN points above the rules score (0: never above it, rounded down). A lower AI
+// score is never raised, so the AI can lower the picture the rules give but cannot inflate it.
 // The first numbers the AI gave are kept as aiOverallRaw and aiSkillsFitRaw so nothing is hidden.
-const FIT_MARGIN = 10;
+const FIT_MARGIN = 0;
 // A resume cannot prove a perfect fit (that needs an interview), so no AI-written number goes above this.
 const FIT_CEILING = 95;
 
@@ -136,9 +148,9 @@ function guardFitOpinion(opinion, job, ruleSkills, rulesScore) {
   }
   out.capReason = null;
   if (out.rulesScore !== null) {
-    const ceiling = Math.min(FIT_CEILING, Math.round(out.rulesScore + FIT_MARGIN));
+    const ceiling = Math.min(FIT_CEILING, Math.floor(out.rulesScore + FIT_MARGIN));
     if (out.overall > ceiling) {
-      out.capReason = out.rulesScore + FIT_MARGIN < FIT_CEILING ? "rules" : "ceiling";
+      out.capReason = Math.floor(out.rulesScore + FIT_MARGIN) < FIT_CEILING ? "rules" : "ceiling";
       out.overall = ceiling;
       out.capped = true;
     }

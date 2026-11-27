@@ -11,6 +11,8 @@ const {
   WEIGHT_NO_MUST_TEXT_SIMILARITY,
 } = require("./constants");
 
+const { fieldExperience } = require("./fieldExperience");
+
 const {
   tokenize,
   computeIdf,
@@ -128,6 +130,33 @@ function scoreCandidateMatch({
         ? `${statedExp} from dates`
         : `stated ${statedExp}`;
       concerns.push(`Below minimum experience (${expSourceStr}, needs ${minExp})`);
+    }
+  }
+
+  // Years in the job's field. The score is the average of total years and years in the field, so a long career in
+  // another area does not pass a job on total years alone. When the field years cannot be measured from the resume,
+  // total years are used on their own and the card says so.
+  const fieldSkillList = Array.isArray(jobRequirement.experienceSkills) ? jobRequirement.experienceSkills.filter(Boolean) : [];
+  const totalExperienceScore = experienceScore;
+  let fieldYears = null;
+  let fieldScore = null;
+  let fieldMeasured = null;
+  if (minExp !== null && minExp > 0 && fieldSkillList.length > 0) {
+    const profileForField = candidateProfile && candidateProfile.profileJson ? candidateProfile.profileJson : candidateProfile;
+    const fe = fieldExperience(profileForField, fieldSkillList);
+    fieldMeasured = fe.years !== null;
+    if (fieldMeasured) {
+      fieldYears = fe.years;
+      fieldScore = fieldYears >= minExp ? 100 : Math.max(0, Math.round((fieldYears / minExp) * 100));
+      experienceScore = totalExperienceScore === null ? fieldScore : (totalExperienceScore + fieldScore) / 2;
+      if (fieldScore < 100) {
+        experienceStatus = "below";
+        concerns.push(`Below minimum years in the field (${fieldYears} years in ${fieldSkillList.join(" / ")} roles, needs ${minExp})`);
+      } else if (experienceStatus === "not_stated") {
+        experienceStatus = "met";
+      }
+    } else {
+      concerns.push("Years in the field could not be measured from the resume dates, total years used");
     }
   }
 
@@ -264,6 +293,9 @@ function scoreCandidateMatch({
       statedYears: statedExp,
       requiredYears: minExp,
       status: experienceStatus,
+      fieldSkills: fieldSkillList,
+      fieldYears,
+      fieldMeasured,
     },
     {
       type: "text_similarity",
@@ -296,6 +328,11 @@ function scoreCandidateMatch({
       requiredYears: minExp,
       status: experienceStatus,
       score: experienceScore !== null ? Math.round(experienceScore * 10) / 10 : null,
+      totalScore: totalExperienceScore !== null ? Math.round(totalExperienceScore * 10) / 10 : null,
+      fieldSkills: fieldSkillList,
+      fieldYears,
+      fieldScore,
+      fieldMeasured,
     },
     textSimilarity: Math.round(textSimilarity * 1000) / 1000,
     evidence,

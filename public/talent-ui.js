@@ -525,7 +525,12 @@
     var items = [];
     (src.mustHave || []).forEach(function (n) { items.push({ skill: n, mode: "must" }); });
     (src.niceToHave || []).forEach(function (n) { items.push({ skill: n, mode: "nice" }); });
-    state.reqEdit = { jobId: jobId, job: job, items: items, minYears: src.minYears === null || src.minYears === undefined ? "" : String(src.minYears), fromDraft: !job.saved, message: "", error: "" };
+    // Skills the years are counted in. A job saved before this existed starts from the title suggestion, to be saved.
+    var savedExp = job.saved && Array.isArray(job.saved.experienceSkills) ? job.saved.experienceSkills : [];
+    var suggestedExp = job.draft && Array.isArray(job.draft.experienceSkills) ? job.draft.experienceSkills : [];
+    var useSuggested = !job.saved || !savedExp.length;
+    var expSkills = (useSuggested ? suggestedExp : savedExp).filter(function (n) { return items.some(function (i) { return i.skill === n; }); });
+    state.reqEdit = { jobId: jobId, job: job, items: items, expSkills: expSkills, expSuggested: Boolean(job.saved) && useSuggested && expSkills.length > 0, minYears: src.minYears === null || src.minYears === undefined ? "" : String(src.minYears), fromDraft: !job.saved, message: "", error: "" };
     renderRequirementEdit();
   }
 
@@ -566,7 +571,11 @@
         rd.type = "radio";
         rd.name = "req-" + job.id + "-" + it.skill;
         rd.checked = it.mode === m[0];
-        rd.addEventListener("change", function () { it.mode = m[0]; });
+        rd.addEventListener("change", function () {
+          it.mode = m[0];
+          if (m[0] === "off") ed.expSkills = (ed.expSkills || []).filter(function (n) { return n !== it.skill; });
+          renderRequirementEdit();
+        });
         lab.appendChild(rd);
         lab.appendChild(document.createTextNode(m[1]));
         row.appendChild(lab);
@@ -614,6 +623,35 @@
     yrRow.appendChild(el("span", "", "(leave empty for no minimum)"));
     box.appendChild(yrRow);
 
+    var counted = ed.items.filter(function (i) { return i.mode !== "off"; });
+    if (counted.length) {
+      var exRow = el("div");
+      exRow.style.cssText = "margin-top:12px";
+      exRow.appendChild(el("div", "", "Count years of experience in (tick the areas of work that matter for this job):"));
+      var exList = el("div");
+      exList.style.cssText = "display:flex;gap:14px;flex-wrap:wrap;margin-top:6px";
+      counted.forEach(function (i) {
+        var lab = el("label");
+        lab.style.cssText = "font-size:.88rem;display:inline-flex;gap:4px;align-items:center;cursor:pointer";
+        var cb = el("input");
+        cb.type = "checkbox";
+        cb.checked = (ed.expSkills || []).indexOf(i.skill) >= 0;
+        cb.addEventListener("change", function () {
+          var cur = (ed.expSkills || []).filter(function (n) { return n !== i.skill; });
+          if (cb.checked) cur.push(i.skill);
+          ed.expSkills = cur;
+        });
+        lab.appendChild(cb);
+        lab.appendChild(document.createTextNode(safeText(i.skill)));
+        exList.appendChild(lab);
+      });
+      exRow.appendChild(exList);
+      var exHelp = el("p", "", "The experience score is the average of total years and years in these areas, measured from the dated roles in the resume. Leave all unticked to use total years only." + (ed.expSuggested ? " Ticked from the job title. Save to apply." : ""));
+      exHelp.style.cssText = "font-size:.82rem;color:#76748f;margin:6px 0 0";
+      exRow.appendChild(exHelp);
+      box.appendChild(exRow);
+    }
+
     var save = el("button", "btn btn-primary btn-sm", job.state === "confirmed" ? "Save changes" : "Save and confirm");
     save.type = "button";
     save.style.marginTop = "14px";
@@ -633,7 +671,7 @@
     tApi("/api/admin/talent/jobs/" + encodeURIComponent(ed.jobId), {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ mustHave: must, niceToHave: nice, minYears: ed.minYears === "" ? null : Number(ed.minYears) })
+      body: JSON.stringify({ mustHave: must, niceToHave: nice, minYears: ed.minYears === "" ? null : Number(ed.minYears), experienceSkills: (ed.expSkills || []).filter(function (n) { return must.indexOf(n) >= 0 || nice.indexOf(n) >= 0; }) })
     })
       .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, body: j }; }); })
       .then(function (res) {
@@ -1108,8 +1146,11 @@
       : ex.status === "below" ? "below the requirement"
       : ex.status === "not_stated" ? "years not stated in the resume"
       : "no minimum set";
-    var exNote = (ex.statedYears === null || ex.statedYears === undefined ? "Years not stated" : ex.statedYears + " years") +
-      " against " + (ex.requiredYears ? ex.requiredYears + "+ years required" : "no minimum") + ", " + exText;
+    var fieldNames = (ex.fieldSkills || []).map(function (x) { return safeText(x); }).join(" / ");
+    var exNote = (ex.statedYears === null || ex.statedYears === undefined ? "Total years not stated" : ex.statedYears + " years in total") +
+      (fieldNames && ex.fieldMeasured ? ", " + ex.fieldYears + " years in " + fieldNames + " roles" : "") +
+      " against " + (ex.requiredYears ? ex.requiredYears + "+ years required" : "no minimum") + ", " + exText +
+      (fieldNames && ex.fieldMeasured === false ? ". Years in " + fieldNames + " could not be measured from the resume dates, so total years are used" : "");
     var bars = el("div");
     bars.style.marginTop = "12px";
     bars.appendChild(scoreBar("Must-have skills", bd.mustHaveScore, (m.matchedMust || []).length + " of " + mustTotal + " matched"));
@@ -1172,7 +1213,7 @@
       if (op.capped) {
         var cp = el("p", "", op.capReason === "ceiling"
           ? "The AI first said " + String(op.aiOverallRaw) + ". It is shown as " + String(op.overall) + ", because a resume alone cannot prove a perfect fit. That is decided at the interview."
-          : "The AI first said " + String(op.aiOverallRaw) + ". It is held to " + String(op.overall) + " because the rules found less evidence in the resume. The AI score can be at most 10 points above the rules score.");
+          : "The AI first said " + String(op.aiOverallRaw) + ". It is held to " + String(op.overall) + " because the rules found less evidence in the resume. The AI score is never above the rules score.");
         cp.style.cssText = "font-size:.85rem;font-weight:600;color:#76748f;margin:6px 0";
         fitBox.appendChild(cp);
       }
@@ -1188,7 +1229,7 @@
       var rs = el("p", "", "Reason: " + safeText(op.reason || "No reason given."));
       rs.style.fontSize = ".9rem";
       fitBox.appendChild(rs);
-      var cn = el("p", "", "The AI score can differ from the rules score, but never by more than 10 points above it, and never above 95, and it can vary a few points from one run to the next. The rules score is the one used for ranking. Compare the two and decide yourself.");
+      var cn = el("p", "", "The AI score can differ from the rules score, but it is never above the rules score and never above 95, and it can vary a few points from one run to the next. The rules score is the one used for ranking. Compare the two and decide yourself.");
       cn.style.cssText = "font-size:.8rem;color:#76748f";
       fitBox.appendChild(cn);
     }

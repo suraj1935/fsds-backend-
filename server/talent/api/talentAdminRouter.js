@@ -12,6 +12,7 @@ const { detectResumeFormat } = require("../intake/talentIntake");
 const { ExtractorQueue } = require("../extraction/extractorQueue");
 const { extractCandidateProfile } = require("../extraction/profileExtractor");
 const { rankCandidatesForJob } = require("../matching/candidateMatcher");
+const { fieldExperience } = require("../matching/fieldExperience");
 const { loadMatchInputs } = require("../matching/matchInputs");
 const { createLlmClient, scrubSecret } = require("../ai/client");
 const { redactResumeText } = require("../ai/redact");
@@ -57,7 +58,7 @@ function refreshStaleProfiles(repo) {
         const latest = repo.listResumesByCandidateId(c.id)[0];
         if (!latest || !String(latest.extractedText || "").trim()) continue;
         const prof = repo.getCandidateProfileByResumeId(latest.id);
-        if (prof && prof.taxonomyVersion === version) continue;
+        if (prof && prof.taxonomyVersion === version && prof.profileJson && Array.isArray(prof.profileJson.roles)) continue;
         const profile = extractCandidateProfile(latest.extractedText);
         repo.saveCandidateProfile(
           { candidateId: c.id, resumeId: latest.id, taxonomyVersion: version, extractorVersion: "rules-1", profileJson: profile, skillsFound: profile.skills.length },
@@ -76,6 +77,20 @@ function aliasesForJob(job) {
     if (wanted.has(e.name) && !e.ambiguous && Array.isArray(e.aliases) && e.aliases.length) out[e.name] = e.aliases.slice(0, 6);
   }
   return out;
+}
+
+// Years measured by the rules for this candidate and job, given to the AI so it does not guess its own.
+function experienceFactsFor(repo, cand, resume, job) {
+  try {
+    const prof = resume ? repo.getCandidateProfileByResumeId(resume.id) : null;
+    const pj = prof && prof.profileJson ? prof.profileJson : null;
+    const total = cand.experienceYears !== undefined && cand.experienceYears !== null ? cand.experienceYears : pj && pj.experience !== undefined ? pj.experience : null;
+    const fieldSkills = Array.isArray(job.experienceSkills) ? job.experienceSkills : [];
+    const fe = fieldSkills.length ? fieldExperience(pj, fieldSkills) : { years: null };
+    return { totalYears: total, fieldSkills, fieldYears: fe.years };
+  } catch {
+    return null;
+  }
 }
 
 function createTalentAdminRouter({
@@ -617,7 +632,7 @@ function createTalentAdminRouter({
             state: careersJobs.stateFor(o, saved),
             confirmedAt: saved ? saved.lastUpdatedAt || null : null,
             saved: saved
-              ? { mustHave: saved.mandatorySkills || [], niceToHave: saved.preferredSkills || [], minYears: saved.minimumExperience ?? null }
+              ? { mustHave: saved.mandatorySkills || [], niceToHave: saved.preferredSkills || [], minYears: saved.minimumExperience ?? null, experienceSkills: saved.experienceSkills || [] }
               : null,
             draft,
           };
@@ -646,6 +661,11 @@ function createTalentAdminRouter({
         minYears = Number(body.minYears);
         if (!Number.isFinite(minYears) || minYears < 0 || minYears > 40) return res.status(400).json({ ok: false, error: "Minimum years must be a number from 0 to 40." });
       }
+      // Skills the years of experience are counted in. They must be skills of this job. Empty means total years only.
+      const expArea = careersJobs.normalizeSkills(body.experienceSkills);
+      if (expArea.unknown.length) return res.status(400).json({ ok: false, error: "These skills are not in the skill list: " + expArea.unknown.slice(0, 5).join(", ") + "." });
+      const jobSkillSet = new Set([...must.skills, ...niceOnly]);
+      if (expArea.skills.some((x) => !jobSkillSet.has(x))) return res.status(400).json({ ok: false, error: "Years can only be counted in skills that are on this job." });
       const existing = repo.getJobById(id);
       const fields = {
         title: opening.title,
@@ -659,13 +679,14 @@ function createTalentAdminRouter({
         maximumExperience: null,
         mandatorySkills: must.skills,
         preferredSkills: niceOnly,
+        experienceSkills: expArea.skills,
         skills: Array.from(new Set([...must.skills, ...niceOnly])).sort(),
         status: "open",
         lastUpdatedAt: new Date().toISOString(),
       };
       if (existing) repo.updateJob(id, fields, "talent-admin");
       else repo.createJob({ id, ...fields }, "talent-admin");
-      res.json({ ok: true, jobId: id, state: "confirmed", mustHave: must.skills, niceToHave: niceOnly, minYears });
+      res.json({ ok: true, jobId: id, state: "confirmed", mustHave: must.skills, niceToHave: niceOnly, minYears, experienceSkills: expArea.skills });
     } catch {
       res.status(500).json({ ok: false, error: "Could not save the requirements." });
     }
@@ -856,7 +877,7 @@ function createTalentAdminRouter({
       const extraBody = runtime.thinkingEnabled ? null : { chat_template_kwargs: { enable_thinking: false } };
       const resp = await client.chatCompletions({
         model: runtime.model,
-        messages: buildFitMessages(redacted, job, aliasesForJob(job)),
+        messages: buildFitMessages(redacted, job, aliasesForJob(job), experienceFactsFor(repo, cand, latest, job)),
         maxTokens: Math.min(runtime.maxTokens || 1500, 1500),
         extraBody,
       });

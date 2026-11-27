@@ -350,7 +350,7 @@ test("Talent Admin - Upload validation, candidate view, rule match, AI add-only 
   }
 });
 
-test("Talent Admin - Migration 005 applies cleanly on a fresh and an existing (001-004) database", () => {
+test("Talent Admin - Migrations 005 and 006 apply cleanly on a fresh and an existing (001-004) database", () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "mig005-"));
   const migrationsDir = path.join(__dirname, "../../server/talent/db/migrations");
   try {
@@ -372,8 +372,7 @@ test("Talent Admin - Migration 005 applies cleanly on a fresh and an existing (0
     assert.equal(preApplied.length, 4);
 
     const postApplied = runMigrations(existingDb, migrationsDir);
-    assert.equal(postApplied.length, 1);
-    assert.equal(postApplied[0].version, 5);
+    assert.deepEqual(postApplied.map((m) => m.version), [5, 6]);
     existingDb.close();
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });

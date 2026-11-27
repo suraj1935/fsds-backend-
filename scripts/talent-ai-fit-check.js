@@ -10,6 +10,7 @@
 
 const { createLlmClient } = require("../server/talent/ai/client");
 const { buildFitMessages, parseFitReply, guardFitOpinion } = require("../server/talent/ai/fit");
+const { fieldExperience } = require("../server/talent/matching/fieldExperience");
 const { redactResumeText } = require("../server/talent/ai/redact");
 const { extractCandidateProfile, parseResumeSections } = require("../server/talent/extraction/profileExtractor");
 const { rankCandidatesForJob } = require("../server/talent/matching/candidateMatcher");
@@ -24,8 +25,8 @@ const RESUMES = {
 };
 
 const JOBS = {
-  vlocity: { id: "job-vlocity", title: "Salesforce Vlocity Developer / Lead Developer", mandatorySkills: ["Salesforce", "Salesforce Vlocity", "OmniScript", "Integration Procedures"], preferredSkills: ["Salesforce OmniStudio", "DataRaptor"], minimumExperience: 5, confirmed: true, status: "open" },
-  pardot: { id: "job-pardot", title: "Lead Salesforce Developer with Pardot", mandatorySkills: ["Salesforce", "Salesforce Pardot", "Apex", "Sales Cloud", "Service Cloud", "Experience Cloud"], preferredSkills: ["REST API"], minimumExperience: 4, confirmed: true, status: "open" },
+  vlocity: { id: "job-vlocity", title: "Salesforce Vlocity Developer / Lead Developer", mandatorySkills: ["Salesforce", "Salesforce Vlocity", "OmniScript", "Integration Procedures"], preferredSkills: ["Salesforce OmniStudio", "DataRaptor"], experienceSkills: ["Salesforce Vlocity"], minimumExperience: 5, confirmed: true, status: "open" },
+  pardot: { id: "job-pardot", title: "Lead Salesforce Developer with Pardot", mandatorySkills: ["Salesforce", "Salesforce Pardot", "Apex", "Sales Cloud", "Service Cloud", "Experience Cloud"], preferredSkills: ["REST API"], experienceSkills: ["Salesforce Pardot"], minimumExperience: 4, confirmed: true, status: "open" },
 };
 
 const CASES = [
@@ -62,12 +63,14 @@ let rulesNow = {};
 
 async function aiScore(client, model, who, jobKey) {
   const job = JOBS[jobKey];
-  const messages = buildFitMessages(redactResumeText(RESUMES[who]), job);
+  const profile = extractCandidateProfile(RESUMES[who]);
+  const fe = fieldExperience(profile, job.experienceSkills);
+  const messages = buildFitMessages(redactResumeText(RESUMES[who]), job, undefined, { totalYears: profile.experience, fieldSkills: job.experienceSkills, fieldYears: fe.years });
   const extra = /nemotron/i.test(model) ? { chat_template_kwargs: { enable_thinking: false } } : null;
   const r = await client.chatCompletions({ model, messages, maxTokens: 1500, extraBody: extra });
   const op = parseFitReply(r.content);
   if (!op) throw new Error("answer could not be read");
-  // Same guard the admin panel applies: skills fit from the rules, overall at most 10 above the rules score.
+  // Same guard the admin panel applies: skills fit from the rules, overall never above the rules score.
   return guardFitOpinion(op, job, ruleSkillSet(who), rulesNow[who + "-" + jobKey]);
 }
 

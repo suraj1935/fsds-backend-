@@ -80,7 +80,8 @@ test("ai-fit route: refuses when AI is off, then returns an opinion that leaves 
 
     const r = await auth(request(ctx.app).post(`/api/admin/talent/candidate/${id}/ai-fit?job=job-1`));
     assert.equal(r.status, 200);
-    assert.equal(r.body.opinion.overall, 82);
+    assert.equal(r.body.opinion.aiOverallRaw, 82);
+    assert.ok(r.body.opinion.overall <= Math.floor(r.body.opinion.rulesScore));
     assert.deepEqual(r.body.opinion.missingSkills, ["Automation Studio"]);
     assert.equal(JSON.stringify(r.body).includes(SECRET), false);
     // The prompt carries no name, email or phone.
@@ -159,12 +160,12 @@ test("ai-fit route does not flag a skill the AI also lists as missing", async ()
   }
 });
 
-test("guardFitOpinion: skills fit comes from the rules and overall is held to 10 above the rules score", () => {
+test("guardFitOpinion: skills fit comes from the rules and overall is never above the rules score", () => {
   const job = { mandatorySkills: ["SQL", "Python", "Machine Learning", "NLP"], preferredSkills: ["Tableau", "Excel"] };
   const op = { overall: 55, roleFit: 60, skillsFit: 80, experienceFit: 50, missingSkills: [], mustHaveShown: [], reason: "x" };
   const g = guardFitOpinion(op, job, new Set(["python", "tableau"]), 29.7);
   assert.equal(g.skillsFit, 30); // 1 of 4 must-haves = 25, plus 1 of 2 nice-to-have = +5
-  assert.equal(g.overall, 40);
+  assert.equal(g.overall, 29);
   assert.equal(g.capped, true);
   assert.equal(g.aiOverallRaw, 55);
   assert.equal(g.aiSkillsFitRaw, 80);
@@ -187,7 +188,7 @@ test("guardFitOpinion: a lower AI score is never raised, and no rules score mean
   assert.equal(noMust.skillsFit, 66);
 });
 
-test("ai-fit route holds a generous AI score to 10 above the rules score and keeps the first number visible", async () => {
+test("ai-fit route holds a generous AI score to the rules score and keeps the first number visible", async () => {
   const reply = JSON.stringify({ mustHaveShown: ["SQL", "Automation Studio"], missingSkills: [], skillsFit: 95, roleFit: 90, experienceFit: 90, overall: 96, reason: "Looks strong." });
   const ctx = build(reply);
   try {
@@ -201,7 +202,7 @@ test("ai-fit route holds a generous AI score to 10 above the rules score and kee
     assert.equal(o.aiOverallRaw, 96);
     assert.equal(o.skillsFit, 50); // the rules found SQL but not Automation Studio
     assert.equal(o.capped, true);
-    assert.ok(o.overall <= Math.round(o.rulesScore + 10));
+    assert.ok(o.overall <= Math.floor(o.rulesScore));
     assert.deepEqual(o.unverifiedShown, ["Automation Studio"]);
   } finally {
     ctx.cleanup();
@@ -210,7 +211,7 @@ test("ai-fit route holds a generous AI score to 10 above the rules score and kee
 
 test("guardFitOpinion: no AI-written number goes above 95, even for a perfect match", () => {
   const job = { mandatorySkills: ["SQL"], preferredSkills: [] };
-  const g = guardFitOpinion({ overall: 100, skillsFit: 100, roleFit: 100, experienceFit: 100, missingSkills: [], mustHaveShown: [], reason: "" }, job, new Set(["sql"]), 90.9);
+  const g = guardFitOpinion({ overall: 100, skillsFit: 100, roleFit: 100, experienceFit: 100, missingSkills: [], mustHaveShown: [], reason: "" }, job, new Set(["sql"]), 97.2);
   assert.equal(g.overall, 95);
   assert.equal(g.roleFit, 95);
   assert.equal(g.experienceFit, 95);
@@ -220,6 +221,9 @@ test("guardFitOpinion: no AI-written number goes above 95, even for a perfect ma
   assert.equal(g.aiOverallRaw, 100);
   const weak = guardFitOpinion({ overall: 55, skillsFit: 1, roleFit: 1, experienceFit: 1, missingSkills: [], mustHaveShown: [], reason: "" }, job, new Set(), 29.7);
   assert.equal(weak.capReason, "rules");
+  const below = guardFitOpinion({ overall: 100, skillsFit: 1, roleFit: 1, experienceFit: 1, missingSkills: [], mustHaveShown: [], reason: "" }, job, new Set(["sql"]), 90.9);
+  assert.equal(below.overall, 90); // held to the rules score, rounded down
+  assert.equal(below.capReason, "rules");
   const fine = guardFitOpinion({ overall: 80, skillsFit: 1, roleFit: 1, experienceFit: 1, missingSkills: [], mustHaveShown: [], reason: "" }, job, new Set(["sql"]), 90);
   assert.equal(fine.capped, false);
   assert.equal(fine.capReason, null);

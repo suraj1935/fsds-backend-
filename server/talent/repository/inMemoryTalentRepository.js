@@ -545,6 +545,7 @@ class InMemoryTalentRepository extends ITalentRepository {
       skills: clone(Array.isArray(job.skills) ? job.skills : []),
       mandatorySkills: clone(Array.isArray(job.mandatorySkills) ? job.mandatorySkills : []),
       preferredSkills: clone(Array.isArray(job.preferredSkills) ? job.preferredSkills : []),
+      experienceSkills: clone(Array.isArray(job.experienceSkills) ? job.experienceSkills : []),
       educationRequirements: clone(Array.isArray(job.educationRequirements) ? job.educationRequirements : []),
       certifications: clone(Array.isArray(job.certifications) ? job.certifications : []),
       roleResponsibilities: clone(Array.isArray(job.roleResponsibilities) ? job.roleResponsibilities : []),
