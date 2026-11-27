@@ -43,6 +43,7 @@ function createLlmClient(options = {}) {
         try {
           resp = await fetchImpl(url, {
             ...init,
+            redirect: "error",
             signal: controller.signal,
           });
         } finally {

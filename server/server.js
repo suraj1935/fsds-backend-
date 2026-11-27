@@ -1,8 +1,12 @@
 const path = require("path");
-const nodemailer = require("nodemailer");
 const config = require("../config");
 const { validateLead } = require("./aiAgent");
 const { createApp } = require("./app");
+const { createMailer } = require("./mail");
+const { openAdminDb, createAdminStore } = require("./admin/store");
+const { createAdminAuth } = require("./admin/auth");
+const { createGoogleClient } = require("./admin/googleClient");
+const { buildStartupSummary } = require("./diagnostics");
 const { createStore } = require("./storage");
 const { createKnowledge } = require("./knowledge");
 const { createLlm } = require("./knowledge/llm");
@@ -10,19 +14,7 @@ const { createAsk } = require("./knowledge/ask");
 
 const leadsDir = process.env.LEADS_DIR || path.join(__dirname, "..", "leads");
 
-let mailer = null;
-if (config.SMTP_HOST && config.SMTP_USER && config.SMTP_PASS) {
-  const transport = nodemailer.createTransport({
-    host: config.SMTP_HOST,
-    port: Number(config.SMTP_PORT),
-    secure: Number(config.SMTP_PORT) === 465,
-    auth: { user: config.SMTP_USER, pass: config.SMTP_PASS },
-    connectionTimeout: 10_000,
-    greetingTimeout: 10_000,
-    socketTimeout: 20_000,
-  });
-  mailer = { send: (m) => transport.sendMail(m) };
-}
+const mailer = createMailer(config);
 
 const store = createStore({ type: config.STORAGE, dir: leadsDir });
 
@@ -32,6 +24,7 @@ const ask = Object.assign(createAsk({ knowledge, llm: createLlm(), dailyLimit: c
 
 let talentIntake = null;
 let talentRepo = null;
+let talentAdmin = null;
 
 function closeTalentDb() {
   if (talentRepo) {
@@ -45,36 +38,36 @@ function closeTalentDb() {
   }
 }
 
+function getRepository() {
+  if (!talentRepo) {
+    const fs = require("fs");
+    const { DatabaseSync } = require("node:sqlite");
+    const { SqliteTalentRepository } = require("./talent/repository/sqliteTalentRepository");
+    const { runMigrations } = require("./talent/db/migrator");
+
+    const dbPath = config.TALENT_DB_PATH || path.join(__dirname, "..", "data", "talent", "talent.sqlite");
+    const dbDir = path.dirname(dbPath);
+    fs.mkdirSync(dbDir, { recursive: true });
+    let db = null;
+    try {
+      db = new DatabaseSync(dbPath);
+      db.exec("PRAGMA journal_mode = WAL;");
+      db.exec("PRAGMA foreign_keys = ON;");
+      runMigrations(db);
+      talentRepo = new SqliteTalentRepository(db);
+    } catch (err) {
+      if (db) {
+        try { db.close(); } catch { /* ignore close error */ }
+      }
+      talentRepo = null;
+      throw err;
+    }
+  }
+  return talentRepo;
+}
+
 if (config.TALENT_INTAKE_ENABLED) {
   const { createTalentIntake } = require("./talent/intake");
-  const getRepository = () => {
-    if (!talentRepo) {
-      const fs = require("fs");
-      const { DatabaseSync } = require("node:sqlite");
-      const { SqliteTalentRepository } = require("./talent/repository/sqliteTalentRepository");
-      const { runMigrations } = require("./talent/db/migrator");
-
-      const dbDir = path.join(__dirname, "..", "data", "talent");
-      fs.mkdirSync(dbDir, { recursive: true });
-      const dbPath = path.join(dbDir, "talent.sqlite");
-      let db = null;
-      try {
-        db = new DatabaseSync(dbPath);
-        db.exec("PRAGMA journal_mode = WAL;");
-        db.exec("PRAGMA foreign_keys = ON;");
-        runMigrations(db);
-        talentRepo = new SqliteTalentRepository(db);
-      } catch (err) {
-        if (db) {
-          try { db.close(); } catch { /* ignore close error */ }
-        }
-        talentRepo = null;
-        throw err;
-      }
-    }
-    return talentRepo;
-  };
-
   talentIntake = createTalentIntake({
     getRepository,
     leadsDir,
@@ -84,9 +77,31 @@ if (config.TALENT_INTAKE_ENABLED) {
   });
 }
 
-const { app, resumePending, cleanup, stop } = createApp({ config, mailer, validateLead, store, ask, talentIntake });
+if (config.TALENT_ADMIN_ENABLED) {
+  if (config.TALENT_ADMIN_USE_LEADS_KEY && config.NODE_ENV !== "production") {
+    console.warn("WARNING: TALENT_ADMIN_USE_LEADS_KEY=true — sharing ADMIN_KEY for talent admin routes (development only).");
+  }
+  talentAdmin = { repo: getRepository() };
+}
+
+// Google sign-in for the admin panel: OFF unless ADMIN_GOOGLE_ENABLED=true. Uses its own small database.
+let adminSessions = null;
+let adminStore = null;
+if (config.ADMIN_GOOGLE_ENABLED) {
+  const missing = ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "ADMIN_PUBLIC_URL", "INITIAL_OWNER_EMAIL"].filter((k) => !config[k]);
+  if (missing.length) {
+    console.error("Google sign-in is on but these settings are missing: " + missing.join(", "));
+    process.exit(1);
+  }
+  adminStore = createAdminStore(openAdminDb(config.ADMIN_DB_PATH));
+  adminStore.purgeExpiredSessions();
+  adminSessions = createAdminAuth({ config, store: adminStore, google: createGoogleClient({ clientId: config.GOOGLE_CLIENT_ID, clientSecret: config.GOOGLE_CLIENT_SECRET }) });
+}
+
+const { app, resumePending, cleanup, stop } = createApp({ config, mailer, validateLead, store, ask, talentIntake, talentAdmin, adminSessions });
 
 const server = app.listen(config.PORT, () => {
+  console.log("Startup summary: " + buildStartupSummary(config, { envFileFound: config.ENV_FILE_FOUND, mailOn: Boolean(mailer) }));
   console.log(`Chatbot listening on port ${config.PORT} (mail: ${mailer ? "on" : "off"}, llm: ${process.env.LLM_API_KEY ? "on" : "off"}, storage: ${store.kind}, ask: ${knowledge.enabled ? knowledge.size + " passages" : "off"})`);
 });
 
@@ -101,6 +116,7 @@ function shutdown(signal) {
   stop();
   server.close(() => {
     closeTalentDb();
+    if (adminStore) adminStore.close();
     process.exit(0);
   });
   setTimeout(() => {

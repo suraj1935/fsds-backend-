@@ -7,7 +7,7 @@ const { DatabaseSync } = require("node:sqlite");
 
 const { SqliteTalentRepository } = require("../server/talent/repository/sqliteTalentRepository");
 const { rankCandidatesForJob } = require("../server/talent/matching");
-const { parseResumeSections } = require("../server/talent/extraction/profileExtractor");
+const { loadMatchInputs } = require("../server/talent/matching/matchInputs");
 
 function parseArgs(args) {
   let jobId = null;
@@ -177,35 +177,8 @@ async function runMatchCli(options = {}) {
       return { ok: false, error: "job not found" };
     }
 
-    // 2. Fetch all candidates and filter out erased
-    const candidates = repo.listCandidates().filter((c) => !c.erasedAt && c.name !== "Erased");
-
-    // 3. Fetch skills, profiles, and resume sections for eligible candidates
-    const candidateSkillsMap = new Map();
-    const candidateProfilesMap = new Map();
-    const resumeSectionsMap = new Map();
-
-    for (const cand of candidates) {
-      const skills = repo.listCandidateSkills(cand.id);
-      candidateSkillsMap.set(cand.id, skills);
-
-      const resumes = repo.listResumesByCandidateId(cand.id);
-      if (resumes.length > 0) {
-        const latestResume = resumes[0];
-        cand.resumeStatus = latestResume.processingStatus;
-
-        const prof = repo.getCandidateProfileByResumeId(latestResume.id);
-        if (prof && prof.profileJson) {
-          candidateProfilesMap.set(cand.id, prof.profileJson);
-        }
-
-        const resumeText = latestResume.extractedText || latestResume.cleanedText || "";
-        if (resumeText) {
-          const sections = parseResumeSections(resumeText);
-          resumeSectionsMap.set(cand.id, sections);
-        }
-      }
-    }
+    // 2. Fetch all active candidates with skills, profiles and resume sections (shared with the admin match route)
+    const { candidates, candidateSkillsMap, candidateProfilesMap, resumeSectionsMap } = loadMatchInputs(repo);
 
     // 4. Run matching and ranking
     const allRanked = rankCandidatesForJob({

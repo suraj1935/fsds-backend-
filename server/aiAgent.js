@@ -131,7 +131,10 @@ Return ONLY a JSON object: {"valid": boolean, "field": "name"|"query"|"", "reaso
       clearTimeout(timeoutId);
     }
 
-    const parsed = JSON.parse(response.choices[0].message.content);
+    // The model can answer with nothing, "null" or a list. Only a JSON object is usable; anything else is skipped.
+    const content = response && response.choices && response.choices[0] && response.choices[0].message ? response.choices[0].message.content : null;
+    const parsed = typeof content === "string" ? JSON.parse(content) : null;
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("the model reply was empty or not a JSON object");
     if (parsed.valid === false) {
       const field = parsed.field === "name" ? "name" : "query";
       const reason = sanitizeReply(parsed.reason, "") || "Please provide valid information.";

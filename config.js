@@ -2,11 +2,14 @@
 // Passwords and API keys (SMTP_PASS, LLM_API_KEY) go in .env only, never here.
 // Locally you can put them in a .env file next to this one (see .env.example).
 const fs = require("fs");
+const { normalizeKey } = require("./server/keys");
 const path = require("path");
 
+let envFileFound = false;
 try {
   const envFile = path.join(__dirname, ".env");
-  if (fs.existsSync(envFile) && typeof process.loadEnvFile === "function") process.loadEnvFile(envFile);
+  envFileFound = fs.existsSync(envFile);
+  if (envFileFound && typeof process.loadEnvFile === "function") process.loadEnvFile(envFile);
 } catch (e) {
   console.warn("Could not read .env:", e.message);
 }
@@ -38,7 +41,7 @@ const config = {
   ASK_RATE_MAX: Number(env.ASK_RATE_MAX) || 30,
   // Where leads are kept: "file" (default). See server/storage/index.js to add a database.
   // Access key for the owner's lead dashboard at /leads. Leave empty to switch the dashboard off. Put it in .env only.
-  ADMIN_KEY: env.ADMIN_KEY || "",
+  ADMIN_KEY: normalizeKey(env.ADMIN_KEY),
   STORAGE: env.STORAGE || "file",
   // Text files the chatbot may answer questions from. Empty folder = "Ask a question" stays off.
   KNOWLEDGE_DIR: env.KNOWLEDGE_DIR || path.join(__dirname, "data", "knowledge"),
@@ -50,9 +53,29 @@ const config = {
   TALENT_EXTRACTION_ENABLED: parseTruthyEnv(env.TALENT_EXTRACTION_ENABLED),
   // Talent Candidate Profile Extraction: enables rule-based skills and candidate profile extraction. Default is false.
   TALENT_PROFILE_ENABLED: parseTruthyEnv(env.TALENT_PROFILE_ENABLED),
+  // Talent Admin Backend (Step 10b): OFF by default unless TALENT_ADMIN_ENABLED=true and TALENT_ADMIN_KEY (>=24 chars) is set.
+  TALENT_ADMIN_ENABLED: parseTruthyEnv(env.TALENT_ADMIN_ENABLED),
+  TALENT_ADMIN_KEY: normalizeKey(env.TALENT_ADMIN_KEY),
+  TALENT_ADMIN_USE_LEADS_KEY: parseTruthyEnv(env.TALENT_ADMIN_USE_LEADS_KEY),
+  TALENT_SETTINGS_MASTER_KEY: env.TALENT_SETTINGS_MASTER_KEY || "",
+  TALENT_LLM_URL_ALLOWLIST: env.TALENT_LLM_URL_ALLOWLIST || "integrate.api.nvidia.com",
+  // Google sign-in for the admin panel. OFF by default. Names only here; values go in .env.
+  ADMIN_GOOGLE_ENABLED: parseTruthyEnv(env.ADMIN_GOOGLE_ENABLED),
+  GOOGLE_CLIENT_ID: env.GOOGLE_CLIENT_ID || "",
+  GOOGLE_CLIENT_SECRET: env.GOOGLE_CLIENT_SECRET || "",
+  // Base address used to build the Google redirect address. Never taken from the request.
+  ADMIN_PUBLIC_URL: String(env.ADMIN_PUBLIC_URL || "").trim().replace(/\/+$/, ""),
+  INITIAL_OWNER_EMAIL: String(env.INITIAL_OWNER_EMAIL || "").trim().toLowerCase(),
+  ADMIN_DB_PATH: (env.ADMIN_DB_PATH && String(env.ADMIN_DB_PATH).trim())
+    ? path.resolve(__dirname, String(env.ADMIN_DB_PATH).trim())
+    : path.join(__dirname, "data", "admin", "admin.sqlite"),
+  TALENT_DB_PATH: (env.TALENT_DB_PATH && String(env.TALENT_DB_PATH).trim())
+    ? path.resolve(__dirname, String(env.TALENT_DB_PATH).trim())
+    : path.join(__dirname, "data", "talent", "talent.sqlite"),
 };
 
 config.parseTruthyEnv = parseTruthyEnv;
+config.ENV_FILE_FOUND = envFileFound;
 
 if (isProd) {
   const required = ["ALLOWED_ORIGINS", "LEAD_TO", "SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_PASS"];
@@ -64,6 +87,22 @@ if (isProd) {
   if (config.ALLOWED_ORIGINS.split(",").map((s) => s.trim()).includes("*")) {
     console.error('ALLOWED_ORIGINS must list your real site address(es) in production, not "*".');
     process.exit(1);
+  }
+  // Admin sign-in checks. Messages name the setting only, never a value.
+  if (config.ADMIN_KEY && config.ADMIN_KEY.length < 24) {
+    console.error("ADMIN_KEY is too short for production (use at least 24 characters).");
+    process.exit(1);
+  }
+  if (config.ADMIN_GOOGLE_ENABLED) {
+    const gMissing = ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "ADMIN_PUBLIC_URL", "INITIAL_OWNER_EMAIL"].filter((k) => !config[k]);
+    if (gMissing.length) {
+      console.error("Google sign-in is on but these settings are missing: " + gMissing.join(", "));
+      process.exit(1);
+    }
+    if (!/^https:\/\//i.test(config.ADMIN_PUBLIC_URL)) {
+      console.error("ADMIN_PUBLIC_URL must start with https:// in production.");
+      process.exit(1);
+    }
   }
 } else if (config.ALLOWED_ORIGINS === "*") {
   console.warn('ALLOWED_ORIGINS is "*" (development only).');

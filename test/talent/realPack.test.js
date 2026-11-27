@@ -5,6 +5,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const os = require("node:os");
+const crypto = require("node:crypto");
 const { DatabaseSync } = require("node:sqlite");
 
 const { runDemoCli } = require("../../scripts/talent-demo");
@@ -57,9 +58,9 @@ test("Real pack - Demo guard refuses non-real DB with --real-local and non-rehea
 });
 
 test("Real pack - Real-local demo HTML and rating sheet contain no email or phone patterns", () => {
-  const tmpId = `test-run-${Date.now()}`;
+  const tmpId = `test-run-${crypto.randomUUID()}`;
   const runDir = path.join(REAL_ROOT, tmpId);
-  const tmpDb = path.join(REAL_ROOT, `tmp-real-${Date.now()}.db`);
+  const tmpDb = path.join(REAL_ROOT, `tmp-real-${crypto.randomUUID()}.db`);
 
   const db = new DatabaseSync(tmpDb);
   runMigrations(db);
@@ -185,7 +186,11 @@ test("Real pack - Import pre-check counts real contact info without printing it 
 });
 
 test("Real pack - Owner summary reproduces fixture numbers and reports failed acceptance setting", () => {
-  const tmpId = `summary-test-${Date.now()}`;
+  const tmpId = `summary-test-${crypto.randomUUID()}`;
+  // The thresholds come from a temp file written here, not from the owner's data/real/acceptance.json (gitignored, may differ or be missing).
+  const tmpAcceptDir = fs.mkdtempSync(path.join(os.tmpdir(), "real-accept-"));
+  const acceptancePath = path.join(tmpAcceptDir, "acceptance.json");
+  fs.writeFileSync(acceptancePath, JSON.stringify({ minTop5ShareOfStrongFit: 0.6, maxStrongFitInBottomHalf: 0, mustBeatRandom: true }));
   const runDir = path.join(REAL_ROOT, tmpId);
   try {
     const fixtureStats = {
@@ -213,7 +218,7 @@ test("Real pack - Owner summary reproduces fixture numbers and reports failed ac
     const res = runOwnerSummaryCli({
       runName: tmpId,
       outDir: runDir,
-      acceptancePath: path.join(REAL_ROOT, "acceptance.json"),
+      acceptancePath,
       fixtureStats,
       logger: { log: () => {}, error: () => {} },
     });
@@ -241,5 +246,6 @@ test("Real pack - Owner summary reproduces fixture numbers and reports failed ac
     if (fs.existsSync(runDir)) {
       fs.rmSync(runDir, { recursive: true, force: true });
     }
+    fs.rmSync(tmpAcceptDir, { recursive: true, force: true });
   }
 });

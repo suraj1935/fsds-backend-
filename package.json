@@ -16,6 +16,7 @@
     "cors": "^2.8.5",
     "express": "^4.19.2",
     "express-rate-limit": "^7.4.0",
+    "google-auth-library": "^11.3.4",
     "helmet": "^8.0.0",
     "mammoth": "1.13.0",
     "multer": "^2.0.0",

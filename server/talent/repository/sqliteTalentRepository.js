@@ -435,9 +435,12 @@ class SqliteTalentRepository extends ITalentRepository {
     return updated;
   }
 
-  listCandidates({ status, search } = {}) {
+  listCandidates({ status, search, excludeErased = false } = {}) {
     let sql = "SELECT * FROM candidates WHERE 1=1";
     const params = [];
+    if (excludeErased) {
+      sql += " AND erased_at IS NULL";
+    }
     if (status) {
       sql += " AND status = ?";
       params.push(status);
@@ -750,7 +753,10 @@ class SqliteTalentRepository extends ITalentRepository {
 
   findResumeBySha256(sha256) {
     if (!sha256) return null;
-    const row = this.db.prepare("SELECT * FROM resumes WHERE sha256 = ? LIMIT 1;").get(sha256);
+    // A resume that belongs to an active candidate is found before one whose candidate was erased.
+    const row = this.db.prepare(
+      "SELECT r.* FROM resumes r LEFT JOIN candidates c ON c.id = r.candidate_id WHERE r.sha256 = ? ORDER BY (c.erased_at IS NOT NULL) ASC LIMIT 1;"
+    ).get(sha256);
     return rowToResume(row);
   }
 
@@ -1691,6 +1697,46 @@ class SqliteTalentRepository extends ITalentRepository {
         application: savedApplication,
       };
     });
+  }
+
+  // --- Talent Settings (Migration 005) & Audit Listing ---
+  getSetting(key) {
+    const row = this.db.prepare("SELECT key, value, updated_at FROM talent_settings WHERE key = ?;").get(String(key));
+    return row ? { key: row.key, value: row.value, updatedAt: row.updated_at } : null;
+  }
+
+  setSetting(key, value) {
+    const now = new Date().toISOString();
+    this.db.prepare(`
+      INSERT INTO talent_settings (key, value, updated_at)
+      VALUES (?, ?, ?)
+      ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at;
+    `).run(String(key), String(value), now);
+    return { key: String(key), value: String(value), updatedAt: now };
+  }
+
+  deleteSetting(key) {
+    this.db.prepare("DELETE FROM talent_settings WHERE key = ?;").run(String(key));
+    return true;
+  }
+
+  listSettings() {
+    const rows = this.db.prepare("SELECT key, value, updated_at FROM talent_settings ORDER BY key ASC;").all();
+    return rows.map((r) => ({ key: r.key, value: r.value, updatedAt: r.updated_at }));
+  }
+
+  listAuditLogs({ limit = 100 } = {}) {
+    const cap = Math.max(1, Math.min(500, Number(limit) || 100));
+    const rows = this.db.prepare("SELECT * FROM audit_log ORDER BY timestamp DESC LIMIT ?;").all(cap);
+    return rows.map((r) => ({
+      id: r.id,
+      entityType: r.entity_type,
+      entityId: r.entity_id,
+      action: r.action,
+      changes: JSON.parse(r.changes || "{}"),
+      actor: r.actor,
+      timestamp: r.timestamp,
+    }));
   }
 }
 

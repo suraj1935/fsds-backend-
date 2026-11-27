@@ -38,6 +38,7 @@ class InMemoryTalentRepository extends ITalentRepository {
     this.applications = new Map();
     this.candidateLinks = new Map();
     this.candidateProfiles = new Map();
+    this.settings = new Map();
     this.auditLog = [];
   }
 
@@ -1244,6 +1245,39 @@ class InMemoryTalentRepository extends ITalentRepository {
         application: savedApplication,
       };
     });
+  }
+
+  // --- Talent Settings & Audit Listing ---
+  getSetting(key) {
+    const item = this.settings.get(String(key));
+    return item ? clone(item) : null;
+  }
+
+  setSetting(key, value) {
+    const now = new Date().toISOString();
+    const rec = { key: String(key), value: String(value), updatedAt: now };
+    this.settings.set(String(key), rec);
+    return clone(rec);
+  }
+
+  deleteSetting(key) {
+    this.settings.delete(String(key));
+    return true;
+  }
+
+  listSettings() {
+    return Array.from(this.settings.values())
+      .map(clone)
+      .sort((a, b) => a.key.localeCompare(b.key));
+  }
+
+  listAuditLogs({ limit = 100 } = {}) {
+    const cap = Math.max(1, Math.min(500, Number(limit) || 100));
+    return this.auditLog
+      .slice()
+      .sort((a, b) => String(b.timestamp).localeCompare(String(a.timestamp)))
+      .slice(0, cap)
+      .map(clone);
   }
 }
 

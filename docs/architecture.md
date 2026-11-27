@@ -746,6 +746,17 @@ Profile extraction (`server/talent/extraction/profileExtractor.js`) is strictly 
 - **Anonymised Demo Report (`scripts/talent-demo.js --real-local`)**: Enforces `data/real/` DB and output paths (refusing `data/talent/talent.sqlite` and tracked paths), renders pseudonyms only, and displays `"Real resumes, anonymised, for internal testing only. Not for sharing outside the team."`.
 - **Rating Sheet & Owner Summary**: `scripts/talent-real-rating-sheet.js` generates `rating-sheet.csv` (applied role + up to 2 random roles) and `rating-instructions.txt`; `scripts/talent-owner-summary.js` writes plain-language `summary.md` against `data/real/acceptance.json` on the DEV split only (`--set test` requires `--confirm-test` and logs to `data/labels/test-runs.log`).
 
+### Step 10b: Secure Talent Admin Backend (`/api/admin/talent/*`)
+- **Disabled by Default**: All routes return `404` unless `TALENT_ADMIN_ENABLED=true` and `TALENT_ADMIN_KEY` ($\ge 24$ chars) are set; authenticated via Bearer token (`crypto.timingSafeEqual`) with failed-attempt rate limiting.
+- **Migration 005 (`005_talent_settings.sql`)**: Adds `talent_settings` (`key`, `value`, `updated_at`). API keys are encrypted at rest with AES-256-GCM using `TALENT_SETTINGS_MASTER_KEY` ($\ge 32$ bytes) and are write-only (only `apiKeySet` and `apiKeyLast4` are exposed). Stored settings override `TALENT_LLM_*` fallbacks; `LLM_*` is never read.
+- **URL Allowlist & SSRF Guard**: `baseUrl` must be `https://`, in `TALENT_LLM_URL_ALLOWLIST` (default `integrate.api.nvidia.com`), and must not resolve to private, loopback, or link-local IP addresses.
+- **Endpoints**: `GET/PUT /settings`, `POST /settings/test-connection`, `GET /models`, `POST /upload` (5 MB max, magic-byte checked PDF/DOCX/DOC, worker-extracted, rules-profiled), `GET /candidates`, `GET /candidate/:id` (pseudonyms only, no PII), `POST /candidate/:id/match?job=ID`, `POST /candidate/:id/ai-analysis` (add-only `"suggested, needs review"` quotes; never alters score/years), `DELETE /candidate/:id` (anonymises & removes managed file), `GET /audit` (field names & IDs only).
+
+### Step 10c: Talent Admin UI (`site/leads.html`, `public/talent-ui.js`, `public/talent-escape.js`)
+- Adds a `Talent` nav button and `#viewTalent` container to `site/leads.html` without altering the existing `Leads` or `Job openings` views.
+- Uses a separate `sessionStorage` key (`fsds_talent_admin_key`, cleared on sign out) and shows `"The talent screen is switched off on this server."` on HTTP `404`.
+- Serves `public/talent-escape.js` and `public/talent-ui.js` via explicit routes (`/admin/talent-escape.js`, `/admin/talent-ui.js`) and renders all resume/AI text via `textContent` / DOM creation (never `innerHTML`).
+
 ---
 
 ## 9. Open Decisions
@@ -770,3 +781,23 @@ Profile extraction (`server/talent/extraction/profileExtractor.js`) is strictly 
 - **Step 9**: Idempotent migration of existing leads into candidates (with `--dry-run` flag; matches leads by `lead_id` to prevent duplicate ingestion of existing leads)
 - **Step 10**: Admin API endpoints and recruiter dashboard review workflow
 
+
+## Admin sign-in, roles and the admin database
+
+All of this is OFF unless `ADMIN_GOOGLE_ENABLED=true`. With it off, the admin panel works exactly as before with the access key.
+
+**Settings (names only; values live in `.env`)**: `ADMIN_GOOGLE_ENABLED`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `ADMIN_PUBLIC_URL`, `INITIAL_OWNER_EMAIL`, `ADMIN_DB_PATH` (default `data/admin/admin.sqlite`, git-ignored). `ADMIN_KEY` stays as the emergency key. `TALENT_ADMIN_ENABLED` is the only switch signed-in users need for Talent.
+
+**Code**
+- `server/admin/store.js`: opens the separate admin SQLite database, runs `server/admin/migrations/*.sql` (its own folder; talent migrations 001 to 005 are untouched) and holds the store. Tables: `admin_users`, `allowed_domains`, `admin_sessions` (sha256 of the token only), `admin_audit`.
+- `server/admin/auth.js`: Google authorization code flow with PKCE, state and nonce; ID token checks (issuer, audience, expiry, nonce, `email_verified`); sessions; CSRF; the user, domain and audit routes (owner only).
+- `server/admin/googleClient.js`: the real Google client (`google-auth-library`). Tests replace it with a stub.
+- `public/admin-shell.js` and `public/admin-settings.js`: navigation, account menu, Integrations, Careers lead list and the Settings page. They use `textContent` only.
+
+**Who may sign in**: (a) an exact email in `admin_users` that is active, or (b) an email whose domain is in `allowed_domains` (active) and the Google token carries a hosted-domain claim equal to that domain. A personal Gmail address can only pass (a). `INITIAL_OWNER_EMAIL` becomes the first owner only when no owner exists. Anything else shows one neutral message; the log and audit table keep a reason code only, never the email.
+
+**Roles**: owner (everything, plus users, settings, domains), recruiter (Leads, Careers, Talent), viewer (read-only Leads and Careers). The last active owner cannot be switched off, demoted or removed. The server enforces roles on every route; the page only hides what a role cannot use.
+
+**Sessions and CSRF**: 32 random bytes, only the sha256 stored, cookie `HttpOnly`, `SameSite=Lax`, `Secure` in production, 8 hours, a new session on each sign-in, deleted on sign-out. Every state-changing request that uses a session must send the `X-CSRF-Token` header (fetched from `GET /api/admin/me`). Requests using the emergency key as a Bearer token need no CSRF token; they count as owner and are audited as `emergency-key`.
+
+**Admin pages**: Leads, Careers (job openings plus leads from the careers page), Talent, Integrations (placeholder for LinkedIn, Naukri and Indeed; none connected) and Settings (owner only: users and access, allowed domains, AI settings, system status, recent activity).

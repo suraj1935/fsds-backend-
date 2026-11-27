@@ -65,7 +65,7 @@ test("Demo HTML contains no email addresses, phone numbers, em dashes, or extern
   assert.equal(/https?:\/\//i.test(html), false, "HTML must not contain external URLs or CDN links");
 
   // Required banners and notes
-  assert.ok(html.includes("Demo on sample data. These are made-up resumes, not real applicants."));
+  assert.ok(html.includes("Made-up resumes, for testing the system."));
   assert.ok(html.includes("The system suggests and explains. It never rejects anyone."));
   assert.ok(html.includes("24 pairs, 2 jobs, made-up data. This shows the code works, not real accuracy."));
 });

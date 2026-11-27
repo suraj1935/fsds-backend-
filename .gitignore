@@ -10,6 +10,7 @@ data/labels/
 ml/data/
 data/rehearsal/
 data/real/
+data/admin-test/
 data/talent-resumes/
 test-output.txt
 ml/.venv/
@@ -19,3 +20,4 @@ __pycache__/
 *.pyc
 
 
+data/admin/

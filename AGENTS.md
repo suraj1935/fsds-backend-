@@ -101,6 +101,10 @@ All entities carry unique IDs (`crypto.randomUUID()`) and ISO `createdAt` / `upd
   - `scripts/talent-real-import.js` runs a PII pre-check (counts without printing contacts, dry-run by default) before importing into `data/real/talent-real.db`.
   - `scripts/talent-demo.js --real-local` requires DB and output under `data/real/`, refuses `data/talent/talent.sqlite`, and shows pseudonyms only.
   - `scripts/talent-owner-summary.js` evaluates DEV pairs only (`--set test` requires `--confirm-test` and logs to `data/labels/test-runs.log`) against `data/real/acceptance.json`.
+- **Talent Admin Backend (Step 10b)**:
+  - `/api/admin/talent/*` returns `404` unless `TALENT_ADMIN_ENABLED=true` and `TALENT_ADMIN_KEY` (>= 24 chars) are set.
+  - `talent_settings` (migration `005_talent_settings.sql`) encrypts API keys with AES-256-GCM via `TALENT_SETTINGS_MASTER_KEY` (>= 32 bytes), enforces `https://` + `TALENT_LLM_URL_ALLOWLIST` + non-private DNS, and never reads `LLM_*`.
+  - AI analysis is strictly add-only (`"suggested, needs review"`) and never alters rule-based scores or experience years.
   - **Candidate Origin**: The `candidates` table marks local benchmark samples using `status: "local_sample"` (no schema migration needed).
   - **Pseudonymization**: Candidate names are strictly pseudonymous (`Sample <8-char-sha256-hex>`). Real candidate names are never stored. Contact details (email or phone) are extracted from resume text to satisfy the deduplication and contact constraints; resumes with no contact info are skipped.
   - **Safety & Idempotency**: Original files in the source folder are never modified, moved, or deleted. Resumes are copied into `data/talent-resumes/<sha256>.<format>` and stored. Files with identical checksums are never imported twice.

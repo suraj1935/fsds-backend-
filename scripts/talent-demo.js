@@ -260,8 +260,12 @@ function buildDemoPayload({ dbPath, labelsPath, splitPath }) {
     secondLook.sort((a, b) => a.pseudonym.localeCompare(b.pseudonym));
 
     const devEval = computeDevEvalMetrics({ repo, labelsPath, splitPath });
+    // Which inputs for the answer-key section are missing (names only, no paths).
+    const evalMissing = [];
+    if (!fs.existsSync(labelsPath)) evalMissing.push("recruiter ratings file (labels)");
+    if (!fs.existsSync(splitPath)) evalMissing.push("split file");
 
-    return { jobTabs, secondLook, devEval };
+    return { jobTabs, secondLook, devEval, evalMissing };
   } finally {
     db.close();
   }
@@ -271,8 +275,8 @@ function renderDemoHtml(payload, options = {}) {
   const realLocal = Boolean(options.realLocal);
   const bannerText = realLocal
     ? "Real resumes, anonymised, for internal testing only. Not for sharing outside the team."
-    : "Demo on sample data. These are made-up resumes, not real applicants.";
-  const pageTitle = realLocal ? "Candidate Screening Report (Real Resumes, Anonymised)" : "Candidate Screening Demo (Sample Data)";
+    : "Made-up resumes, for testing the system.";
+  const pageTitle = realLocal ? "Candidate Screening Report (Real Resumes, Anonymised)" : "Candidate Screening Demo (Made-up Resumes)";
   const safeJson = JSON.stringify(payload).replace(/</g, "\\u003c");
 
   const devRowsHtml = (payload.devEval || [])
@@ -285,6 +289,27 @@ function renderDemoHtml(payload, options = {}) {
       </tr>`
     )
     .join("");
+
+  // Answer-key section: the table only when ratings exist; otherwise one plain sentence about what is missing.
+  const hasEval = Array.isArray(payload.devEval) && payload.devEval.length > 0;
+  const missingList = Array.isArray(payload.evalMissing) ? payload.evalMissing : [];
+  const missingWhat = missingList.length ? missingList.join(" and ") : "recruiter ratings for this run";
+  const answerKeyHtml = hasEval
+    ? `<p class="note">Dev set only (24 pairs across 2 jobs). NDCG@5 measures how well the top 5 order matches human ratings (1.000 is best). P@5 is the share of the top 5 that are good fits.</p>
+    <table class="eval-table">
+      <thead>
+        <tr>
+          <th>Method</th>
+          <th>NDCG@5</th>
+          <th>P@5</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${devRowsHtml}
+      </tbody>
+    </table>
+    <p class="note"><strong>${realLocal ? "Dev set only. Treat this as a first check, not proof of accuracy." : "24 pairs, 2 jobs, made-up data. This shows the code works, not real accuracy."}</strong></p>`
+    : `<p class="note" id="answer-key-missing">Not shown: the ${escapeHtml(missingWhat)} ${missingList.length > 1 ? "were" : "was"} not found. Supply a labels CSV with --labels <file> and a split file with --split <file> (make them with scripts/talent-label-template.js and scripts/talent-split.js).</p>`;
 
   const secondLookHtml = payload.secondLook
     .map(
@@ -577,27 +602,15 @@ function renderDemoHtml(payload, options = {}) {
     </div>
 
     <h2>Checked against answer key</h2>
-    <p class="note">Dev set only (24 pairs across 2 jobs). NDCG@5 measures how well the top 5 order matches human ratings (1.000 is best). P@5 is the share of the top 5 that are good fits.</p>
-    <table class="eval-table">
-      <thead>
-        <tr>
-          <th>Method</th>
-          <th>NDCG@5</th>
-          <th>P@5</th>
-        </tr>
-      </thead>
-      <tbody>
-        ${devRowsHtml || '<tr><td colspan="3">Dev evaluation data not found.</td></tr>'}
-      </tbody>
-    </table>
-    <p class="note"><strong>24 pairs, 2 jobs, made-up data. This shows the code works, not real accuracy.</strong></p>
+    ${answerKeyHtml}
 
     <h2>What comes next</h2>
     <ol class="next-list">
       <li>Real resumes and recruiter ratings from the owner</li>
-      <li>Tighter job requirements</li>
-      <li>AI reading of resumes (local only)</li>
-      <li>The admin panel</li>
+      <li>Tighter job requirements, including must-have skills for each role</li>
+      <li>Owner decisions on data retention and hosted AI</li>
+      <li>Google sign-in and per-person access</li>
+      <li>Applicant feedback on the careers page (switched off until approved)</li>
     </ol>
   </div>
 

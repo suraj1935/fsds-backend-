@@ -1,5 +1,6 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
+const { snapshotFile, assertSameSnapshot } = require("../helpers/dbGuard");
 const fs = require("node:fs");
 const path = require("node:path");
 const os = require("node:os");
@@ -110,6 +111,8 @@ test("parseExperienceYears - Handles Plain Numbers and Text Expressions", () => 
 
 // 3. Flag Off - No Talent Module Loaded, No Database Created
 test("Talent Intake Flag Off - Default Behavior Unchanged", async () => {
+  const realDb = path.join(__dirname, "..", "..", "data", "talent", "talent.sqlite");
+  const realDbBefore = snapshotFile(realDb);
   const { app } = createTestApp(); // talentIntake is null by default
   const res = await request(app)
     .post("/api/apply")
@@ -119,8 +122,8 @@ test("Talent Intake Flag Off - Default Behavior Unchanged", async () => {
     .expect(200);
 
   assert.equal(res.body.ok, true);
-  // Database data/talent/talent.sqlite should not be created
-  assert.equal(fs.existsSync(path.join(__dirname, "..", "..", "data", "talent", "talent.sqlite")), false);
+  // The default database file must not be created or changed (it may already exist on this machine)
+  assertSameSnapshot(assert, realDbBefore, snapshotFile(realDb), "data/talent/talent.sqlite");
 });
 
 // 4. Careers Application with Valid Resume Ingests into Repository
@@ -452,6 +455,8 @@ test("Intake Unit - Skips Intake When Neither Email Nor Phone Is Valid", async (
 
 // 14. End-to-End Test: Real Server on Random Port with Temp SQLite DB using Native Fetch and FormData
 test("End-to-End - App on Random Port with Temp SQLite DB, Native fetch and FormData", async () => {
+  const realDb = path.join(__dirname, "..", "..", "data", "talent", "talent.sqlite");
+  const realDbBefore = snapshotFile(realDb);
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "fsds-talent-e2e-"));
   const dbPath = path.join(tempDir, "talent_e2e.sqlite");
   const leadsDir = path.join(tempDir, "leads");
@@ -509,8 +514,8 @@ test("End-to-End - App on Random Port with Temp SQLite DB, Native fetch and Form
     assert.equal(resumes[0].processingStatus, "Uploaded");
     assert.equal(resumes[0].fileSizeBytes, pdfBytes.length);
 
-    // Verify data/talent/ directory in workspace was completely untouched
-    assert.equal(fs.existsSync(path.join(__dirname, "..", "..", "data", "talent", "talent.sqlite")), false);
+    // Verify the workspace database was completely untouched (it may already exist on this machine)
+    assertSameSnapshot(assert, realDbBefore, snapshotFile(realDb), "data/talent/talent.sqlite");
   } finally {
     server.close();
     db.close();

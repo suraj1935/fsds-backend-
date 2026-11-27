@@ -1,6 +1,10 @@
 "use strict";
 
 const test = require("node:test");
+const { snapshotFile, assertSameSnapshot } = require("../helpers/dbGuard");
+// Taken before any rehearsal test runs: the owner may already have a real database on this machine.
+const REAL_DB_PATH = require("node:path").join(__dirname, "..", "..", "data", "talent", "talent.sqlite");
+const REAL_DB_BEFORE = snapshotFile(REAL_DB_PATH);
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -223,12 +227,8 @@ test("Rehearsal: real database is never touched", () => {
   const realDbPath = path.join(__dirname, "..", "..", "data", "talent", "talent.sqlite");
   const realJobReqPath = path.join(__dirname, "..", "..", "data", "job-requirements.json");
 
-  // Confirm neither of these production files exist or were created
-  assert.equal(
-    fs.existsSync(realDbPath),
-    false,
-    `Production database "${realDbPath}" must never be created or modified by rehearsal`
-  );
+  // The real database may already exist here; the rehearsal must not create or change it
+  assertSameSnapshot(assert, REAL_DB_BEFORE, snapshotFile(realDbPath), "Production database");
   if (fs.existsSync(realJobReqPath)) {
     const content = fs.readFileSync(realJobReqPath, "utf8");
     assert.equal(

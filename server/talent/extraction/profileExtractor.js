@@ -129,6 +129,12 @@ function escapeRegex(str) {
   return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+// Characters that make a match "inside" something bigger: letters, digits, _ # + and &, a dot before
+// (so JS never matches inside Node.js or Vue.js), and a dot followed by a letter or digit after (JS.x).
+const LB = "(?<![a-zA-Z0-9_#+.&])";
+const LB_DOT = "(?<![a-zA-Z0-9_#+&])"; // for terms that start with a dot, such as .NET
+const LA = "(?![a-zA-Z0-9_#+&]|\\.[a-zA-Z0-9])";
+
 /**
  * Builds boundary-safe matcher for skills and aliases.
  * Special-cases: C++, C#, .NET, Node.js.
@@ -149,7 +155,31 @@ function buildSkillPattern(term) {
   }
 
   const escaped = escapeRegex(term);
-  return new RegExp(`(?<![a-zA-Z0-9_#+])${escaped}(?![a-zA-Z0-9_#+])`, "i");
+  const before = term.startsWith(".") ? LB_DOT : LB;
+  const after = term.endsWith(".") ? "(?![a-zA-Z0-9_#+&])" : LA;
+  return new RegExp(`${before}${escaped}${after}`, "i");
+}
+
+// Short tokens and everyday words are only skills when written the way a skill is written (JS, PAM, React,
+// Spark, Azure) or in capitals. They are never matched in lower case inside normal sentences. In a Skills
+// list ("react, spark, azure") lower case is still fine, so the Skills section keeps the normal pattern.
+const SAFE_SHORT = new Set(["aws", "gcp", "nlp", "llm", "sso", "mfa", "2fa", "cpq", "lwc"]);
+const COMMON_WORD_TERMS = new Set(["react", "spark", "azure", "sass", "apex", "node", "rails"]);
+
+function isStrictTerm(term, entry) {
+  if (entry && entry.strictCase) return true;
+  const lower = term.toLowerCase();
+  if (COMMON_WORD_TERMS.has(lower)) return true;
+  const isAlias = !entry || term !== entry.name;
+  return isAlias && /^[A-Za-z0-9]{2,3}$/.test(term) && !SAFE_SHORT.has(lower);
+}
+
+function buildStrictPattern(term) {
+  // As written in the taxonomy, in capitals, and (for words of 4+ letters) Capitalised: React, REACT.
+  const forms = new Set([term, term.toUpperCase()]);
+  if (term.length >= 4) forms.add(term.charAt(0).toUpperCase() + term.slice(1).toLowerCase());
+  const body = [...forms].map(escapeRegex).join("|");
+  return new RegExp(`${LB}(?:${body})${LA}`);
 }
 
 /**
@@ -159,7 +189,50 @@ function buildAmbiguousSkillPattern(term) {
   if (term === "C++") return /(?<![a-zA-Z0-9_#+])C\+\+(?![a-zA-Z0-9_#+])/;
   if (term === "C#") return /(?<![a-zA-Z0-9_#+])C#(?![a-zA-Z0-9_#+])/;
   const escaped = escapeRegex(term);
-  return new RegExp(`(?<![a-zA-Z0-9_#+])${escaped}(?![a-zA-Z0-9_#+])`);
+  return new RegExp(`(?<![a-zA-Z0-9_#+&])${escaped}(?![a-zA-Z0-9_#+&])`);
+}
+
+// In running text (Experience, Projects) a bare capitalised word such as Spring, Excel, Express, Swift, Go or R
+// is often just English: "Excel in leading teams", "Express interest", "Swift response", "Go to market",
+// "Spring of 2019". Accept such a match only when it reads like a technology.
+const TECH_NEXT_WORDS = /^(?:developers?|engineers?|programmers?|programming|architects?|framework|boot|mvc|security|data|cloud|batch|ui|swiftui|sheets?|spreadsheets?|macros?|vba|formulas?|pivot|dashboards?|studio|scripts?|packages?|language|stack|code|services?|applications?|apps?|projects?|microservices?)\b/i;
+const STOP_NEXT_WORDS = /^(?:of|season|semester|term|break|quarter|intake|\d{4})\b/i;
+
+function startsSentence(text, idx) {
+  let i = idx - 1;
+  while (i >= 0 && (text[i] === " " || text[i] === "\t")) i--;
+  if (i < 0) return true;
+  const ch = text[i];
+  if (ch === "\n" || ch === "\r" || ch === "." || ch === "!" || ch === "?") return true;
+  if ("•–—*·▪●○■►>-".includes(ch)) {
+    let j = i - 1;
+    while (j >= 0 && (text[j] === " " || text[j] === "\t")) j--;
+    return j < 0 || text[j] === "\n" || text[j] === "\r";
+  }
+  return false;
+}
+
+function readsLikeTech(text, idx, len) {
+  const after = text.slice(idx + len).replace(/^[ \t]+/, "");
+  if (STOP_NEXT_WORDS.test(after)) return false;
+  if (!startsSentence(text, idx)) return true;
+  // Start of a sentence or bullet: only when it sits in a list or is followed by a technology word or a Capitalised word.
+  if (after === "" || /^[\n\r,;|/)]/.test(after)) return true;
+  if (TECH_NEXT_WORDS.test(after)) return true;
+  return /^[A-Z]/.test(after);
+}
+
+function matchesAmbiguousInProse(sectionText, term) {
+  if (!sectionText) return false;
+  const base = buildAmbiguousSkillPattern(term);
+  const pattern = new RegExp(base.source, "g");
+  const bare = /^[A-Za-z]+$/.test(term);
+  let m;
+  while ((m = pattern.exec(sectionText)) !== null) {
+    if (!bare || readsLikeTech(sectionText, m.index, m[0].length)) return true;
+    if (m[0].length === 0) pattern.lastIndex++;
+  }
+  return false;
 }
 
 /**
@@ -388,16 +461,17 @@ function extractCandidateProfile(cleanedText, taxonomy = defaultTaxonomy) {
 
     for (const term of allTerms) {
       if (isAmbiguous) {
-        // Ambiguous skills: exact case only, ONLY inside Skills, Projects, or Experience sections
+        // Ambiguous skills: exact case only, ONLY inside Skills, Projects, or Experience sections.
+        // In Experience and Projects (running text) a bare word must also read like a technology.
         const ambPattern = buildAmbiguousSkillPattern(term);
 
-        if (sections.Experience && ambPattern.test(sections.Experience)) {
+        if (matchesAmbiguousInProse(sections.Experience, term)) {
           matched = true;
           inProjectSection = true;
           matchedLocation = "Experience";
           break;
         }
-        if (sections.Projects && ambPattern.test(sections.Projects)) {
+        if (matchesAmbiguousInProse(sections.Projects, term)) {
           matched = true;
           inProjectSection = true;
           matchedLocation = "Projects";
@@ -412,16 +486,18 @@ function extractCandidateProfile(cleanedText, taxonomy = defaultTaxonomy) {
           matchedLearning = true;
         }
       } else {
-        // Non-ambiguous skills: case-insensitive word-boundary matching
+        // Non-ambiguous skills: case-insensitive word-boundary matching.
+        // Strict terms (short tokens, everyday words) are case-insensitive only inside the Skills list.
         const pattern = buildSkillPattern(term);
+        const strict = isStrictTerm(term, entry) ? buildStrictPattern(term) : pattern;
 
-        if (sections.Experience && pattern.test(sections.Experience)) {
+        if (sections.Experience && strict.test(sections.Experience)) {
           matched = true;
           inProjectSection = true;
           matchedLocation = "Experience";
           break;
         }
-        if (sections.Projects && pattern.test(sections.Projects)) {
+        if (sections.Projects && strict.test(sections.Projects)) {
           matched = true;
           inProjectSection = true;
           matchedLocation = "Projects";
@@ -434,12 +510,12 @@ function extractCandidateProfile(cleanedText, taxonomy = defaultTaxonomy) {
         }
 
         // Check if mentioned in Summary
-        if (sections.Summary && pattern.test(sections.Summary)) {
+        if (sections.Summary && strict.test(sections.Summary)) {
           // Check if the mention in Summary is qualified as learning/studying
           const sentences = sections.Summary.split(/[.\n]+/);
           let inLearningClause = false;
           for (const s of sentences) {
-            if (pattern.test(s) && LEARNING_PREFIX_REGEX.test(s)) {
+            if (strict.test(s) && LEARNING_PREFIX_REGEX.test(s)) {
               inLearningClause = true;
               break;
             }
@@ -454,19 +530,19 @@ function extractCandidateProfile(cleanedText, taxonomy = defaultTaxonomy) {
         }
 
         // Check Header or Other (e.g. 2-column or unusual headings like Technical Proficiencies)
-        if (sections.Header && pattern.test(sections.Header)) {
+        if (sections.Header && strict.test(sections.Header)) {
           matched = true;
           matchedLocation = "Skills";
           break;
         }
-        if (sections.Other && pattern.test(sections.Other)) {
+        if (sections.Other && strict.test(sections.Other)) {
           matched = true;
           matchedLocation = "Skills";
           break;
         }
 
         // Check Learning section
-        if (sections.Learning && pattern.test(sections.Learning)) {
+        if (sections.Learning && strict.test(sections.Learning)) {
           matchedLearning = true;
         }
       }
