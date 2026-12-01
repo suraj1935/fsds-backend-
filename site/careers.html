@@ -281,25 +281,51 @@
   .consent input{margin-top:4px;accent-color:var(--impact)}
 
   /* Career Genie questions */
-  .genie{margin:4px 0 18px;border:1.5px solid var(--line);border-radius:18px;background:linear-gradient(135deg,#f7f5ff,#eef6ff);padding:14px 16px}
+  .genie{margin:4px 0 18px;border:1.5px solid var(--line);border-radius:18px;background:#fff;overflow:hidden}
   .genie[hidden]{display:none}
-  .genie-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px}
-  .genie-tag{font-size:11.5px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--impact)}
-  .genie-step{font-size:12px;color:var(--muted,#6b6b85);font-weight:700}
-  .genie-body{display:flex;gap:12px;align-items:center}
-  .genie-bubble{flex:1;background:#fff;border:1px solid var(--line);border-radius:16px;padding:10px 14px;min-height:48px;display:flex;align-items:center}
-  .genie-bubble p{margin:0;font-size:14.5px;font-weight:600;color:var(--ink);line-height:1.4}
-  .genie-av{flex:0 0 58px;width:58px;height:58px;border-radius:50%;background:#fff;border:1px solid #bfe0ff;box-shadow:0 6px 18px rgba(99,56,245,.16);overflow:hidden;animation:gfloat 3.6s ease-in-out infinite}
-  .genie-av.talk{animation:gtalk .45s ease-in-out infinite}
-  .genie-av.talk .gmouth{animation:gmouth .28s ease-in-out infinite;transform-origin:60px 64px}
-  @keyframes gfloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
-  @keyframes gtalk{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
-  @keyframes gmouth{0%,100%{transform:scaleY(.4)}50%{transform:scaleY(1.1)}}
-  .genie-answer{margin-top:10px}
-  .genie-answer textarea{width:100%;min-height:76px;border:1.5px solid var(--line);border-radius:12px;padding:11px 13px;font:500 14.5px 'Manrope',sans-serif;color:var(--ink);background:#fff;resize:vertical}
-  .genie-answer textarea:focus{outline:0;border-color:var(--impact);box-shadow:0 0 0 4px rgba(109,59,245,.14)}
-  .genie-btns{display:flex;gap:10px;justify-content:flex-end;margin-top:8px;flex-wrap:wrap}
-  .genie-note{margin:8px 0 0;font-size:12.5px;color:var(--muted,#6b6b85)}
+  .g-answer{padding:12px 14px 0}
+  .g-answer[hidden]{display:none}
+  .g-step{font-size:12px;font-weight:800;color:var(--impact);letter-spacing:.04em;margin-bottom:6px}
+  .g-answer textarea{width:100%;min-height:72px;border:1.5px solid var(--line);border-radius:12px;padding:11px 13px;font:500 14.5px 'Manrope',sans-serif;color:var(--ink);background:#fff;resize:vertical}
+  .g-answer textarea:focus{outline:0;border-color:var(--impact);box-shadow:0 0 0 4px rgba(109,59,245,.14)}
+  .g-btns{display:flex;gap:10px;justify-content:flex-end;margin:8px 0 10px;flex-wrap:wrap}
+  .g-btns[hidden]{display:none}
+  .g-dock{display:flex;align-items:center;gap:12px;padding:10px 14px;background:linear-gradient(90deg,#f8fafc,#eef2ff 55%,#f0f9ff);border-top:1px solid #eef0f6}
+  .g-bubble{position:relative;flex:1;min-width:0;background:rgba(255,255,255,.96);border:1px solid #e2e8f0;border-radius:16px;padding:8px 14px;cursor:pointer;filter:drop-shadow(0 6px 14px rgba(30,41,59,.08));transition:border-color .2s}
+  .g-bubble:hover,.g-bubble:focus-visible{border-color:#a5b4fc;outline:0}
+  .g-bubble::after{content:"";position:absolute;right:-7px;top:50%;width:13px;height:13px;background:#fff;border-top:1px solid #e2e8f0;border-right:1px solid #e2e8f0;transform:translateY(-50%) rotate(45deg)}
+  .g-top{display:flex;align-items:center;gap:6px;margin-bottom:2px}
+  .g-dot{width:6px;height:6px;border-radius:50%;background:#10b981;animation:gpulse 1.6s ease-in-out infinite}
+  .g-name{font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--impact)}
+  .g-bars{display:inline-flex;align-items:center;gap:3px;height:14px;margin-left:4px}
+  .g-bars i{display:block;width:3px;height:4px;border-radius:9px;background:linear-gradient(to top,#6338f5,#0ea5e9)}
+  .genie.speaking .g-bars i{animation:gwave .5s ease-in-out infinite}
+  .genie.speaking .g-bars i:nth-child(2){animation-delay:.12s}
+  .genie.speaking .g-bars i:nth-child(3){animation-delay:.24s}
+  .genie.speaking .g-bars i:nth-child(4){animation-delay:.1s}
+  .g-right{margin-left:auto;display:flex;align-items:center;gap:8px}
+  .g-voice{border:0;background:transparent;padding:3px;border-radius:6px;cursor:pointer;color:#94a3b8;line-height:0}
+  .g-voice:hover,.g-voice.on{color:var(--impact);background:#eef2ff}
+  .g-tap{font-size:10px;font-weight:700;color:#94a3b8}
+  .g-bubble:hover .g-tap{color:var(--impact)}
+  .g-bubble p{margin:0;font-size:13.5px;font-weight:600;color:var(--ink);line-height:1.4;min-height:19px}
+  .genie.speaking .g-bubble p::after{content:"|";color:var(--impact);font-weight:800;margin-left:2px;animation:gblink .8s steps(1) infinite}
+  .g-avatar{position:relative;flex:0 0 62px;width:62px;height:62px;border-radius:50%;border:1px solid #bae0fd;background:#fff;box-shadow:0 6px 20px rgba(99,56,245,.16),0 0 0 4px rgba(224,231,255,.8);display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;transition:transform .2s}
+  .g-avatar:hover{transform:scale(1.06);border-color:var(--impact)}
+  .g-pulse{position:absolute;inset:0;border-radius:50%;border:2px solid rgba(125,211,252,.7);pointer-events:none;animation:gring 2s cubic-bezier(.24,0,.38,1) infinite}
+  .genie-av{width:52px;height:52px;border-radius:50%;overflow:hidden;background:linear-gradient(#fff,#f0f9ff);animation:gfloat 3.6s ease-in-out infinite}
+  .genie.speaking .genie-av{animation:gtalk .45s ease-in-out infinite}
+  .genie.speaking .gmouth{animation:gmouth .28s ease-in-out infinite;transform-origin:60px 64px}
+  .g-spark{position:absolute;top:-4px;right:-4px;width:20px;height:20px;border-radius:50%;background:var(--impact);color:#fff;font-size:10px;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 2px #fff,0 3px 8px rgba(0,0,0,.2)}
+  .genie-note{margin:0;padding:8px 14px 10px;font-size:12.5px;color:var(--muted,#6b6b85);background:#fafbff}
+  @keyframes gfloat{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-3px) rotate(1.5deg)}}
+  @keyframes gtalk{0%,100%{transform:scale(1)}25%{transform:scale(1.04) translateY(-2px) rotate(-1.5deg)}50%{transform:scale(.98)}75%{transform:scale(1.03) translateY(-1px) rotate(-1deg)}}
+  @keyframes gmouth{0%,100%{transform:scaleY(.35)}30%{transform:scaleY(1.1) scaleX(.92)}60%{transform:scaleY(.55) scaleX(1.05)}80%{transform:scaleY(.95)}}
+  @keyframes gwave{0%,100%{height:4px;opacity:.5}50%{height:14px;opacity:1}}
+  @keyframes gring{0%{transform:scale(.95);opacity:.7}70%,100%{transform:scale(1.25);opacity:0}}
+  @keyframes gpulse{0%,100%{opacity:1}50%{opacity:.35}}
+  @keyframes gblink{0%,49%{opacity:1}50%,100%{opacity:0}}
+  @media (max-width:640px){.g-bubble::after{display:none}.g-tap{display:none}}
   .form-msg{display:none;margin-top:16px;padding:14px 16px;border-radius:12px;font-weight:600;font-size:14.5px}
   .form-msg.ok{display:block;background:#e9fbf0;color:#0e6b35}
   .form-msg.err{display:block;background:#fff1ee;color:#a12d0a}
@@ -636,10 +662,20 @@
       <div class="fld"><label for="f-msg">Anything you would like us to know</label><textarea id="f-msg" name="message"></textarea></div>
       <div class="genie" id="genie" hidden>
         <input type="hidden" name="answers" id="f-answers" value="" />
-        <div class="genie-head"><span class="genie-tag">FSDS Career Genie</span><span class="genie-step" id="g-step"></span></div>
-        <div class="genie-body">
-          <div class="genie-bubble"><p id="g-q" aria-live="polite"></p></div>
-          <div class="genie-av" id="g-av"><svg viewBox="0 0 120 120" width="100%" height="100%" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+        <div class="g-answer" id="g-ans" hidden>
+          <div class="g-step" id="g-step"></div>
+          <label for="g-text" style="position:absolute;left:-9999px">Your answer</label>
+          <textarea id="g-text" maxlength="600" placeholder="A few words are enough. This step is optional."></textarea>
+          <div class="g-btns"><button type="button" class="btn btn-outline btn-sm" id="g-skip">Skip</button><button type="button" class="btn btn-primary btn-sm" id="g-next">Next</button></div>
+        </div>
+        <div class="g-btns" id="g-done" hidden style="padding:0 14px;margin-top:10px"><button type="button" class="btn btn-outline btn-sm" id="g-redo">Change my answers</button></div>
+        <div class="g-dock">
+          <div class="g-bubble" id="g-bubble" role="button" tabindex="0" aria-label="Hear the Genie's message again">
+            <div class="g-top"><span class="g-dot"></span><span class="g-name">FSDS Career Genie</span><span class="g-bars"><i></i><i></i><i></i><i></i></span>
+              <span class="g-right"><button type="button" class="g-voice" id="g-voice" title="Read aloud on or off" aria-label="Read aloud on or off"><svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15.5 8.5a5 5 0 010 7m2.8-9.9a9 9 0 010 12.8M5.6 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.6l4.7-4.7c.6-.6 1.7-.2 1.7.7v14c0 .9-1.1 1.3-1.7.7L5.6 15z"/></svg></button><span class="g-tap">Tap to hear again &#10022;</span></span></div>
+            <p id="g-q" aria-live="polite"></p>
+          </div>
+          <button type="button" class="g-avatar" id="g-avbtn" aria-label="Ask the Genie"><span class="g-pulse"></span><div class="genie-av" id="g-av"><svg viewBox="0 0 120 120" width="100%" height="100%" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
                                     <defs>
                                         <radialGradient id="gSkinGrad" cx="45%" cy="35%" r="60%">
                                             <stop offset="0%" stop-color="#4cc9ff"/>
@@ -703,14 +739,8 @@
                                     <circle cx="60" cy="29" r="5.5" fill="url(#gGoldGrad)"/>
                                     <circle cx="60" cy="29" r="2.6" fill="#e11d48"/>
                                     <path d="M60 21 L62 24 L58 24 Z" fill="#fde047"/>
-                                </svg></div>
+                                </svg></div><span class="g-spark" aria-hidden="true">&#10022;</span></button>
         </div>
-        <div class="genie-answer" id="g-ans" hidden>
-          <label for="g-text" style="position:absolute;left:-9999px">Your answer</label>
-          <textarea id="g-text" maxlength="600" placeholder="A few words are enough. This step is optional."></textarea>
-          <div class="genie-btns"><button type="button" class="btn btn-outline btn-sm" id="g-skip">Skip</button><button type="button" class="btn btn-primary btn-sm" id="g-next">Next</button></div>
-        </div>
-        <div class="genie-btns" id="g-done" hidden><button type="button" class="btn btn-outline btn-sm" id="g-redo">Change my answers</button></div>
         <p class="genie-note">The Genie asks a few questions about the role you pick. Your answers are sent with your application. They are optional.</p>
       </div>
       <label class="consent"><input type="checkbox" id="f-ok" required /> <span>I agree that FSDS can store my details to contact me about roles.</span></label>
@@ -798,43 +828,68 @@
   /* Apply form */
   var form=document.getElementById('applyForm'),box=document.getElementById('f-msgbox'),btn=document.getElementById('f-btn');
   /* Career Genie questions: asked for the chosen role, answers go with the application */
-  var G={qs:[],ans:[],i:0,role:null,tok:0,timer:null};
-  var gEl=document.getElementById('genie'),gQ=document.getElementById('g-q'),gStep=document.getElementById('g-step'),gAv=document.getElementById('g-av'),
+  var G={qs:[],ans:[],i:0,role:null,tok:0,timer:null,last:'',voice:false,amb:0,general:null};
+  var gEl=document.getElementById('genie'),gQ=document.getElementById('g-q'),gStep=document.getElementById('g-step'),
       gAns=document.getElementById('g-ans'),gText=document.getElementById('g-text'),gNext=document.getElementById('g-next'),gDone=document.getElementById('g-done'),gHid=document.getElementById('f-answers');
   var calm=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var AMBIENT=['Hi there! Pick the role you are applying for and I will ask a few quick questions.','Tip: share a project you are proud of in the box above.','Tap me any time and I will say my last message again.'];
+  function gIdle(){return !G.qs.length||G.i>=G.qs.length}
   function gSay(t){
+    G.last=t;
     if(G.timer)clearInterval(G.timer);
+    if(window.speechSynthesis)window.speechSynthesis.cancel();
+    if(G.voice&&window.speechSynthesis){var u=new SpeechSynthesisUtterance(t);u.rate=1.04;u.pitch=1.05;window.speechSynthesis.speak(u)}
     if(calm){gQ.textContent=t;return}
-    gQ.textContent='';gAv.classList.add('talk');var k=0;
-    G.timer=setInterval(function(){if(k<t.length){gQ.textContent+=t.charAt(k++)}else{clearInterval(G.timer);setTimeout(function(){gAv.classList.remove('talk')},400)}},18);
+    gQ.textContent='';gEl.classList.add('speaking');var k=0;
+    G.timer=setInterval(function(){if(k<t.length){gQ.textContent+=t.charAt(k++)}else{clearInterval(G.timer);G.timer=null;setTimeout(function(){if(!G.timer)gEl.classList.remove('speaking')},500)}},22);
   }
-  function gSave(){var v=gText.value.trim();if(G.i<G.qs.length){if(v)G.ans[G.i]={q:G.qs[G.i],a:v};else G.ans[G.i]=null}}
+  function gSave(){var v=gText.value.trim();if(G.i<G.qs.length){G.ans[G.i]=v?{q:G.qs[G.i],a:v}:null}}
   function gShow(){
     if(G.i>=G.qs.length){
       var n=G.ans.filter(Boolean).length;
-      gAns.hidden=true;gDone.hidden=false;gStep.textContent='Done';
+      gAns.hidden=true;gDone.hidden=false;
       gSay(n?'Thank you. That helps us read your profile properly.':'No problem. You can still send your application.');return}
     gDone.hidden=true;gAns.hidden=false;gStep.textContent='Question '+(G.i+1)+' of '+G.qs.length;
     gText.value=G.ans[G.i]?G.ans[G.i].a:'';gNext.textContent=G.i===G.qs.length-1?'Finish':'Next';gSay(G.qs[G.i]);
   }
+  function gBegin(qs){G.qs=qs.slice(0,4);G.ans=[];G.i=0;gShow()}
+  function gGreet(){G.qs=[];G.ans=[];G.i=0;gAns.hidden=true;gDone.hidden=true;gSay(AMBIENT[0])}
   function gLoad(role){
     role=role||'';
-    if(G.role===role&&G.qs.length)return;
+    if(G.role===role&&(G.qs.length||role===''))return;
     G.role=role;var tok=++G.tok;
     if(!window.fetch)return;
     fetch(API+'/api/careers/genie-questions?role='+encodeURIComponent(role),{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){
       if(tok!==G.tok)return;
       if(!j||!j.enabled||!Array.isArray(j.questions)||!j.questions.length){gEl.hidden=true;G.qs=[];G.ans=[];return}
-      G.qs=j.questions.slice(0,4);G.ans=[];G.i=0;gEl.hidden=false;gShow();
+      var first=gEl.hidden;gEl.hidden=false;
+      if(role===''){G.general=j.questions;gGreet()}else{gBegin(j.questions)}
     }).catch(function(){if(tok===G.tok){gEl.hidden=true;G.qs=[];G.ans=[]}});
   }
   function gCollect(){gSave();gHid.value=JSON.stringify(G.ans.filter(Boolean))}
   function gReset(){G.role=null;G.qs=[];G.ans=[];G.i=0;gHid.value='';gEl.hidden=true;gLoad(sel.value)}
+  function gTap(){if(!G.qs.length&&G.general){gBegin(G.general)}else if(G.last){gSay(G.last)}}
   gNext.addEventListener('click',function(){gSave();G.i++;gShow()});
   document.getElementById('g-skip').addEventListener('click',function(){G.ans[G.i]=null;G.i++;gShow()});
   document.getElementById('g-redo').addEventListener('click',function(){G.i=0;gShow()});
+  document.getElementById('g-avbtn').addEventListener('click',gTap);
+  document.getElementById('g-bubble').addEventListener('click',gTap);
+  document.getElementById('g-bubble').addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();gTap()}});
+  document.getElementById('g-voice').addEventListener('click',function(e){
+    e.stopPropagation();G.voice=!G.voice;this.classList.toggle('on',G.voice);
+    if(!G.voice&&window.speechSynthesis)window.speechSynthesis.cancel();
+    gSay(G.voice?'Voice is on. I will read my messages aloud.':'Voice is off. I will keep chatting quietly.');
+  });
   sel.addEventListener('change',function(){gLoad(sel.value)});
   list.addEventListener('click',function(e){if(e.target.closest('[data-apply]'))setTimeout(function(){gLoad(sel.value)},0)});
+  /* The Genie reacts to the form while it has no open question */
+  function gReact(t){if(!gEl.hidden&&gIdle()&&!G.timer)gSay(t)}
+  form.name.addEventListener('blur',function(){var f=this.value.trim().split(' ')[0];if(f)gReact('Nice to meet you, '+f+'! Let us make your application shine.')});
+  form.email.addEventListener('blur',function(){if(/@/.test(this.value))gReact('Great. We will keep this email handy for updates.')});
+  form.phone.addEventListener('blur',function(){if(this.value.trim().length>=7)gReact('Contact number noted. That makes a quick intro call easy.')});
+  form.experience.addEventListener('blur',function(){var v=this.value.trim();if(v)gReact(v+' years of experience, nice. Mention your key projects in the box above.')});
+  form.resume.addEventListener('change',function(){var f=this.files[0];if(f)gReact('Got "'+f.name+'". Looking good.')});
+  setInterval(function(){if(!gEl.hidden&&gIdle()&&!G.timer&&!document.hidden&&!G.voice){G.amb=(G.amb+1)%AMBIENT.length;gSay(AMBIENT[G.amb])}},14000);
   gLoad(sel.value);
 
   function say(t,c){box.className='form-msg '+c;box.textContent=t}
