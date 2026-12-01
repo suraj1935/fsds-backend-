@@ -281,6 +281,7 @@
   .consent input{margin-top:4px;accent-color:var(--impact)}
 
   /* Career Genie questions */
+.g-roles{display:flex;flex-wrap:wrap;gap:6px;padding:0 14px 8px}.g-roles button{border:1px solid var(--line,#d8dee9);background:#fff;border-radius:999px;padding:6px 12px;font:inherit;font-size:.82rem;cursor:pointer}.g-roles button:hover{border-color:#1ca3ec}
   .genie{margin:4px 0 18px;border:1.5px solid var(--line);border-radius:18px;background:#fff;overflow:hidden}
   .genie[hidden]{display:none}
   .g-answer{padding:12px 14px 0}
@@ -315,7 +316,7 @@
   .g-pulse{position:absolute;inset:0;border-radius:50%;border:2px solid rgba(125,211,252,.7);pointer-events:none;animation:gring 2s cubic-bezier(.24,0,.38,1) infinite}
   .genie-av{width:52px;height:52px;border-radius:50%;overflow:hidden;background:linear-gradient(#fff,#f0f9ff);animation:gfloat 3.6s ease-in-out infinite}
   .genie.speaking .genie-av{animation:gtalk .45s ease-in-out infinite}
-  .genie.speaking .gmouth{animation:gmouth .28s ease-in-out infinite;transform-origin:60px 64px}
+  .genie.speaking .genie-mouth{animation:gmouth .28s ease-in-out infinite;transform-origin:60px 64px}
   .g-spark{position:absolute;top:-4px;right:-4px;width:20px;height:20px;border-radius:50%;background:var(--impact);color:#fff;font-size:10px;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 2px #fff,0 3px 8px rgba(0,0,0,.2)}
   .genie-note{margin:0;padding:8px 14px 10px;font-size:12.5px;color:var(--muted,#6b6b85);background:#fafbff}
   @keyframes gfloat{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-3px) rotate(1.5deg)}}
@@ -662,11 +663,13 @@
       <div class="fld"><label for="f-msg">Anything you would like us to know</label><textarea id="f-msg" name="message"></textarea></div>
       <div class="genie" id="genie" hidden>
         <input type="hidden" name="answers" id="f-answers" value="" />
+        <input type="hidden" name="interview" id="f-interview" value="" />
         <div class="g-answer" id="g-ans" hidden>
           <div class="g-step" id="g-step"></div>
           <label for="g-text" style="position:absolute;left:-9999px">Your answer</label>
-          <textarea id="g-text" maxlength="600" placeholder="A few words are enough. This step is optional."></textarea>
-          <div class="g-btns"><button type="button" class="btn btn-outline btn-sm" id="g-skip">Skip</button><button type="button" class="btn btn-primary btn-sm" id="g-next">Next</button></div>
+          <div class="g-roles" id="g-roles" hidden></div>
+          <textarea id="g-text" maxlength="800" rows="3" placeholder="Type your answer here"></textarea>
+          <div class="g-btns"><button type="button" class="btn btn-outline btn-sm" id="g-nw" hidden>I have not worked on this</button><button type="button" class="btn btn-outline btn-sm" id="g-skip">Skip</button><button type="button" class="btn btn-primary btn-sm" id="g-next">Next</button></div>
         </div>
         <div class="g-btns" id="g-done" hidden style="padding:0 14px;margin-top:10px"><button type="button" class="btn btn-outline btn-sm" id="g-redo">Change my answers</button></div>
         <div class="g-dock">
@@ -816,7 +819,6 @@
     var tags=document.querySelector('.stat-tags');if(tags)tags.innerHTML=sk.map(function(k){return '<span>'+esc(k)+'</span>'}).join('');
     var ft=document.querySelector('.stat-foot');if(ft)ft.innerHTML='<i class="live-dot"></i> '+esc(locs.join(', ')||'Bangalore');
     render();
-    if(typeof gLoad==='function')gLoad(sel.value);
   }
   render();
   if(window.fetch)fetch(API+'/api/openings',{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){
@@ -827,51 +829,110 @@
 
   /* Apply form */
   var form=document.getElementById('applyForm'),box=document.getElementById('f-msgbox'),btn=document.getElementById('f-btn');
-  /* Career Genie questions: asked for the chosen role, answers go with the application */
-  var G={qs:[],ans:[],i:0,role:null,tok:0,timer:null,last:'',voice:false,amb:0,general:null};
+  /* Career Genie interview: name, how to address you, role, then 4 to 6 questions picked by the server */
+  var G={phase:'off',name:'',callMe:'',hist:[],cur:null,tok:0,timer:null,last:'',voice:false,enabled:false};
   var gEl=document.getElementById('genie'),gQ=document.getElementById('g-q'),gStep=document.getElementById('g-step'),
-      gAns=document.getElementById('g-ans'),gText=document.getElementById('g-text'),gNext=document.getElementById('g-next'),gDone=document.getElementById('g-done'),gHid=document.getElementById('f-answers');
+      gAns=document.getElementById('g-ans'),gText=document.getElementById('g-text'),gNext=document.getElementById('g-next'),gSkip=document.getElementById('g-skip'),gNw=document.getElementById('g-nw'),gRoles=document.getElementById('g-roles'),gDone=document.getElementById('g-done'),gHid=document.getElementById('f-answers'),gInt=document.getElementById('f-interview');
   var calm=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var AMBIENT=['Hi there! Pick the role you are applying for and I will ask a few quick questions.','Tip: share a project you are proud of in the box above.','Tap me any time and I will say my last message again.'];
-  function gIdle(){return !G.qs.length||G.i>=G.qs.length}
+  /* A deep, friendly male voice, like a storybook genie. Browsers ship different voices, so pick a male English one by name
+     and, if none exists, lower the pitch of whatever voice is there. */
+  var G_MALE=/\b(male|david|mark|daniel|alex|fred|george|james|guy|ryan|thomas|ravi|prabhat|hemant|rishi|aaron|arthur|oliver|rishi|eric|christopher|brian|liam|ted)\b/i,G_FEMALE=/\b(female|zira|samantha|susan|hazel|heera|karen|moira|tessa|fiona|victoria|veena|kalpana|emma|aria|jenny|sonia|libby|michelle|amy|serena|allison|ava|joanna)\b/i;
+  var gVoiceCache=null;
+  function gPickVoice(){
+    if(gVoiceCache)return gVoiceCache;
+    var vs=window.speechSynthesis?window.speechSynthesis.getVoices():[];if(!vs.length)return null;
+    var en=vs.filter(function(v){return /^en/i.test(v.lang)});
+    var male=en.filter(function(v){return G_MALE.test(v.name)&&!G_FEMALE.test(v.name)});
+    var rank=function(v){return /en-IN/i.test(v.lang)?0:/en-GB/i.test(v.lang)?1:/en-US/i.test(v.lang)?2:3};
+    male.sort(function(a,b){return rank(a)-rank(b)});
+    G.maleFound=male.length>0;
+    gVoiceCache=male[0]||en[0]||vs[0];return gVoiceCache;
+  }
+  if(window.speechSynthesis&&window.speechSynthesis.addEventListener)window.speechSynthesis.addEventListener('voiceschanged',function(){gVoiceCache=null});
   function gSay(t){
     G.last=t;
     if(G.timer)clearInterval(G.timer);
     if(window.speechSynthesis)window.speechSynthesis.cancel();
-    if(G.voice&&window.speechSynthesis){var u=new SpeechSynthesisUtterance(t);u.rate=1.04;u.pitch=1.05;window.speechSynthesis.speak(u)}
+    if(G.voice&&window.speechSynthesis){var u=new SpeechSynthesisUtterance(t);var v=gPickVoice();if(v){u.voice=v;u.lang=v.lang}u.rate=1.02;u.pitch=v&&G.maleFound?0.75:0.5;u.volume=1;window.speechSynthesis.speak(u)}
     if(calm){gQ.textContent=t;return}
     gQ.textContent='';gEl.classList.add('speaking');var k=0;
     G.timer=setInterval(function(){if(k<t.length){gQ.textContent+=t.charAt(k++)}else{clearInterval(G.timer);G.timer=null;setTimeout(function(){if(!G.timer)gEl.classList.remove('speaking')},500)}},22);
   }
-  function gSave(){var v=gText.value.trim();if(G.i<G.qs.length){G.ans[G.i]=v?{q:G.qs[G.i],a:v}:null}}
-  function gShow(){
-    if(G.i>=G.qs.length){
-      var n=G.ans.filter(Boolean).length;
-      gAns.hidden=true;gDone.hidden=false;
-      gSay(n?'Thank you. That helps us read your profile properly.':'No problem. You can still send your application.');return}
-    gDone.hidden=true;gAns.hidden=false;gStep.textContent='Question '+(G.i+1)+' of '+G.qs.length;
-    gText.value=G.ans[G.i]?G.ans[G.i].a:'';gNext.textContent=G.i===G.qs.length-1?'Finish':'Next';gSay(G.qs[G.i]);
+  function gFirst(n){return (n||'').trim().split(/\s+/)[0]||''}
+  function gWho(){return G.callMe||gFirst(G.name)}
+  function gPanel(opts){
+    gDone.hidden=true;gAns.hidden=false;gStep.textContent=opts.step||'';
+    gText.value='';gText.placeholder=opts.ph||'Type your answer here';gText.hidden=!!opts.roles;gRoles.hidden=!opts.roles;
+    gNw.hidden=!opts.nw;gSkip.hidden=!opts.skip;gNext.hidden=!!opts.roles;gNext.textContent=opts.next||'Next';
+    if(!opts.roles&&!calm)setTimeout(function(){try{gText.focus({preventScroll:true})}catch(e){}},50);
   }
-  function gBegin(qs){G.qs=qs.slice(0,4);G.ans=[];G.i=0;gShow()}
-  function gGreet(){G.qs=[];G.ans=[];G.i=0;gAns.hidden=true;gDone.hidden=true;gSay(AMBIENT[0])}
-  function gLoad(role){
-    role=role||'';
-    if(G.role===role&&(G.qs.length||role===''))return;
-    G.role=role;var tok=++G.tok;
-    if(!window.fetch)return;
-    fetch(API+'/api/careers/genie-questions?role='+encodeURIComponent(role),{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){
-      if(tok!==G.tok)return;
-      if(!j||!j.enabled||!Array.isArray(j.questions)||!j.questions.length){gEl.hidden=true;G.qs=[];G.ans=[];return}
-      var first=gEl.hidden;gEl.hidden=false;
-      if(role===''){G.general=j.questions;gGreet()}else{gBegin(j.questions)}
-    }).catch(function(){if(tok===G.tok){gEl.hidden=true;G.qs=[];G.ans=[]}});
+  function gAskName(){
+    G.phase='name';G.hist=[];G.cur=null;gInt.value='';
+    gPanel({step:'Step 1',ph:'Your full name',skip:false,next:'Next'});
+    gSay('Hi, I am the FSDS Career Genie. Let us start with your name. What is your full name?');
   }
-  function gCollect(){gSave();gHid.value=JSON.stringify(G.ans.filter(Boolean))}
-  function gReset(){G.role=null;G.qs=[];G.ans=[];G.i=0;gHid.value='';gEl.hidden=true;gLoad(sel.value)}
-  function gTap(){if(!G.qs.length&&G.general){gBegin(G.general)}else if(G.last){gSay(G.last)}}
-  gNext.addEventListener('click',function(){gSave();G.i++;gShow()});
-  document.getElementById('g-skip').addEventListener('click',function(){G.ans[G.i]=null;G.i++;gShow()});
-  document.getElementById('g-redo').addEventListener('click',function(){G.i=0;gShow()});
+  function gAskCall(){
+    G.phase='call';
+    gPanel({step:'Step 2',ph:'For example: '+gFirst(G.name),skip:true,next:'Next'});
+    gSay('Nice to meet you, '+gFirst(G.name)+'! How may I call you?');
+  }
+  function gAskRole(){
+    if(sel.value){gStartInterview();return}
+    G.phase='role';
+    gPanel({step:'Step 3',roles:true});
+    var titles=ROLES.map(function(r){return r.title});
+    gRoles.innerHTML=titles.map(function(t){return '<button type="button" data-r="'+esc(t)+'">'+esc(t)+'</button>'}).join('')+'<button type="button" data-r="">General profile</button>';
+    gSay('Thanks, '+gWho()+'. Which role are you applying for? Tap one below.');
+  }
+  function gStartInterview(){
+    G.phase='interview';G.hist=[];G.cur=null;
+    gSay('Great, '+gWho()+'. I will ask you a few short questions'+(sel.value?' about the '+sel.value+' role':'')+'. It takes about two minutes.');
+    setTimeout(gNextQ,calm?0:1500);
+  }
+  function gNextQ(){
+    var tok=++G.tok;
+    fetch(API+'/api/careers/interview/next',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({role:sel.value,history:G.hist,names:[G.name,G.callMe]})})
+    .then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){
+      if(tok!==G.tok||G.phase!=='interview')return;
+      if(!j||!j.enabled){gEl.hidden=true;return}
+      if(j.done||!j.question){gFinish();return}
+      G.cur=j.question;
+      var n=G.hist.length+1;
+      gPanel({step:'Question '+n,ph:'Type your answer. A few clear sentences are enough.',nw:j.question.kind==='core'&&(j.question.id==='technical'||j.question.id==='project'),skip:true,next:'Send'});
+      gSay(j.question.text);
+    }).catch(function(){if(tok===G.tok){gAns.hidden=true;gSay('I could not reach the server just now. You can still send your application.');G.phase='done'}});
+  }
+  function gFinish(){
+    G.phase='done';gAns.hidden=true;gDone.hidden=false;
+    gSay('Thank you, '+gWho()+'. That helps us read your profile properly. Please finish the form and press Submit.');
+  }
+  function gAnswer(skipped){
+    var v=gText.value.trim();
+    if(G.phase==='name'){if(!v){gText.focus();return}G.name=v.slice(0,80);if(!form.name.value.trim())form.name.value=G.name;gAskCall();return}
+    if(G.phase==='call'){G.callMe=(v||gFirst(G.name)).slice(0,40);gAskRole();return}
+    if(G.phase==='interview'&&G.cur){
+      if(!skipped&&!v){gText.focus();return}
+      var q=G.cur;
+      if(q.id==='background'&&v&&!form.experience.value.trim()){var m=v.match(/(\d{1,2}(?:\.\d)?)\s*\+?\s*(?:years?|yrs?)/i);if(m)form.experience.value=m[1]}
+      G.hist.push({id:q.id,kind:q.kind,topic:q.topic||'',q:q.text,a:skipped==='nw'?'':v,skipped:skipped==='nw'});
+      G.cur=null;gAns.hidden=true;gNextQ();
+    }
+  }
+  function gCollect(){
+    gHid.value='';
+    gInt.value=G.hist.length?JSON.stringify({callMe:G.callMe,role:sel.value,transcript:G.hist.filter(function(x){return x.a||x.skipped})}):'';
+  }
+  function gReset(){G.name='';G.callMe='';G.hist=[];G.cur=null;gInt.value='';if(G.enabled){gEl.hidden=false;gAskName()}}
+  function gTap(){if(G.last)gSay(G.last)}
+  /* After the first tap on the Genie panel the browser allows speech, so the Genie starts talking aloud. The speaker button mutes it. */
+  var gVoiceBtn=document.getElementById('g-voice');
+  gEl.addEventListener('pointerdown',function once(e){gEl.removeEventListener('pointerdown',once);if(window.speechSynthesis&&!e.target.closest('#g-voice')){G.voice=true;gVoiceBtn.classList.add('on');if(G.last)gSay(G.last)}});
+  gNext.addEventListener('click',function(){gAnswer(false)});
+  gSkip.addEventListener('click',function(){if(G.phase==='interview')gAnswer('skip');else gAnswer(false)});
+  gNw.addEventListener('click',function(){gAnswer('nw')});
+  gText.addEventListener('keydown',function(e){if(e.key==='Enter'&&!e.shiftKey&&(G.phase==='name'||G.phase==='call')){e.preventDefault();gAnswer(false)}});
+  gRoles.addEventListener('click',function(e){var b=e.target.closest('button[data-r]');if(!b)return;sel.value=b.getAttribute('data-r');gStartInterview()});
+  document.getElementById('g-redo').addEventListener('click',function(){G.hist=[];gInt.value='';gStartInterview()});
   document.getElementById('g-avbtn').addEventListener('click',gTap);
   document.getElementById('g-bubble').addEventListener('click',gTap);
   document.getElementById('g-bubble').addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();gTap()}});
@@ -880,17 +941,22 @@
     if(!G.voice&&window.speechSynthesis)window.speechSynthesis.cancel();
     gSay(G.voice?'Voice is on. I will read my messages aloud.':'Voice is off. I will keep chatting quietly.');
   });
-  sel.addEventListener('change',function(){gLoad(sel.value)});
-  list.addEventListener('click',function(e){if(e.target.closest('[data-apply]'))setTimeout(function(){gLoad(sel.value)},0)});
-  /* The Genie reacts to the form while it has no open question */
-  function gReact(t){if(!gEl.hidden&&gIdle()&&!G.timer)gSay(t)}
-  form.name.addEventListener('blur',function(){var f=this.value.trim().split(' ')[0];if(f)gReact('Nice to meet you, '+f+'! Let us make your application shine.')});
+  /* A different role after the chat started means a fresh set of questions */
+  sel.addEventListener('change',function(){if((G.phase==='interview'||G.phase==='done')&&G.enabled){G.hist=[];gInt.value='';gStartInterview()}});
+  function gReact(t){if(!gEl.hidden&&G.phase==='done'&&!G.timer)gSay(t)}
   form.email.addEventListener('blur',function(){if(/@/.test(this.value))gReact('Great. We will keep this email handy for updates.')});
   form.phone.addEventListener('blur',function(){if(this.value.trim().length>=7)gReact('Contact number noted. That makes a quick intro call easy.')});
-  form.experience.addEventListener('blur',function(){var v=this.value.trim();if(v)gReact(v+' years of experience, nice. Mention your key projects in the box above.')});
   form.resume.addEventListener('change',function(){var f=this.files[0];if(f)gReact('Got "'+f.name+'". Looking good.')});
-  setInterval(function(){if(!gEl.hidden&&gIdle()&&!G.timer&&!document.hidden&&!G.voice){G.amb=(G.amb+1)%AMBIENT.length;gSay(AMBIENT[G.amb])}},14000);
-  gLoad(sel.value);
+  /* Ask the server whether the chat is switched on, then start */
+  function gLoad(){
+    if(G.phase!=='off'||!window.fetch)return;
+    fetch(API+'/api/careers/interview/next',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({role:'',history:[]})})
+    .then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){
+      if(!j||!j.enabled)return;
+      G.enabled=true;gEl.hidden=false;gAskName();
+    }).catch(function(){});
+  }
+  gLoad();
 
   function say(t,c){box.className='form-msg '+c;box.textContent=t}
   form.addEventListener('submit',function(e){
