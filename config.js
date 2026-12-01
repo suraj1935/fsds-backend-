@@ -47,6 +47,9 @@ const config = {
   KNOWLEDGE_DIR: env.KNOWLEDGE_DIR || path.join(__dirname, "data", "knowledge"),
   // Most language-model calls per day for answering questions (the free plan has a quota).
   LLM_DAILY_LIMIT: Number(env.LLM_DAILY_LIMIT) || 200,
+  // Career Genie questions on the careers form. OFF by default. Uses the LLM_* settings; only the public role details are sent.
+  GENIE_QUESTIONS_ENABLED: parseTruthyEnv(env.GENIE_QUESTIONS_ENABLED),
+  GENIE_DAILY_LIMIT: Number(env.GENIE_DAILY_LIMIT) || 100,
   // Talent Intelligence Foundation: enables resume intake hook from Jobs leads. Default is false.
   TALENT_INTAKE_ENABLED: parseTruthyEnv(env.TALENT_INTAKE_ENABLED),
   // Talent Text Extraction Pipeline: enables asynchronous text extraction from resumes. Default is false.

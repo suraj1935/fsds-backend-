@@ -279,6 +279,27 @@
   .fld input[type=file]{padding:11px;background:var(--soft);border-style:dashed}
   .consent{display:flex;gap:10px;align-items:flex-start;font-size:13.5px;margin:6px 0 18px}
   .consent input{margin-top:4px;accent-color:var(--impact)}
+
+  /* Career Genie questions */
+  .genie{margin:4px 0 18px;border:1.5px solid var(--line);border-radius:18px;background:linear-gradient(135deg,#f7f5ff,#eef6ff);padding:14px 16px}
+  .genie[hidden]{display:none}
+  .genie-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px}
+  .genie-tag{font-size:11.5px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--impact)}
+  .genie-step{font-size:12px;color:var(--muted,#6b6b85);font-weight:700}
+  .genie-body{display:flex;gap:12px;align-items:center}
+  .genie-bubble{flex:1;background:#fff;border:1px solid var(--line);border-radius:16px;padding:10px 14px;min-height:48px;display:flex;align-items:center}
+  .genie-bubble p{margin:0;font-size:14.5px;font-weight:600;color:var(--ink);line-height:1.4}
+  .genie-av{flex:0 0 58px;width:58px;height:58px;border-radius:50%;background:#fff;border:1px solid #bfe0ff;box-shadow:0 6px 18px rgba(99,56,245,.16);overflow:hidden;animation:gfloat 3.6s ease-in-out infinite}
+  .genie-av.talk{animation:gtalk .45s ease-in-out infinite}
+  .genie-av.talk .gmouth{animation:gmouth .28s ease-in-out infinite;transform-origin:60px 64px}
+  @keyframes gfloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+  @keyframes gtalk{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+  @keyframes gmouth{0%,100%{transform:scaleY(.4)}50%{transform:scaleY(1.1)}}
+  .genie-answer{margin-top:10px}
+  .genie-answer textarea{width:100%;min-height:76px;border:1.5px solid var(--line);border-radius:12px;padding:11px 13px;font:500 14.5px 'Manrope',sans-serif;color:var(--ink);background:#fff;resize:vertical}
+  .genie-answer textarea:focus{outline:0;border-color:var(--impact);box-shadow:0 0 0 4px rgba(109,59,245,.14)}
+  .genie-btns{display:flex;gap:10px;justify-content:flex-end;margin-top:8px;flex-wrap:wrap}
+  .genie-note{margin:8px 0 0;font-size:12.5px;color:var(--muted,#6b6b85)}
   .form-msg{display:none;margin-top:16px;padding:14px 16px;border-radius:12px;font-weight:600;font-size:14.5px}
   .form-msg.ok{display:block;background:#e9fbf0;color:#0e6b35}
   .form-msg.err{display:block;background:#fff1ee;color:#a12d0a}
@@ -613,6 +634,85 @@
       <div class="fld"><label for="f-role">Role you are applying for</label><select id="f-role" name="role"></select></div>
       <div class="fld"><label for="f-file">Resume</label><input id="f-file" name="resume" type="file" accept=".pdf,.doc,.docx" /></div>
       <div class="fld"><label for="f-msg">Anything you would like us to know</label><textarea id="f-msg" name="message"></textarea></div>
+      <div class="genie" id="genie" hidden>
+        <input type="hidden" name="answers" id="f-answers" value="" />
+        <div class="genie-head"><span class="genie-tag">FSDS Career Genie</span><span class="genie-step" id="g-step"></span></div>
+        <div class="genie-body">
+          <div class="genie-bubble"><p id="g-q" aria-live="polite"></p></div>
+          <div class="genie-av" id="g-av"><svg viewBox="0 0 120 120" width="100%" height="100%" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+                                    <defs>
+                                        <radialGradient id="gSkinGrad" cx="45%" cy="35%" r="60%">
+                                            <stop offset="0%" stop-color="#4cc9ff"/>
+                                            <stop offset="65%" stop-color="#1ca3ec"/>
+                                            <stop offset="100%" stop-color="#0b7ec4"/>
+                                        </radialGradient>
+                                        <linearGradient id="gTurbanGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                                            <stop offset="0%" stop-color="#ff4d6d"/>
+                                            <stop offset="50%" stop-color="#e62e4d"/>
+                                            <stop offset="100%" stop-color="#b81d38"/>
+                                        </linearGradient>
+                                        <linearGradient id="gGoldGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                                            <stop offset="0%" stop-color="#ffe066"/>
+                                            <stop offset="100%" stop-color="#f59f00"/>
+                                        </linearGradient>
+                                        <linearGradient id="gVestRed" x1="0%" y1="0%" x2="100%" y2="0%">
+                                            <stop offset="0%" stop-color="#f43f5e"/>
+                                            <stop offset="100%" stop-color="#e11d48"/>
+                                        </linearGradient>
+                                    </defs>
+
+                                    <!-- Shoulders & Chest -->
+                                    <path d="M22 118 C22 86, 40 76, 60 76 C80 76, 98 86, 98 118 Z" fill="url(#gSkinGrad)"/>
+                                    <!-- Red & Yellow Vest Panels -->
+                                    <path d="M36 81 C42 78, 48 77, 52 77 L52 118 L34 118 C34 102, 35 88, 36 81 Z" fill="url(#gVestRed)"/>
+                                    <path d="M84 81 C78 78, 72 77, 68 77 L68 118 L86 118 C86 102, 85 88, 84 81 Z" fill="url(#gVestRed)"/>
+                                    <rect x="49" y="77" width="5.5" height="41" rx="1" fill="#facc15"/>
+                                    <rect x="65.5" y="77" width="5.5" height="41" rx="1" fill="#facc15"/>
+                                    <!-- Neck -->
+                                    <rect x="51" y="66" width="18" height="14" rx="6" fill="#1393d8"/>
+                                    <!-- Hair Sideburns -->
+                                    <path d="M36 52 C34 60, 35 66, 39 68 L41 55 Z" fill="#1e293b"/>
+                                    <path d="M84 52 C86 60, 85 66, 81 68 L79 55 Z" fill="#1e293b"/>
+                                    <!-- Ears -->
+                                    <ellipse cx="36" cy="54" rx="4.5" ry="6.5" fill="#1ca3ec"/>
+                                    <ellipse cx="84" cy="54" rx="4.5" ry="6.5" fill="#1ca3ec"/>
+                                    <!-- Head -->
+                                    <rect x="38" y="34" width="44" height="40" rx="20" fill="url(#gSkinGrad)"/>
+                                    <!-- Eyebrows -->
+                                    <path d="M44 45 Q49 42.5 54 44.5" stroke="#1e293b" stroke-width="2.4" stroke-linecap="round" fill="none"/>
+                                    <path d="M66 44.5 Q71 42.5 76 45" stroke="#1e293b" stroke-width="2.4" stroke-linecap="round" fill="none"/>
+                                    <!-- Eyes -->
+                                    <ellipse cx="49.5" cy="51.5" rx="4.2" ry="3.4" fill="#ffffff"/>
+                                    <circle cx="49.5" cy="51.5" r="2.2" fill="#3b2314"/>
+                                    <circle cx="50.3" cy="50.7" r="0.8" fill="#ffffff"/>
+                                    <ellipse cx="70.5" cy="51.5" rx="4.2" ry="3.4" fill="#ffffff"/>
+                                    <circle cx="70.5" cy="51.5" r="2.2" fill="#3b2314"/>
+                                    <circle cx="71.3" cy="50.7" r="0.8" fill="#ffffff"/>
+                                    <!-- Nose -->
+                                    <path d="M60 52 L58.5 57.5 Q60 58.8 61.5 57.5" stroke="#0b7ec4" stroke-width="1.6" stroke-linecap="round" fill="none"/>
+                                    <!-- Animated Talking Mouth -->
+                                    <g class="genie-mouth">
+                                        <ellipse cx="60" cy="64" rx="5.5" ry="3.2" fill="#881337"/>
+                                        <path d="M55.5 63.2 Q60 65.5 64.5 63.2" stroke="#fda4af" stroke-width="1.2" fill="none"/>
+                                    </g>
+                                    <!-- Red Turban -->
+                                    <path d="M35 39 C33 24, 45 20, 60 20 C75 20, 87 24, 85 39 C83 43, 75 41, 60 41 C45 41, 37 43, 35 39 Z" fill="url(#gTurbanGrad)"/>
+                                    <path d="M36 33 Q60 38 84 33" stroke="#be123c" stroke-width="1.8" fill="none" opacity="0.7"/>
+                                    <path d="M38 27 Q60 31 82 27" stroke="#fda4af" stroke-width="1.2" fill="none" opacity="0.45"/>
+                                    <!-- Gold Turban Emblem -->
+                                    <circle cx="60" cy="29" r="5.5" fill="url(#gGoldGrad)"/>
+                                    <circle cx="60" cy="29" r="2.6" fill="#e11d48"/>
+                                    <path d="M60 21 L62 24 L58 24 Z" fill="#fde047"/>
+                                </svg></div>
+        </div>
+        <div class="genie-answer" id="g-ans" hidden>
+          <label for="g-text" style="position:absolute;left:-9999px">Your answer</label>
+          <textarea id="g-text" maxlength="600" placeholder="A few words are enough. This step is optional."></textarea>
+          <div class="genie-btns"><button type="button" class="btn btn-outline btn-sm" id="g-skip">Skip</button><button type="button" class="btn btn-primary btn-sm" id="g-next">Next</button></div>
+        </div>
+        <div class="genie-btns" id="g-done" hidden><button type="button" class="btn btn-outline btn-sm" id="g-redo">Change my answers</button></div>
+        <p class="genie-note">The Genie asks a few questions about the role you pick. Your answers are sent with your application. They are optional.</p>
+      </div>
       <label class="consent"><input type="checkbox" id="f-ok" required /> <span>I agree that FSDS can store my details to contact me about roles.</span></label>
       <button class="btn btn-primary" type="submit" id="f-btn">Submit application <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>
       <div class="form-msg" id="f-msgbox" role="status" aria-live="polite"></div>
@@ -686,6 +786,7 @@
     var tags=document.querySelector('.stat-tags');if(tags)tags.innerHTML=sk.map(function(k){return '<span>'+esc(k)+'</span>'}).join('');
     var ft=document.querySelector('.stat-foot');if(ft)ft.innerHTML='<i class="live-dot"></i> '+esc(locs.join(', ')||'Bangalore');
     render();
+    if(typeof gLoad==='function')gLoad(sel.value);
   }
   render();
   if(window.fetch)fetch(API+'/api/openings',{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){
@@ -696,6 +797,46 @@
 
   /* Apply form */
   var form=document.getElementById('applyForm'),box=document.getElementById('f-msgbox'),btn=document.getElementById('f-btn');
+  /* Career Genie questions: asked for the chosen role, answers go with the application */
+  var G={qs:[],ans:[],i:0,role:null,tok:0,timer:null};
+  var gEl=document.getElementById('genie'),gQ=document.getElementById('g-q'),gStep=document.getElementById('g-step'),gAv=document.getElementById('g-av'),
+      gAns=document.getElementById('g-ans'),gText=document.getElementById('g-text'),gNext=document.getElementById('g-next'),gDone=document.getElementById('g-done'),gHid=document.getElementById('f-answers');
+  var calm=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function gSay(t){
+    if(G.timer)clearInterval(G.timer);
+    if(calm){gQ.textContent=t;return}
+    gQ.textContent='';gAv.classList.add('talk');var k=0;
+    G.timer=setInterval(function(){if(k<t.length){gQ.textContent+=t.charAt(k++)}else{clearInterval(G.timer);setTimeout(function(){gAv.classList.remove('talk')},400)}},18);
+  }
+  function gSave(){var v=gText.value.trim();if(G.i<G.qs.length){if(v)G.ans[G.i]={q:G.qs[G.i],a:v};else G.ans[G.i]=null}}
+  function gShow(){
+    if(G.i>=G.qs.length){
+      var n=G.ans.filter(Boolean).length;
+      gAns.hidden=true;gDone.hidden=false;gStep.textContent='Done';
+      gSay(n?'Thank you. That helps us read your profile properly.':'No problem. You can still send your application.');return}
+    gDone.hidden=true;gAns.hidden=false;gStep.textContent='Question '+(G.i+1)+' of '+G.qs.length;
+    gText.value=G.ans[G.i]?G.ans[G.i].a:'';gNext.textContent=G.i===G.qs.length-1?'Finish':'Next';gSay(G.qs[G.i]);
+  }
+  function gLoad(role){
+    role=role||'';
+    if(G.role===role&&G.qs.length)return;
+    G.role=role;var tok=++G.tok;
+    if(!window.fetch)return;
+    fetch(API+'/api/careers/genie-questions?role='+encodeURIComponent(role),{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){
+      if(tok!==G.tok)return;
+      if(!j||!j.enabled||!Array.isArray(j.questions)||!j.questions.length){gEl.hidden=true;G.qs=[];G.ans=[];return}
+      G.qs=j.questions.slice(0,4);G.ans=[];G.i=0;gEl.hidden=false;gShow();
+    }).catch(function(){if(tok===G.tok){gEl.hidden=true;G.qs=[];G.ans=[]}});
+  }
+  function gCollect(){gSave();gHid.value=JSON.stringify(G.ans.filter(Boolean))}
+  function gReset(){G.role=null;G.qs=[];G.ans=[];G.i=0;gHid.value='';gEl.hidden=true;gLoad(sel.value)}
+  gNext.addEventListener('click',function(){gSave();G.i++;gShow()});
+  document.getElementById('g-skip').addEventListener('click',function(){G.ans[G.i]=null;G.i++;gShow()});
+  document.getElementById('g-redo').addEventListener('click',function(){G.i=0;gShow()});
+  sel.addEventListener('change',function(){gLoad(sel.value)});
+  list.addEventListener('click',function(e){if(e.target.closest('[data-apply]'))setTimeout(function(){gLoad(sel.value)},0)});
+  gLoad(sel.value);
+
   function say(t,c){box.className='form-msg '+c;box.textContent=t}
   form.addEventListener('submit',function(e){
     e.preventDefault();
@@ -703,9 +844,9 @@
     if(!n||!/^\S+@\S+\.\S+$/.test(m)){say('Please add your name and a valid email.','err');return}
     if(!document.getElementById('f-ok').checked){say('Please tick the box so we can store your details.','err');return}
     var f=form.resume.files[0];if(f&&f.size>5*1024*1024){say('That file is over 5 MB. Please attach a smaller one.','err');return}
-    btn.disabled=true;say('Sending...','ok');
+    gCollect();btn.disabled=true;say('Sending...','ok');
     fetch(API+'/api/apply',{method:'POST',body:new FormData(form)}).then(function(r){if(!r.ok)throw 0;return r.json().catch(function(){return{}})})
-    .then(function(){say('Thank you, '+n.split(' ')[0]+'. We have your details and will be in touch if there is a fit.','ok');form.reset()})
+    .then(function(){say('Thank you, '+n.split(' ')[0]+'. We have your details and will be in touch if there is a fit.','ok');form.reset();gReset()})
     .catch(function(){say('We could not send that just now. Please email your resume to contact@fsdss.com.','err')})
     .then(function(){btn.disabled=false});
   });

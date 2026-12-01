@@ -12,6 +12,7 @@ const openings = require("./openings");
 const { smtpErrorInfo, smtpHint } = require("./diagnostics");
 const { normalizeKey, adminFailMax, devAuthNote } = require("./keys");
 const { createTalentAdminRouter } = require("./talent/api/talentAdminRouter");
+const { createGenieQuestions, cleanAnswers } = require("./genieQuestions");
 
 const publicDir = path.join(__dirname, "..", "public");
 const { check } = require(path.join(publicDir, "validate.js"));
@@ -50,7 +51,7 @@ function fileLooksValid(f) {
  * Build the Express app. Everything outside world-facing is injected so it can be tested:
  *   config, mailer ({ send(mailOptions) } or null), validateLead, leadsDir, retryDelaysMs
  */
-function createApp({ config, mailer, validateLead, leadsDir, store: givenStore, content: givenContent, ask = null, retryDelaysMs = [30_000, 120_000, 600_000], talentIntake = null, talentAdmin = null, adminSessions = null }) {
+function createApp({ config, mailer, validateLead, leadsDir, store: givenStore, content: givenContent, ask = null, retryDelaysMs = [30_000, 120_000, 600_000], talentIntake = null, talentAdmin = null, adminSessions = null, genie: givenGenie = null }) {
   const store = givenStore || createStore({ type: config.STORAGE || "file", dir: leadsDir });
   const content = givenContent || loadContent(path.join(__dirname, "..", "data"));
   const askEnabled = !!(ask && ask.enabled);
@@ -164,6 +165,7 @@ function createApp({ config, mailer, validateLead, leadsDir, store: givenStore, 
           + row(rec.topic === "Jobs" ? "Looking for" : rec.topic === "Projects" ? "Project" : "Needs", esc(rec.query).replace(/\n/g, "<br>"))
           + row("Name", esc(rec.name)) + row("Contact", esc(rec.contact))
           + (rec.email ? row("Email", esc(rec.email)) : "") + (rec.experience ? row("Experience", esc(rec.experience)) : "") + (rec.message ? row("Message", esc(rec.message).replace(/\n/g, "<br>")) : "")
+          + (rec.screening && rec.screening.length ? row("Genie questions", rec.screening.map((x) => "<b>" + esc(x.q) + "</b><br>" + esc(x.a).replace(/\n/g, "<br>")).join("<br><br>")) : "")
           + row("Attachments", rec.files && rec.files.length ? rec.files.map((f) => esc(f.name)).join(", ") : "none")
           + row("Page", esc(rec.page))
           + `</table>`,
@@ -281,6 +283,19 @@ function createApp({ config, mailer, validateLead, leadsDir, store: givenStore, 
     });
   }
 
+  // ---- Career Genie: a few questions for the chosen role (off unless GENIE_QUESTIONS_ENABLED) ----
+  const genie = givenGenie || createGenieQuestions({ enabled: !!config.GENIE_QUESTIONS_ENABLED, dailyLimit: Number(config.GENIE_DAILY_LIMIT) || 100 });
+  const genieLimit = rateLimit({ windowMs: 10 * 60_000, max: 30, message: tooMany, standardHeaders: true, legacyHeaders: false });
+  app.get("/api/careers/genie-questions", genieLimit, async (req, res) => {
+    try {
+      const r = await genie.forRole(String((req.query && req.query.role) || ""));
+      res.set("Cache-Control", "no-store").json({ ok: true, enabled: r.enabled, source: r.source, questions: r.questions });
+    } catch (e) {
+      console.error("genie questions error:", e.message);
+      res.json({ ok: true, enabled: false, source: "error", questions: [] });
+    }
+  });
+
   app.post("/api/submit-lead", hourly, burst, handleLead);
   app.post("/api/lead", hourly, burst, handleLead);
 
@@ -312,6 +327,7 @@ function createApp({ config, mailer, validateLead, leadsDir, store: givenStore, 
           id, topic: "Jobs", source: "careers", query: clip(b.role, 160).trim() || "General profile",
           name: nm.value, contact: phone || email, email, phone,
           experience: clip(b.experience, 20).trim(), message: clip(b.message, 1500).trim(),
+          screening: cleanAnswers(b.answers),
           files: [], page: clip(b.page || "careers", 300), receivedAt: new Date().toISOString(),
           status: "new", emailStatus: mailer ? "pending" : "not_configured", emailAttempts: 0,
         };
@@ -391,7 +407,7 @@ function createApp({ config, mailer, validateLead, leadsDir, store: givenStore, 
   const STATUSES = ["new", "contacted", "qualified", "closed"];
   const publicLead = (r) => ({
     id: r.id, topic: r.topic, source: r.source || "chatbot", query: r.query, name: r.name, contact: r.contact, email: r.email || "",
-    phone: r.phone || "", experience: r.experience || "", message: r.message || "", page: r.page || "", receivedAt: r.receivedAt,
+    phone: r.phone || "", experience: r.experience || "", message: r.message || "", screening: Array.isArray(r.screening) ? r.screening : [], page: r.page || "", receivedAt: r.receivedAt,
     status: STATUSES.includes(r.status) ? r.status : "new", note: r.note || "", emailStatus: r.emailStatus || "",
     files: (r.files || []).map((f) => ({ name: f.name })),
   });
