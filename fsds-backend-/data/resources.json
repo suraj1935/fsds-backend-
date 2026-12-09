@@ -1,0 +1,131 @@
+{
+  "ask": "Which area do you need a resource for?",
+  "choices": [
+    {
+      "label": "AI",
+      "ask": "Which one?",
+      "choices": [
+        {
+          "label": "AI - Developer",
+          "value": "AI - Developer"
+        },
+        {
+          "label": "AI - Architect",
+          "value": "AI - Architect"
+        }
+      ]
+    },
+    {
+      "label": "CRM / ERP",
+      "ask": "CRM or ERP?",
+      "choices": [
+        {
+          "label": "CRM",
+          "ask": "Which CRM?",
+          "choices": [
+            {
+              "label": "Salesforce",
+              "ask": "Which role?",
+              "choices": [
+                {
+                  "label": "Developer",
+                  "value": "CRM - Salesforce - Developer"
+                },
+                {
+                  "label": "Architect",
+                  "value": "CRM - Salesforce - Architect"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "label": "ERP",
+          "ask": "Which ERP?",
+          "choices": [
+            {
+              "label": "SAP",
+              "ask": "Which role?",
+              "choices": [
+                {
+                  "label": "Developer",
+                  "value": "ERP - SAP - Developer"
+                },
+                {
+                  "label": "Architect",
+                  "value": "ERP - SAP - Architect"
+                }
+              ]
+            },
+            {
+              "label": "Oracle",
+              "ask": "Which role?",
+              "choices": [
+                {
+                  "label": "Developer",
+                  "value": "ERP - Oracle - Developer"
+                },
+                {
+                  "label": "Architect",
+                  "value": "ERP - Oracle - Architect"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Cybersecurity",
+      "ask": "Which area?",
+      "choices": [
+        {
+          "label": "IAM (Identity & Access Management)",
+          "value": "Cybersecurity - IAM (Identity & Access Management)"
+        }
+      ]
+    },
+    {
+      "label": "Data",
+      "ask": "Which role?",
+      "choices": [
+        {
+          "label": "Data Architect",
+          "ask": "Which platform?",
+          "choices": [
+            {
+              "label": "Azure Databricks",
+              "value": "Data - Data Architect - Azure Databricks"
+            },
+            {
+              "label": "Apache Kafka",
+              "value": "Data - Data Architect - Apache Kafka"
+            },
+            {
+              "label": "Snowflake",
+              "value": "Data - Data Architect - Snowflake"
+            }
+          ]
+        },
+        {
+          "label": "Data Engineer",
+          "ask": "Which platform?",
+          "choices": [
+            {
+              "label": "Azure Databricks",
+              "value": "Data - Data Engineer - Azure Databricks"
+            },
+            {
+              "label": "Apache Kafka",
+              "value": "Data - Data Engineer - Apache Kafka"
+            },
+            {
+              "label": "Snowflake",
+              "value": "Data - Data Engineer - Snowflake"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

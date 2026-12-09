@@ -1,0 +1,32 @@
+{
+  "name": "website-chatbot",
+  "version": "3.0.0",
+  "private": true,
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node server/server.js",
+    "start:stage": "node -e \"process.env.PORT='3039'; require('./server/server.js')\"",
+    "test": "node --test --test-reporter=spec test/talent/*.test.js test/server/*.test.js",
+    "test:server": "node --test test/server.test.js test/v3.test.js",
+    "test:e2e": "node test/qa-playwright-suite.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.19.2",
+    "express-rate-limit": "^7.4.0",
+    "google-auth-library": "^11.3.4",
+    "helmet": "^8.0.0",
+    "mammoth": "1.13.0",
+    "multer": "^2.0.0",
+    "nodemailer": "^10.5.0",
+    "openai": "^7.57.0",
+    "unpdf": "2.2.1",
+    "word-extractor": "1.0.4"
+  },
+  "devDependencies": {
+    "playwright": "^1.65.2",
+    "supertest": "^7.0.0"
+  }
+}

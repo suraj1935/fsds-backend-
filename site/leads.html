@@ -1,0 +1,1041 @@
+<!DOCTYPE html>
+<html lang="en-IN">
+<head>
+<meta name="api-base" content="https://fsds-backend.onrender.com">
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex, nofollow" />
+<title>Admin | FSDS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Sora:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#0d0b26;
+    --ink-2:#1b1740;
+    --body:#4b4a68;
+    --muted:#76748f;
+    --line:#e7e5f2;
+    --bg:#ffffff;
+    --soft:#f7f5ff;
+
+    /* People = warm coral, Technology = blue, Impact = violet */
+    --people:#ff6a3d;
+    --people-d:#c93d0b;
+    --people-soft:#fff0ea;
+    --tech:#1d8cff;
+    --tech-d:#0b64c4;
+    --tech-soft:#e8f3ff;
+    --impact:#6d3bf5;
+    --impact-d:#5528d6;
+    --impact-soft:#f0ebff;
+    --grad:linear-gradient(110deg,#ff6a3d 0%,#6d3bf5 52%,#1d8cff 100%);
+
+    --radius:20px;
+    --shadow:0 18px 44px rgba(13,11,38,.10);
+  }
+
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0;
+    font-family:'Manrope',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+    color:var(--body);
+    background:var(--bg);
+    line-height:1.65;
+    font-size:16px;
+    -webkit-font-smoothing:antialiased;
+  }
+  h1,h2,h3,h4{
+    font-family:'Sora','Manrope',system-ui,sans-serif;
+    color:var(--ink);
+    line-height:1.15;
+    letter-spacing:-.03em;
+    margin:0 0 .5em;
+  }
+  h1{font-size:clamp(2.2rem,4.3vw,3.9rem);font-weight:800}
+  h2{font-size:clamp(1.7rem,3vw,2.6rem);font-weight:800}
+  h3{font-size:1.15rem;font-weight:700}
+  h4{font-size:1rem;font-weight:700;margin-bottom:.2em;letter-spacing:-.015em}
+  p{margin:0 0 1em}
+  a{color:var(--impact);text-decoration:none}
+  img{max-width:100%;display:block}
+  ul,ol{margin:0;padding:0;list-style:none}
+
+  :focus-visible{outline:3px solid var(--impact);outline-offset:3px;border-radius:8px}
+  .dark :focus-visible,.panel.impact :focus-visible{outline-color:#fff}
+
+  .skip{position:absolute;left:-9999px;top:8px;background:var(--ink);color:#fff;padding:10px 16px;border-radius:8px;z-index:100}
+  .skip:focus{left:8px;color:#fff}
+
+  /* Full-width, left-aligned layout */
+  .wrap{width:100%;max-width:none;margin:0;padding:0 clamp(16px,4vw,56px)}
+  .sec{padding:96px 0;position:relative}
+  .sec.soft{background:transparent}
+  .head{margin-bottom:52px}
+  .head h2{max-width:900px}
+  .lead{font-size:1.08rem;max-width:720px}
+  section[id],.panel[id],.row[id]{scroll-margin-top:92px}
+
+  .eyebrow{
+    display:inline-flex;align-items:center;gap:10px;
+    font-size:12.5px;font-weight:800;letter-spacing:.16em;
+    text-transform:uppercase;color:var(--impact);margin-bottom:16px;
+  }
+  .eyebrow::before{content:"";width:26px;height:3px;background:var(--grad);border-radius:3px}
+  .dark .eyebrow{color:#c9b8ff}
+
+  .grad-text{
+    background:var(--grad);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+  }
+
+  /* ---------- Icons (one line-icon style) ---------- */
+  .icon{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+  /* ---------- Buttons ---------- */
+  .btn{
+    display:inline-flex;align-items:center;justify-content:center;gap:10px;
+    padding:15px 28px;border-radius:14px;font-weight:700;font-size:15px;
+    font-family:inherit;border:2px solid transparent;cursor:pointer;
+    transition:transform .18s ease, box-shadow .18s ease, background .18s ease, color .18s ease, border-color .18s ease;
+    white-space:nowrap;
+  }
+  .btn .icon{width:17px;height:17px}
+  .btn-primary{background:var(--impact);color:#fff;box-shadow:0 12px 28px rgba(109,59,245,.35)}
+  .btn-primary:hover{background:var(--impact-d);color:#fff;transform:translateY(-2px);box-shadow:0 16px 34px rgba(109,59,245,.45)}
+  .btn-outline{background:#fff;color:var(--ink);border-color:var(--ink)}
+  .btn-outline:hover{background:var(--ink);color:#fff;transform:translateY(-2px)}
+  .btn-white{background:#fff;color:var(--impact-d)}
+  .btn-white:hover{transform:translateY(-2px);box-shadow:0 12px 26px rgba(0,0,0,.25);color:var(--impact-d)}
+  .btn-sm{padding:10px 20px;font-size:14.5px;border-radius:12px}
+
+
+  body{background:#f6f5fc;min-height:100vh}
+  .btn-sm{padding:10px 18px;font-size:14px;border-radius:12px}
+  .btn-ghost{background:#fff;color:var(--ink);border-color:var(--line)}
+  .btn-ghost:hover{border-color:var(--impact);color:var(--impact-d)}
+  .top{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.92);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+  .top .wrap{display:flex;align-items:center;gap:16px;height:68px}
+  .top img{width:42px;height:42px;object-fit:contain;mix-blend-mode:multiply}
+  .top h1{font-size:1.15rem;margin:0}
+  .top h1 small{display:block;font:600 12px 'Manrope',system-ui,sans-serif;color:var(--muted);letter-spacing:0;margin-top:2px}
+  .sp{flex:1}
+  .wrap{padding:0 clamp(16px,3vw,40px)}
+  main{padding:26px 0 70px}
+  /* login */
+  .gate{min-height:100vh;display:grid;grid-template-rows:auto 1fr;background:transparent}
+  .gate-top{position:sticky;top:0;z-index:5;background:rgba(255,255,255,.80);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-bottom:1px solid rgba(226,232,240,.7)}
+  .gate-top>div{max-width:80rem;margin:0 auto;padding:0 clamp(16px,3vw,32px);height:64px;display:flex;align-items:center;justify-content:space-between}
+  .gate-top a.back{display:inline-flex;align-items:center;gap:8px;padding:8px 20px;border-radius:999px;color:#fff;font:700 14px 'Manrope',system-ui,sans-serif;background:linear-gradient(135deg,#6D28D9,#7C3AED);box-shadow:0 10px 24px -6px rgba(109,40,217,.42),inset 0 1px 0 rgba(255,255,255,.22);transition:transform .2s}
+  .gate-top a.back:hover{transform:translateY(-1.5px)}
+  .gate-stage{display:grid;place-items:center;padding:40px 16px}
+  .gate-card{width:100%;max-width:430px;background:rgba(255,255,255,.22)!important;border:1px solid rgba(255,255,255,.72)!important;border-radius:24px;padding:clamp(28px,5vw,36px);box-shadow:0 20px 50px rgba(30,43,143,.08),0 6px 20px rgba(15,23,42,.04),inset 0 1px 0 rgba(255,255,255,.85)!important;-webkit-backdrop-filter:blur(5px) saturate(130%);backdrop-filter:blur(5px) saturate(130%)}
+  .gate-card:focus-within{background:rgba(255,255,255,.28)!important;border-color:rgba(255,255,255,.88)!important}
+  .gate-card h1{font-size:1.65rem;margin-bottom:10px;color:#020617}
+  .gate-card p.intro{font-size:14px;line-height:1.6;color:#1e293b;font-weight:600;margin:0}
+  .gate-card code{padding:2px 6px;border-radius:6px;background:rgba(255,255,255,.6);border:1px solid rgba(255,255,255,.75);font:600 12px ui-monospace,Menlo,Consolas,monospace;color:#020617}
+  .key-wrap{position:relative;display:flex;align-items:center;margin-top:24px}
+  .gate-card input{width:100%;height:48px;border:1px solid rgba(255,255,255,.8);border-radius:12px;padding:0 96px 0 16px;font:500 14px ui-monospace,Menlo,Consolas,monospace;background:rgba(255,255,255,.62);color:#020617;margin:0;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+  .gate-card input::placeholder{color:#64748b}
+  .gate-card input:focus{outline:0;background:rgba(255,255,255,.85);border-color:#7C3AED;box-shadow:0 0 0 4px rgba(124,58,237,.15)}
+  .key-actions{position:absolute;right:8px;display:flex;gap:4px}
+  .key-actions button{width:30px;height:30px;display:grid;place-items:center;border:0;border-radius:8px;background:transparent;color:#64748b;cursor:pointer}
+  .key-actions button:hover{background:rgba(255,255,255,.7);color:#6D28D9}
+  .key-actions svg{width:16px;height:16px}
+  .key-status{display:flex;align-items:center;justify-content:space-between;margin:10px 0 18px}
+  .key-pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font:600 12px 'Manrope',system-ui,sans-serif;background:rgba(255,255,255,.58);border:1px solid rgba(255,255,255,.75);color:#334155}
+  .key-pill i{width:6px;height:6px;border-radius:50%;background:#64748b}
+  .key-pill.warn{background:#fffbeb;border-color:#fde68a;color:#92400e}.key-pill.warn i{background:#f59e0b}
+  .key-pill.ok{background:#f0f9ff;border-color:#bae6fd;color:#075985}.key-pill.ok i{background:#0ea5e9}
+  .key-pill.bad{background:#fff1f2;border-color:#fecdd3;color:#be123c}.key-pill.bad i{background:#f43f5e}
+  .key-hint{font:600 11px 'Manrope',system-ui,sans-serif;color:#475569}
+  .key-hint kbd{padding:1px 6px;border-radius:5px;background:rgba(255,255,255,.65);border:1px solid rgba(255,255,255,.8);font:600 10px ui-monospace,Menlo,Consolas,monospace}
+  .gate-card .btn{width:100%;height:48px;border-radius:12px;justify-content:center}
+  .gate-foot{margin-top:22px;padding-top:18px;border-top:1px solid rgba(255,255,255,.5);display:flex;justify-content:flex-end;font:600 12px 'Manrope',system-ui,sans-serif;color:#334155;gap:6px;align-items:center}
+  .gate-foot svg{width:14px;height:14px;color:#059669}
+  @keyframes cardShake{0%,100%{transform:translateX(0)}20%{transform:translateX(-7px)}40%{transform:translateX(7px)}60%{transform:translateX(-4px)}80%{transform:translateX(4px)}}
+  .shake{animation:cardShake .42s cubic-bezier(.36,.07,.19,.97) both}
+  body.gated .fsds-shield{opacity:.3}
+  .src-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:14px}
+  .src-f{display:flex;flex-direction:column;gap:6px;font:700 13px 'Manrope',system-ui,sans-serif;color:var(--ink);border:0;padding:0;margin:0}
+  .src-wide{grid-column:1/-1}
+  .src-seg{display:inline-flex;border:1px solid var(--line);border-radius:12px;overflow:hidden;width:max-content;max-width:100%}
+  .src-seg button{border:0;background:#fff;padding:10px 16px;font:700 13px 'Manrope',system-ui,sans-serif;color:var(--ink);cursor:pointer}
+  .src-seg button.on{background:#7C3AED;color:#fff}
+  .src-quick{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .src-quick button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 12px;font:600 13px 'Manrope',system-ui,sans-serif;cursor:pointer}
+  .src-quick button:hover{border-color:#7C3AED;color:#7C3AED}
+  .src-card .btn.off{opacity:.45;pointer-events:none}
+  [hidden]{display:none!important}
+  .src-f input[type=text],.src-f input:not([type]),.src-f input[inputmode],.src-f input[list],.src-f select{height:44px;border:1px solid var(--line);border-radius:12px;padding:0 12px;font:600 14px 'Manrope',system-ui,sans-serif;background:#fff;color:var(--ink)}
+  .src-f input:focus,.src-f select:focus{outline:0;border-color:#7C3AED;box-shadow:0 0 0 4px rgba(124,58,237,.15)}
+  .src-mode{flex-direction:row;flex-wrap:wrap;align-items:center;gap:6px 14px}
+  .src-mode legend{padding:0 0 6px;float:left;width:100%}
+  .src-mode label{display:inline-flex;align-items:center;gap:6px;font-weight:600;cursor:pointer}
+  .src-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:16px}
+  .src-card{display:flex;flex-direction:column;justify-content:space-between;gap:10px}
+  .src-card h3{margin:0}.src-card ul{margin:0;padding-left:18px;font-size:.85rem;color:var(--muted)}
+  .src-card .row{display:flex;gap:8px;flex-wrap:wrap}
+  .src-saved{display:flex;gap:8px;flex-wrap:wrap}
+  .src-chip{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:999px;background:#fff;overflow:hidden}
+  .src-chip button{border:0;background:none;padding:6px 12px;font:700 13px 'Manrope',system-ui,sans-serif;cursor:pointer;color:var(--ink)}
+  .src-chip button+button{padding:6px 10px;color:var(--muted);border-left:1px solid var(--line)}
+  .err{color:#a12d0a;font-weight:600;font-size:14px;min-height:20px;margin:10px 0 0}
+  .link{background:none;border:0;color:var(--impact-d);font:700 14px 'Manrope',system-ui,sans-serif,system-ui,sans-serif;cursor:pointer;margin-top:14px;padding:0;text-decoration:underline}
+  /* banner */
+  .sample{background:#fff7e0;border:1px solid #ffe29a;color:#7a5600;border-radius:14px;padding:12px 16px;font-weight:700;font-size:14px;margin-bottom:18px;display:none}
+  /* kpis */
+  .kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px;margin-bottom:20px}
+  .kpi{background:#fff;border:1px solid var(--line);border-radius:20px;padding:20px;box-shadow:0 6px 22px rgba(13,11,38,.05);border-top:5px solid var(--impact)}
+  .kpi.j{border-top-color:var(--people)}.kpi.b{border-top-color:var(--tech)}.kpi.n{border-top-color:#ffb020}.kpi.w{border-top-color:#22c07a}
+  .kpi b{display:block;font:800 2.2rem/1 'Sora',system-ui,sans-serif;color:var(--ink);letter-spacing:-.03em}
+  .kpi span{font-size:13.5px;font-weight:700;color:var(--muted)}
+  /* chart */
+  .panel{background:#fff;border:1px solid var(--line);border-radius:22px;padding:22px;box-shadow:0 6px 22px rgba(13,11,38,.05);margin-bottom:20px}
+  .panel h2{font-size:1.05rem;margin:0 0 4px}
+  .legend{display:flex;gap:16px;font-size:13px;font-weight:700;color:var(--body);margin:6px 0 10px}
+  .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+  #chart{display:flex;align-items:flex-end;gap:6px;height:130px}
+  #chart .col{flex:1;display:flex;flex-direction:column-reverse;gap:2px;height:100%;justify-content:flex-start;position:relative}
+  #chart .col span{display:block;border-radius:4px;min-height:0}
+  #chart .col .j{background:var(--people)}#chart .col .b{background:var(--tech)}
+  .xl{display:flex;gap:6px;margin-top:6px;font-size:11px;color:var(--muted);font-weight:700}.xl span{flex:1;text-align:center}
+  /* toolbar */
+  .bar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:16px}
+  .tabs{display:flex;gap:8px;flex-wrap:wrap}
+  .tab{border:1px solid var(--line);background:#fff;border-radius:999px;padding:9px 16px;font:700 14px 'Manrope',system-ui,sans-serif,system-ui,sans-serif;cursor:pointer;color:var(--ink);display:inline-flex;gap:8px;align-items:center}
+  .tab em{font-style:normal;font-size:12px;background:var(--soft);border-radius:999px;padding:2px 8px;color:var(--impact-d)}
+  .tab.on{background:var(--ink);color:#fff;border-color:var(--ink)}.tab.on em{background:rgba(255,255,255,.2);color:#fff}
+  .bar input,.bar select{height:44px;border:1.5px solid var(--line);border-radius:12px;padding:0 14px;font:600 14px 'Manrope',system-ui,sans-serif;background:#fff;color:var(--ink)}
+  .bar input{min-width:220px;flex:1;max-width:340px}
+  /* leads */
+  .lead{max-width:none;font-size:inherit;background:#fff;border:1px solid var(--line);border-left:6px solid var(--people);border-radius:20px;padding:18px 20px;margin-bottom:14px;box-shadow:0 6px 22px rgba(13,11,38,.05)}
+  .lead.biz{border-left-color:var(--tech)}
+  .lead-top{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1.2fr) minmax(0,1fr) auto;gap:18px;align-items:center}
+  .sring{--p:0;display:inline-grid;place-items:center;position:relative;width:46px;height:46px;border-radius:50%;background:conic-gradient(var(--c,#6d28d9) calc(var(--p)*1%),#e8eaf4 0);font:800 12px 'Manrope',system-ui,sans-serif;margin-right:12px;flex:none;vertical-align:middle}
+  .sring:before{content:"";position:absolute;inset:5px;border-radius:50%;background:#fff}.sring span{position:relative}
+  .sring.lo{--c:#d9822b}.sring.na{background:#e8eaf4;color:#7a8099}
+  .nm{display:flex;align-items:center}
+  .sbar{height:6px;border-radius:99px;background:#e8eaf4;overflow:hidden;margin:2px 0 8px}.sbar i{display:block;height:100%;background:#6d28d9}
+  .tag{display:inline-block;font:800 11px 'Manrope',system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;padding:4px 10px;border-radius:999px;background:var(--people-soft);color:var(--people-d);margin-bottom:6px}
+  .biz .tag{background:var(--tech-soft);color:var(--tech-d)}
+  .lead h3{margin:0;font-size:1.05rem}
+  .lead .q{font-weight:700;color:var(--ink);font-size:14.5px;overflow-wrap:anywhere}
+  .lead .sub{font-size:13px;color:var(--muted);font-weight:600}
+  .lead a{font-weight:700;overflow-wrap:anywhere}
+  .st{height:40px;border:1.5px solid var(--line);border-radius:10px;padding:0 10px;font:700 13.5px 'Manrope',system-ui,sans-serif;background:#fff;color:var(--ink)}
+  .st.new{border-color:#ffb020;background:#fff8e6}.st.contacted{border-color:#8ab8ff;background:#eef5ff}.st.qualified{border-color:#b9a2ff;background:#f3eeff}.st.closed{border-color:#9bd9b8;background:#effaf4}
+  .more{margin-top:14px;padding-top:14px;border-top:1px dashed var(--line);display:none;gap:18px;grid-template-columns:1fr 1fr}
+  .lead.open .more{display:grid}
+  .more h4{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-bottom:6px}
+  .more p{margin:0;font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+  .more textarea{width:100%;min-height:70px;border:1.5px solid var(--line);border-radius:10px;padding:10px;font:500 14px 'Manrope',system-ui,sans-serif;resize:vertical}
+  .pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px;background:var(--soft);border:1px solid var(--line);color:var(--body)}
+  .pill.ok{background:#e9fbf0;color:#0e6b35;border-color:#bfeacf}.pill.bad{background:#fff1ee;color:#a12d0a;border-color:#ffd0c4}
+  .tg{background:none;border:0;font:700 13px 'Manrope',system-ui,sans-serif;color:var(--impact-d);cursor:pointer;padding:6px 0;text-decoration:underline}
+  .file{display:inline-flex;gap:6px;align-items:center;margin:0 8px 6px 0}
+  .empty{text-align:center;padding:50px 20px;border:2px dashed var(--line);border-radius:22px;background:#fff;display:none}
+  .empty.show{display:block}
+  @media (max-width:1100px){.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+  @media (max-width:820px){.lead-top{grid-template-columns:1fr 1fr}.lead-top>:last-child{grid-column:1/-1}.more{grid-template-columns:1fr}}
+  @media (max-width:560px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.lead-top{grid-template-columns:1fr}.top .hide-s{display:none}.bar input{max-width:none}}
+
+
+  /* ---- admin: sections + job openings ---- */
+  .views{display:flex;gap:6px;background:var(--soft);border:1px solid var(--line);border-radius:14px;padding:4px;margin-left:12px}
+  .vw{border:0;background:transparent;border-radius:10px;padding:9px 16px;font:700 14px 'Manrope',system-ui,sans-serif;color:var(--body);cursor:pointer;display:inline-flex;gap:8px;align-items:center}
+  .vw.on{background:#fff;color:var(--impact-d);box-shadow:0 4px 12px rgba(13,11,38,.08)}
+  .vw em{font-style:normal;font-size:12px;background:var(--impact-soft);color:var(--impact-d);border-radius:999px;padding:1px 8px}
+
+
+  /* Insights on the Leads page */
+  .ins-h{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:6px}.ins-h h2{margin:0}
+  .ins-r{display:flex;gap:6px;flex-wrap:wrap}.ins-r button,.ins-tg{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 14px;font:700 13px 'Manrope',system-ui,sans-serif;color:var(--ink);cursor:pointer}
+  .ins-r button.on{background:var(--ink);color:#fff;border-color:var(--ink)}.ins-tg{color:var(--tech-d)}
+  .ins-k{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:14px 0}
+  .ins-k div{background:var(--soft);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+  .ins-k b{display:block;font:800 1.6rem/1 'Sora',system-ui,sans-serif;color:var(--ink)}.ins-k span{display:block;margin-top:5px;font-size:12.5px;font-weight:700;color:var(--muted)}
+  .ins-k .warn b{color:#a12d0a}.ins-k small{display:block;font-size:12px;font-weight:700;color:#a12d0a}
+  .ins-g{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .ins-c{border:1px solid var(--line);border-radius:18px;padding:18px 20px;background:#fff}
+  .ins-c h3{margin:0 0 2px;font:800 1rem 'Sora',system-ui,sans-serif;color:var(--ink)}.ins-c p{margin:0 0 12px;font-size:13px;color:var(--muted);font-weight:600}
+  .hb{display:grid;grid-template-columns:minmax(110px,190px) 1fr 46px;gap:12px;align-items:center;margin:9px 0}
+  .hb .l{font-weight:700;color:var(--ink);font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .hb .t{background:var(--soft);border-radius:8px;height:20px;overflow:hidden}.hb .t i{display:block;height:100%;border-radius:0 6px 6px 0;min-width:2px;background:#6d28d9}
+  .hb .v{font-weight:800;color:var(--ink);text-align:right}.hb .s{grid-column:2/4;margin-top:-6px;font-size:12px;color:var(--muted);font-weight:600}
+  .scols{display:flex;align-items:flex-end;gap:14px;height:170px}.scol{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:6px}
+  .scol i{width:100%;border-radius:8px 8px 0 0;min-height:3px;background:#6d28d9}.scol.lo i{background:var(--people)}.scol b{color:var(--ink);font-weight:800}.scol span{font-size:12.5px;font-weight:700;color:var(--muted);text-align:center}
+  .pipe{display:flex;height:32px;border-radius:10px;overflow:hidden;gap:2px;margin:8px 0 10px}.pipe i{display:block;height:100%}
+  .pipel{display:flex;flex-wrap:wrap;gap:14px;font-weight:700;font-size:13px;color:var(--ink)}.pipel i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+  .ins-big{font:800 2rem 'Sora',system-ui,sans-serif;color:var(--ink);line-height:1.1}
+  @media(max-width:900px){.ins-g{grid-template-columns:1fr}.ins-k{grid-template-columns:repeat(2,1fr)}}
+  /* Hiring: opening detail */
+  .orole.click{cursor:pointer;transition:transform .15s,box-shadow .15s}.orole.click:hover{transform:translateY(-2px);box-shadow:0 14px 30px rgba(13,11,38,.1)}
+  .orole h3 .go{font-size:12.5px;font-weight:700;color:var(--tech-d);margin-left:8px}
+  .hback{border:0;background:none;color:var(--tech-d);font:700 14px 'Manrope',system-ui,sans-serif;cursor:pointer;padding:6px 0;margin:4px 0 10px}
+  .hcard{background:#fff;border:1px solid var(--line);border-left:6px solid var(--tech);border-radius:20px;padding:22px 24px;margin-bottom:16px;box-shadow:0 8px 24px rgba(13,11,38,.05)}
+  .hcard h2{margin:0 0 6px;font-size:1.35rem}
+  .hposted{margin:10px 0 0;font-size:13.5px;color:var(--muted);font-weight:600}
+  .hjd{margin:12px 0 0;font-size:14.5px;line-height:1.6;color:var(--body)}
+  .hjd.cut{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .hjd-more{border:0;background:none;color:var(--tech-d);font:700 13.5px 'Manrope',system-ui,sans-serif;cursor:pointer;padding:6px 0}
+  .hstats{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:18px}
+  .hstat{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+  .hstat b{display:block;font:800 1.7rem/1 'Sora',system-ui,sans-serif}.hstat span{font-size:12.5px;color:var(--muted);font-weight:700}
+  .hstat.g b{color:#0e6b35}.hstat.r b{color:#a12d0a}
+  .hsec{display:flex;align-items:baseline;gap:10px;margin:22px 0 10px}.hsec h3{margin:0;font-size:1.1rem}.hsec small{color:var(--muted);font-weight:700;font-size:13px}
+  .arow{display:grid;grid-template-columns:auto 1fr auto;gap:14px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 18px;margin-bottom:10px}
+  .arow.low{background:#fffaf5}
+  .arow .an{font-weight:800;font-size:15px}.arow .as{font-size:13px;color:var(--muted);font-weight:600;margin-top:2px}
+  .achips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .achips span{font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;background:var(--tech-soft);color:var(--tech-d)}
+  .achips .miss{background:#fff1ee;color:#a12d0a}
+  .aact{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+  .aact .btn{padding:8px 14px;font-size:13px}
+  .btn-acc{background:#0e8a47;color:#fff;border-color:#0e8a47}.btn-rej{background:#fff;color:#a12d0a;border-color:#ffd0c4}
+  .btn-lnk{background:none;border:0;color:var(--muted);text-decoration:underline;font-weight:700}
+  .hempty{padding:18px;border:1px dashed var(--line);border-radius:14px;color:var(--muted);font-weight:600;text-align:center}
+  @media(max-width:760px){.hstats{grid-template-columns:repeat(2,1fr)}.arow{grid-template-columns:auto 1fr}.aact{grid-column:1/-1;justify-content:flex-start}}
+  .orole{display:grid;grid-template-columns:1fr auto;gap:18px;align-items:center;background:#fff;border:1px solid var(--line);border-left:6px solid var(--tech);border-radius:20px;padding:20px 22px;margin-bottom:14px;box-shadow:0 8px 24px rgba(13,11,38,.05)}
+  .orole.closed{border-left-color:#c9c7d8;background:#fbfbfe}
+  .orole.closed h3{color:var(--muted)}
+  .orole h3{margin:0 0 4px;font-size:1.08rem}
+  .orole p{margin:0 0 10px;font-size:14px}
+  .ometa{display:flex;flex-wrap:wrap;gap:8px}
+  .ometa span{font-size:12.5px;font-weight:700;padding:4px 10px;border-radius:999px;background:var(--soft);border:1px solid var(--line);color:var(--ink-2)}
+  .ometa .apps{background:var(--people-soft);border-color:#ffd9cb;color:var(--people-d)}
+  .oact{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+  .oact .btn{padding:9px 14px;font-size:13.5px;border-radius:11px}
+  .btn-danger{background:#fff;color:#b4300a;border-color:#f3c3b3}
+  .btn-danger:hover{background:#b4300a;color:#fff;border-color:#b4300a}
+  .st-open{background:#e9fbf0!important;border-color:#bdebd0!important;color:#0e6b35!important}
+  .st-closed{background:#f1f0f7!important;color:var(--muted)!important}
+  .modal{position:fixed;inset:0;z-index:60;background:rgba(13,11,38,.5);backdrop-filter:blur(4px);display:grid;place-items:center;padding:16px}
+  .modal[hidden]{display:none}
+  .sheet{width:100%;max-width:640px;max-height:calc(100vh - 32px);display:flex;flex-direction:column;background:#fff;border-radius:24px;box-shadow:0 30px 80px rgba(13,11,38,.35);overflow:hidden}
+  .sheet.small{max-width:440px}
+  .sheet-h{display:flex;align-items:center;justify-content:space-between;padding:20px 24px;border-bottom:1px solid var(--line)}
+  .sheet-h h2{margin:0;font-size:1.3rem}
+  .x{border:0;background:var(--soft);width:38px;height:38px;border-radius:11px;font-size:24px;line-height:1;cursor:pointer;color:var(--ink)}
+  .sheet-b{padding:20px 24px;overflow:auto}
+  .sheet-b h2{font-size:1.3rem}
+  .sheet-f{display:flex;justify-content:flex-end;gap:10px;padding:16px 24px;border-top:1px solid var(--line);background:#fbfbfe}
+  .f{display:block;font-size:13.5px;font-weight:700;color:var(--ink);margin-bottom:14px}
+  .f small{font-weight:500;color:var(--muted);margin-left:6px}
+  .f input,.f select,.f textarea{display:block;width:100%;margin-top:6px;border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;font:500 15px 'Manrope',system-ui,sans-serif;color:var(--ink);background:#fff}
+  .f textarea{min-height:84px;resize:vertical}
+  .f input:focus,.f select:focus,.f textarea:focus{outline:0;border-color:var(--impact);box-shadow:0 0 0 4px rgba(109,59,245,.14)}
+  .f2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .adv{margin-bottom:14px}.adv summary{cursor:pointer;font-weight:700;color:var(--impact-d);font-size:14px;margin-bottom:10px}
+  .toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,20px);background:var(--ink);color:#fff;padding:12px 20px;border-radius:14px;font-weight:700;font-size:14px;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;z-index:80}
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+  @media (max-width:760px){
+    .top .wrap{flex-wrap:wrap;height:auto;padding-top:10px;padding-bottom:10px}
+    .views{order:5;width:100%;margin:0}.vw{flex:1;justify-content:center}
+    .orole{grid-template-columns:1fr}.oact{justify-content:flex-start}
+    .f2{grid-template-columns:1fr}
+  }
+  /* Reorganised admin shell */
+  .acct{position:relative;display:none}
+  .acct>button{background:var(--soft);border:1px solid var(--line);border-radius:999px;padding:6px 14px;font:inherit;font-size:.85rem;color:var(--ink);cursor:pointer}
+  .acct .menu{position:absolute;right:0;top:calc(100% + 6px);min-width:220px;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:12px;z-index:30}
+  .acct .menu p{margin:0 0 4px;font-size:.85rem;word-break:break-all}
+  .acct .menu .role{display:inline-block;background:var(--impact-soft);color:var(--impact-d);border-radius:999px;padding:1px 10px;font-size:.78rem;font-weight:700;text-transform:capitalize;margin-bottom:10px}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin-top:12px}
+  .card{border:1px solid var(--line);border-radius:16px;padding:16px;background:#fff}
+  .card h3{margin:0 0 6px}.card p{margin:8px 0 0;font-size:.92rem}
+  .badge{display:inline-block;background:var(--soft);border:1px solid var(--line);border-radius:999px;padding:1px 10px;font-size:.78rem;font-weight:700;color:var(--muted)}
+  .muted{color:var(--muted);font-size:.9rem}
+  .inline{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin:12px 0}
+  .inline .f{margin:0;min-width:200px;flex:1}
+  .trow{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+  .trow .who{flex:1;min-width:220px;word-break:break-all}.trow .who small{display:block;color:var(--muted)}
+  .trow select{width:auto}
+  .tag{display:inline-block;border-radius:999px;padding:1px 10px;font-size:.78rem;font-weight:700;background:var(--soft);color:var(--muted)}
+  .tag.on{background:var(--tech-soft);color:var(--tech-d)}
+  .ro #list select,.ro #list textarea,.ro #olist button,.ro #addRole{pointer-events:none;opacity:.45}
+  .ro #addRole{display:none}
+  .gate-sso{display:grid;gap:10px;margin:14px 0}
+  .gate-sso .btn{justify-content:center}
+  .sysrow{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-top:1px solid var(--line)}
+  .sysrow:first-child{border-top:0}
+</style>
+<link rel="stylesheet" href="/fsds-theme.css">
+<script src="/fsds-theme.js" defer></script>
+</head>
+<body class="gated">
+
+<section class="gate" id="gate">
+  <header class="gate-top"><div><a href="/" aria-label="FSDS home"><svg width="44" height="36" viewBox="0 0 120 96" fill="none" aria-label="FSDS" role="img"><defs><linearGradient id="gcl" x1="15" y1="12" x2="105" y2="76" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#5CE1E6"/><stop offset="52%" stop-color="#29B6F6"/><stop offset="100%" stop-color="#0288D1"/></linearGradient></defs><path d="M29 73H92C104.7 73 115 62.7 115 50C115 38.6 106.7 29.1 95.8 27.3C92.4 13.4 79.9 3 65 3C49.5 3 36.6 14.2 33.8 29C32.2 28.7 30.6 28.5 29 28.5C15.7 28.5 5 39.2 5 52.5C5 63.8 15.7 73 29 73Z" fill="url(#gcl)"/><path d="M60 22L85 31.5V51.5C85 66.8 74.2 79.6 60 85C45.8 79.6 35 66.8 35 51.5V31.5L60 22Z" fill="#fff"/><path d="M60 26L81.5 34.2V51.2C81.5 64.5 72.1 75.8 60 80.7C47.9 75.8 38.5 64.5 38.5 51.2V34.2L60 26Z" fill="#1E2B8F"/><path d="M60 30L78 36.8V51C78 62.4 70 72.1 60 76.5C50 72.1 42 62.4 42 51V36.8L60 30Z" stroke="#fff" stroke-width="2" fill="none"/><polygon points="60,33.5 61.3,36.8 64.8,36.8 62,38.9 63,42.2 60,40.2 57,42.2 58,38.9 55.2,36.8 58.7,36.8" fill="#38BDF8"/><circle cx="60" cy="54" r="2.6" fill="#38BDF8"/><text x="60" y="95" text-anchor="middle" fill="#1E2B8F" font-family="Manrope, sans-serif" font-weight="800" font-size="13.5" letter-spacing="3.5">FSDS</text></svg></a><a class="back" href="/">Back to site <span aria-hidden="true">&rarr;</span></a></div></header>
+  <div class="gate-stage">
+  <form class="gate-card" id="gform" novalidate>
+    <h1>Admin panel</h1>
+    <p class="intro">For the FSDS owner. Paste your admin key (the <code>ADMIN_KEY</code> value from the server settings) to see leads and manage job openings.</p>
+    <div id="gkey-row">
+      <div class="key-wrap">
+        <input id="gkey" type="password" placeholder="Paste admin key here" name="fsds-admin-key-field" autocomplete="new-password" spellcheck="false" aria-label="Admin key" autofocus />
+        <div class="key-actions">
+          <button type="button" id="gclear" aria-label="Clear admin key" title="Clear key" hidden><svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg></button>
+          <button type="button" id="gpaste" aria-label="Paste from clipboard" title="Paste from clipboard"><svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg></button>
+          <button type="button" id="gshow" aria-label="Show admin key" title="Show or hide key"><svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0zM2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg></button>
+        </div>
+      </div>
+      <div class="key-status"><span class="key-pill" id="gpill"><i></i><span id="gpilltxt">Awaiting ADMIN_KEY...</span></span><span class="key-hint">Press <kbd>Enter</kbd></span></div>
+    </div>
+    <button class="btn btn-primary" type="submit">Open dashboard</button>
+    <p class="err" id="gerr" role="alert"></p>
+    <button class="link" type="button" id="demo">Preview with sample data</button>
+    <div class="gate-foot"><svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg><span>TLS Encrypted</span></div>
+  </form>
+  </div>
+</section>
+
+<div id="app" style="display:none">
+  <header class="top"><div class="wrap">
+    <img src="https://ml-media-center.s3.amazonaws.com/3a040b3a-f5d3-403d-8f74-27643c12017d/259713ce-4a01-11f1-93f2-7a5a47f120b9/FSDS-logo.png" alt="" />
+    <h1>Admin <small>Leads, careers and talent</small></h1>
+    <nav class="views" aria-label="Sections"><button class="vw on" type="button" data-view="leads">Leads</button><button class="vw" type="button" data-view="openings">Hiring <em id="c-open">0</em></button><button class="vw" type="button" data-view="talent">Talent</button><button class="vw" type="button" data-view="integrations">Sourcing</button><button class="vw" type="button" data-view="settings">Settings</button></nav>
+    <span class="sp"></span>
+    <button class="btn btn-ghost btn-sm hide-s" id="csv" type="button">Export CSV</button>
+    <button class="btn btn-ghost btn-sm" id="refresh" type="button">Refresh</button>
+    <span id="acct" class="acct"></span>
+    <button class="btn btn-primary btn-sm" id="out" type="button">Sign out</button>
+  </div></header>
+  <main><div class="wrap" id="viewLeads">
+    <div class="sample" id="sample">Sample data for preview. These are not real leads.</div>
+    <div class="kpis">
+      <div class="kpi"><b id="kt">0</b><span>Total leads</span></div>
+      <div class="kpi j"><b id="kj">0</b><span>Job seekers</span></div>
+      <div class="kpi b"><b id="kb">0</b><span>Business requirements</span></div>
+      <div class="kpi n"><b id="kn">0</b><span>New, not contacted</span></div>
+      <div class="kpi w"><b id="kw">0</b><span>Last 7 days</span></div>
+    </div>
+    <div class="panel"><h2>Last 14 days</h2>
+      <div class="legend"><span><i style="background:var(--people)"></i>Job seekers</span><span><i style="background:var(--tech)"></i>Business requirements</span></div>
+      <div id="chart" role="img" aria-label="Leads per day, last 14 days"></div><div class="xl" id="xl"></div></div>
+    <div class="panel" id="insights">
+      <div class="ins-h"><h2>Insights</h2><small style="color:var(--muted);font-weight:700">Updates every minute</small><span class="sp"></span><div class="ins-r" id="insR"></div><button class="ins-tg" id="insT" type="button">Hide</button></div>
+      <div id="insB"></div>
+    </div>
+    <div class="bar">
+      <div class="tabs" role="tablist">
+        <button class="tab on" data-tab="all" type="button">All <em id="c-all">0</em></button>
+        <button class="tab" data-tab="job" type="button">Job seekers <em id="c-job">0</em></button>
+        <button class="tab" data-tab="biz" type="button">Business requirements <em id="c-biz">0</em></button>
+      </div>
+      <span class="sp"></span>
+      <input id="q" type="search" placeholder="Search name, role, contact" aria-label="Search leads" />
+      <select id="fst" aria-label="Status"><option value="">Any status</option><option value="new">New</option><option value="contacted">Contacted</option><option value="qualified">Qualified</option><option value="closed">Closed</option></select>
+      <select id="fsc" aria-label="Resume score"><option value="">Any score</option><option value="hi">Score 50 and above</option><option value="lo">Low match (under 50)</option><option value="none">Not scored</option></select>
+      <select id="frg" aria-label="Date range"><option value="">All time</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option></select>
+    </div>
+    <p class="err" id="loaderr" role="alert"></p>
+    <div id="list"></div>
+    <div class="empty" id="empty"><h3>No leads here yet.</h3><p>New enquiries from the website chatbot and the careers page will show up here.</p></div>
+  </div>
+  <div class="wrap" id="viewOpenings" style="display:none">
+    <div class="sample" id="sample2">Sample data for preview. Changes here are not saved.</div>
+    <div class="kpis">
+      <div class="kpi j"><b id="ok-open">0</b><span>Open roles</span></div>
+      <div class="kpi"><b id="ok-closed">0</b><span>Closed</span></div>
+      <div class="kpi b"><b id="ok-apps">0</b><span>Applications to open roles</span></div>
+    </div>
+    <div class="bar">
+      <h2 style="margin:0;font-size:1.2rem">Job openings</h2>
+      <span class="sp"></span>
+      <input id="oq" type="search" placeholder="Search roles" aria-label="Search roles" />
+      <select id="ost" aria-label="Role status"><option value="">All roles</option><option value="open">Open</option><option value="closed">Closed</option></select>
+      <button class="btn btn-primary btn-sm" id="addRole" type="button">+ Add role</button>
+    </div>
+    <div id="odetail" style="display:none"></div>
+    <p class="err" id="operr" role="alert"></p>
+    <div id="olist"></div>
+    <div class="empty" id="oempty"><h3>No roles yet.</h3><p>Add your first opening. It appears on the careers page straight away.</p></div>
+  </div>
+  <div class="wrap" id="viewTalent" style="display:none"></div>
+  <div class="wrap" id="viewIntegrations" style="display:none">
+    <div class="panel"><h2>Find openings on job portals</h2>
+      <p class="muted">Set your filters once, then open the same search on each portal. Each search opens in a new tab. Nothing is sent anywhere until you click a button.</p>
+      <form id="srcForm" class="src-grid" novalidate>
+        <div class="src-wide src-seg" role="group" aria-label="Search type">
+          <button type="button" class="on" id="srcOwn">My own search</button>
+          <button type="button" id="srcFromOp">Start from an FSDS opening</button>
+        </div>
+        <label class="src-f src-wide" id="srcOpWrap" hidden>FSDS opening<select id="srcOpening"><option value="">Choose an opening</option></select></label>
+        <div class="src-wide src-quick" id="srcQuick"><span class="muted">Quick picks:</span></div>
+        <label class="src-f">Role or skill<input id="srcKw" placeholder="e.g. Salesforce Developer" autocomplete="off" /></label>
+        <label class="src-f">Location<input id="srcLoc" list="srcLocList" placeholder="e.g. Bengaluru" autocomplete="off" /><datalist id="srcLocList"></datalist></label>
+        <label class="src-f">Experience, from (years)<input id="srcMin" inputmode="numeric" placeholder="e.g. 5" /></label>
+        <label class="src-f">Experience, up to (years)<input id="srcMax" inputmode="numeric" placeholder="optional" /></label>
+        <fieldset class="src-f src-mode"><legend>Working mode</legend>
+          <label><input type="radio" name="srcMode" value="any" checked /> Any</label>
+          <label><input type="radio" name="srcMode" value="onsite" /> On-site</label>
+          <label><input type="radio" name="srcMode" value="hybrid" /> Hybrid</label>
+          <label><input type="radio" name="srcMode" value="remote" /> Remote</label>
+        </fieldset>
+        <label class="src-f">Posted<select id="srcPosted"><option value="any">Any time</option><option value="24h">Last 24 hours</option><option value="7d">Last 7 days</option><option value="30d">Last 30 days</option></select></label>
+      </form>
+      <div class="src-actions">
+        <button class="btn btn-primary btn-sm" type="button" id="srcAll">Open on all portals</button>
+        <button class="btn btn-ghost btn-sm" type="button" id="srcSave">Save this search</button>
+        <button class="btn btn-ghost btn-sm" type="button" id="srcReset">Clear</button>
+        <span class="muted" id="srcMsg" role="status"></span> <span class="muted" id="srcHint"></span>
+      </div>
+      <p class="muted" style="font-size:.85rem;margin-top:8px">If nothing opens, allow pop-ups for this page. Portals can change their address format, so if a filter is ignored, tell us and we will fix the link.</p>
+      <div class="cards" id="srcCards"></div>
+    </div>
+    <div class="panel"><h2>Saved searches</h2>
+      <p class="muted" id="srcSavedNote">Saved on this browser only.</p>
+      <div id="srcSaved" class="src-saved"></div>
+    </div>
+  </div>
+  <div class="wrap" id="viewSettings" style="display:none">
+    <p class="err" id="seterr" role="alert"></p>
+    <div class="panel"><h2>System status</h2><p class="muted">Read only. Shows on or off, never a secret.</p><div id="sysStatus"></div></div>
+    <div class="panel" id="panelUsers"><h2>Users and access</h2>
+      <p class="muted" id="usersNote"></p>
+      <form id="userForm" class="inline" novalidate>
+        <label class="f">Email<input id="u-email" type="email" maxlength="254" placeholder="person@company.com" autocomplete="off" /></label>
+        <label class="f">Role<select id="u-role"><option value="viewer">Viewer</option><option value="recruiter">Recruiter</option><option value="owner">Owner</option></select></label>
+        <button class="btn btn-primary btn-sm" type="submit">Add person</button>
+      </form>
+      <div id="userList"></div>
+    </div>
+    <div class="panel" id="panelDomains"><h2>Allowed domains</h2>
+      <p class="muted">People with a work account on one of these company domains can sign in without being added one by one. Personal Gmail addresses never qualify.</p>
+      <form id="domainForm" class="inline" novalidate>
+        <label class="f">Domain<input id="d-domain" maxlength="253" placeholder="company.com" autocomplete="off" /></label>
+        <label class="f">Default role<select id="d-role"><option value="viewer">Viewer</option><option value="recruiter">Recruiter</option></select></label>
+        <button class="btn btn-primary btn-sm" type="submit">Add domain</button>
+      </form>
+      <div id="domainList"></div>
+    </div>
+    <div class="panel" id="panelAi"><h2>AI settings</h2><div id="aiSettingsSlot"></div></div>
+    <div class="panel" id="panelAudit"><h2>Recent activity</h2><p class="muted">Read only. Shows who did what, never personal details.</p><div id="auditList"></div></div>
+  </div>
+</main>
+</div>
+
+<div class="modal" id="modal" hidden>
+  <form class="sheet" id="oform" novalidate role="dialog" aria-modal="true" aria-labelledby="mtitle">
+    <div class="sheet-h"><h2 id="mtitle">Add role</h2><button class="x" type="button" id="mclose" aria-label="Close">&times;</button></div>
+    <div class="sheet-b">
+      <label class="f">Job title *<input id="o-title" maxlength="140" required placeholder="e.g. Data Engineer" /></label>
+      <label class="f">Short description<textarea id="o-sum" maxlength="400" placeholder="One or two lines about the role"></textarea></label>
+      <div class="f2">
+        <label class="f">Experience<input id="o-exp" maxlength="40" placeholder="e.g. 5+ years Salesforce MCN" title="Name the domain after the years and only experience in that domain is scored" /></label>
+        <label class="f">Type<select id="o-type"></select></label>
+      </div>
+      <div class="f2">
+        <label class="f">Work mode<select id="o-mode"></select></label>
+        <label class="f">Area<select id="o-cat"></select></label>
+      </div>
+      <label class="f">Locations <small>separate with commas</small><input id="o-loc" placeholder="Bangalore, Pune" /></label>
+      <label class="f">Key skills <small>separate with commas</small><input id="o-skills" placeholder="Python, SQL, Azure" /></label>
+      <details class="adv"><summary>Chatbot matching words (optional)</summary>
+        <label class="f">Words that match a job seeker to this role <small>separate with commas. Leave empty to use the title and skills.</small><input id="o-kw" placeholder="salesforce, sfdc, apex" /></label>
+      </details>
+      <label class="f">Status<select id="o-status"><option value="open">Open, shown on the careers page</option><option value="closed">Closed, hidden</option></select></label>
+      <p class="err" id="merr" role="alert"></p>
+    </div>
+    <div class="sheet-f"><button class="btn btn-ghost btn-sm" type="button" id="mcancel">Cancel</button><button class="btn btn-primary btn-sm" type="submit" id="msave">Save role</button></div>
+  </form>
+</div>
+<div class="modal" id="confirm" hidden>
+  <div class="sheet small" role="alertdialog" aria-modal="true" aria-labelledby="ctitle">
+    <div class="sheet-b"><h2 id="ctitle">Delete this role?</h2><p id="ctext"></p></div>
+    <div class="sheet-f"><button class="btn btn-ghost btn-sm" type="button" id="cno">Keep it</button><button class="btn btn-danger btn-sm" type="button" id="cyes">Delete</button></div>
+  </div>
+</div>
+<div class="modal" id="rview" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="rvtitle" style="max-width:820px">
+    <div class="sheet-h"><h2 id="rvtitle">Resume</h2><button class="x" type="button" id="rvclose" aria-label="Close">&times;</button></div>
+    <div class="sheet-b"><p class="sub" id="rvnote" style="margin:0 0 10px"></p><pre id="rvtext" style="white-space:pre-wrap;word-break:break-word;font:500 14px/1.6 'Manrope',system-ui,sans-serif;margin:0"></pre></div>
+    <div class="sheet-f"><button class="btn btn-ghost btn-sm" type="button" id="rvdl">Download original</button><button class="btn btn-primary btn-sm" type="button" id="rvok">Close</button></div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="/widget/sourcing-links.js"></script>
+<script>
+(function(){
+  var KEY='fsds_admin_key',leads=[],tab='all',sample=false,openIds={},detailId=null,jdOpen=false;
+  var $=function(i){return document.getElementById(i)};
+
+  /* ================= Insights: business numbers on the Leads page ================= */
+  var insDays=30,insOpen=true;
+  function insHb(label,v,max,sub){return '<div class="hb" title="'+esc(label)+': '+v+'"><div class="l">'+esc(label)+'</div><div class="t"><i style="width:'+(max?v/max*100:0)+'%"></i></div><div class="v">'+v+'</div>'+(sub?'<div class="s">'+esc(sub)+'</div>':'')+'</div>'}
+  function insPct(a,b){return b?Math.round(a/b*100):0}
+  function renderInsights(){
+    var R=[['7 days',7],['30 days',30],['90 days',90],['All time',0]];
+    $('insR').innerHTML=R.map(function(r){return '<button type="button" data-ins="'+r[1]+'" class="'+(r[1]===insDays?'on':'')+'">'+r[0]+'</button>'}).join('');
+    $('insT').textContent=insOpen?'Hide':'Show insights';
+    $('insB').style.display=insOpen?'':'none';if(!insOpen)return;
+    var now=Date.now(),S=leads.filter(function(l){return !insDays||now-new Date(l.receivedAt)<insDays*864e5});
+    var J=S.filter(isJob),B=S.filter(function(l){return !isJob(l)});
+    var sc=J.filter(function(l){return l.score&&l.score.score!=null});
+    var avg=sc.length?Math.round(sc.reduce(function(a,l){return a+l.score.score},0)/sc.length):null;
+    var wait=B.filter(function(l){return l.status==='new'&&now-new Date(l.receivedAt)>3*864e5}).length;
+    var won=B.filter(function(l){return l.status==='qualified'||l.status==='closed'}).length;
+    var h='<div class="ins-k"><div class="'+(wait?'warn':'')+'"><b>'+wait+'</b><span>Business enquiries waiting over 3 days</span>'+(wait?'<small>Needs a reply</small>':'')+'</div>'
+      +'<div><b>'+(B.length?insPct(won,B.length)+'%':'n/a')+'</b><span>Enquiries Qualified or Closed</span></div>'
+      +'<div><b>'+J.length+'</b><span>Job applicants</span></div>'
+      +'<div><b>'+(avg==null?'n/a':avg)+'</b><span>Average resume score</span></div></div><div class="ins-g">';
+    var f1=J.length,f2=sc.filter(function(l){return l.score.score>=50}).length,rvd=J.filter(function(l){return l.review&&(l.review.state==='reviewed'||l.review.decision)&&!l.review.removed}),
+        f3=rvd.length,f4=rvd.filter(function(l){return l.review.decision==='accepted'}).length;
+    h+='<div class="ins-c"><h3>Hiring funnel</h3><p>How many applicants make it through each step</p>'
+      +insHb('Applied',f1,f1,'')+insHb('Score 50 or more',f2,f1,insPct(f2,f1)+'% of applied')+insHb('Reviewed by HR',f3,f1,insPct(f3,f2)+'% of those 50 or more')+insHb('Accepted',f4,f1,insPct(f4,f3)+'% of reviewed')+'</div>';
+    var bk=[['Under 50',0,49,'lo'],['50 to 69',50,69,''],['70 to 84',70,84,''],['85 and above',85,100,'']].map(function(b){return {l:b[0],c:b[3],n:sc.filter(function(x){return x.score.score>=b[1]&&x.score.score<=b[2]}).length}});
+    var bm=Math.max.apply(null,bk.map(function(b){return b.n}).concat([1]));
+    h+='<div class="ins-c"><h3>Resume score spread</h3><p>50 and above is shown to the applicant</p><div class="scols">'+bk.map(function(b){return '<div class="scol '+b.c+'" title="'+b.l+': '+b.n+'"><b>'+b.n+'</b><i style="height:'+(b.n/bm*120)+'px"></i><span>'+b.l+'</span></div>'}).join('')+'</div></div>';
+    var by={};J.filter(function(l){return l.source==='careers'&&l.query}).forEach(function(l){(by[l.query]=by[l.query]||[]).push(l)});
+    var rows=Object.keys(by).map(function(k){var a=by[k],w=a.filter(function(l){return l.score&&l.score.score!=null});return {k:k,n:a.length,avg:w.length?Math.round(w.reduce(function(s,l){return s+l.score.score},0)/w.length):null}}).sort(function(a,b){return b.n-a.n}).slice(0,6);
+    h+='<div class="ins-c"><h3>Applications by role</h3><p>Busiest roles first, with the average score</p>'+(rows.length?rows.map(function(r){return insHb(r.k,r.n,rows[0].n,r.avg==null?'Not scored yet':'Average score '+r.avg)}).join(''):'<p>No careers applications in this period.</p>')+'</div>';
+    var P=[['New','new','#b9c0d6'],['Contacted','contacted','#1d8cff'],['Qualified','qualified','#0e8a47'],['Closed','closed','#0d0b26']].map(function(p){return {l:p[0],c:p[2],n:B.filter(function(x){return x.status===p[1]}).length}});
+    var ch=S.filter(function(l){return l.source==='chatbot'}).length;
+    h+='<div class="ins-c"><h3>Business enquiry pipeline</h3><p>Where enquiries stand right now</p><div class="ins-big">'+(B.length?insPct(won,B.length)+'%':'n/a')+'</div><p style="margin:0 0 4px">reached Qualified or Closed</p>'
+      +'<div class="pipe">'+P.map(function(p){return p.n?'<i title="'+p.l+': '+p.n+'" style="width:'+insPct(p.n,B.length)+'%;background:'+p.c+'"></i>':''}).join('')+'</div>'
+      +'<div class="pipel">'+P.map(function(p){return '<span><i style="background:'+p.c+'"></i>'+p.l+' '+p.n+'</span>'}).join('')+'</div>'
+      +'<h3 style="margin-top:20px">Where leads come from</h3><p>Careers page or website chatbot</p>'+insHb('Careers page',S.length-ch,S.length,'')+insHb('Website chatbot',ch,S.length,'')+'</div></div>';
+    $('insB').innerHTML=h;
+  }
+  $('insights').addEventListener('click',function(e){var b=e.target.closest('[data-ins]');if(b){insDays=+b.getAttribute('data-ins');renderInsights();return}if(e.target.closest('#insT')){insOpen=!insOpen;renderInsights()}});
+
+  /* Keep the numbers fresh: reload the leads every minute while this tab is open and visible.
+     It waits if someone is typing a note or a window is open, so nothing is lost. */
+  var lastAuto=Date.now();
+  function autoRefresh(){
+    if(sample||document.hidden||!signedIn()||$('app').style.display==='none')return;
+    var a=document.activeElement,typing=a&&(a.tagName==='TEXTAREA'||a.tagName==='INPUT'||a.tagName==='SELECT');
+    if(typing||!$('modal').hidden||!$('confirm').hidden||!$('rview').hidden)return;
+    lastAuto=Date.now();load();
+  }
+  setInterval(autoRefresh,60000);
+  document.addEventListener('visibilitychange',function(){if(!document.hidden&&Date.now()-lastAuto>30000)autoRefresh()});
+  function scoreRing(l){
+    if(!isJob(l))return '';
+    var sc=l.score;
+    if(!sc||sc.score==null)return '<span class="sring na" title="Not scored: '+esc(sc&&sc.reason||'no resume')+'"><span>n/a</span></span>';
+    return '<span class="sring'+(sc.score<50?' lo':'')+'" style="--p:'+sc.score+'" title="Resume score '+sc.score+'%"><span>'+sc.score+'</span></span>';
+  }
+  function scoreHtml(l){
+    var sc=l.score;
+    if(!sc||sc.score==null)return '<p class="sub">Not scored'+(sc&&sc.reason?' ('+esc(sc.reason)+')':' (no resume attached)')+'.</p>';
+    var names={skills:'Role skills in resume',experience:'Experience vs role',resume:'Resume completeness',interview:'Interview answers'};
+    var h='<p style="margin:0 0 6px"><b>'+sc.score+'%</b>'+(sc.lowMatch?' <span class="pill bad">Low match</span> <span class="sub">The applicant was not shown a score.</span>':' <span class="sub">The applicant was shown this score.</span>')+'</p>';
+    Object.keys(sc.parts||{}).forEach(function(k){h+='<div class="sub">'+esc(names[k]||k)+': '+sc.parts[k]+'%</div><div class="sbar"><i style="width:'+sc.parts[k]+'%"></i></div>'});
+    if((sc.matched||[]).length)h+='<p style="margin:4px 0"><b>Found:</b> '+esc(sc.matched.join(', '))+'</p>';
+    if((sc.missing||[]).length)h+='<p style="margin:4px 0"><b>Not found:</b> '+esc(sc.missing.join(', '))+'</p>';
+    if(sc.yearsAsked||sc.yearsStated!=null)h+='<p class="sub" style="margin:4px 0">'+(sc.domain?'Years in '+esc(sc.domain)+' (from resume): ':'Years given: ')+esc(sc.yearsStated==null?'not found':sc.yearsStated)+'. Role asks for: '+esc(sc.yearsAsked||'not set')+(sc.domain?' in '+esc(sc.domain):'')+'.</p>'+(sc.domainNote?'<p class="sub" style="margin:4px 0">'+esc(sc.domainNote)+'</p>':'');
+    return h+'<p class="sub" style="margin:6px 0">'+esc(sc.note||'')+'</p>';
+  }
+  function interviewHtml(l){var p=l.interviewProfile||{},i=l.interview||{},a=p.availability||{},h='';
+ function row(k,v){return v&&String(v).length?'<p style="margin:0 0 4px"><b>'+k+':</b> '+esc(v)+'</p>':''}
+ if(i.callMe)h+=row('Likes to be called',i.callMe);
+ h+=row('Years mentioned',(p.totalYearsMentioned||[]).join(', '))+row('Skills named',(p.technicalSkills||[]).join(', '))+row('Own contribution',p.individualContribution)+row('Problem solving',p.problemSolving)+row('Ownership',p.ownership)+row('Impact',p.businessImpact)+row('Notice',a.noticeMentioned||(a.immediate?'immediate':''))+row('Work mode',(a.mode||[]).join(', '))+row('Not worked with',(p.notWorkedWith||[]).join(', '));
+ h+='<p class="sub" style="margin:6px 0 4px">'+esc(p.note||'')+'</p>';
+ h+='<details><summary class="sub">Full chat</summary>'+(i.transcript||[]).map(function(x){return '<p style="margin:6px 0"><b>'+esc(x.q)+'</b><br><span style="white-space:pre-wrap">'+esc(x.a||'(said not worked on this)')+'</span></p>'}).join('')+'</details>';
+ return h}
+/* CTC and the other answers of the careers profile chat */
+ function profileHtml(l){var g=l.genie||{},rows=[['Current CTC (LPA)',l.currentCtc],['Expected CTC (LPA)',l.expectedCtc],['Likes to be called',g.callMe],['Years in this role',g.roleExperience],['Submissions',l.attempts>1?l.attempts+' (latest shown)':'']].filter(function(x){return x[1]});
+  return rows.length?'<h4 style="margin-top:12px">Application details</h4>'+rows.map(function(x){return '<p style="margin:0 0 4px"><b>'+x[0]+':</b> '+esc(x[1])+'</p>'}).join(''):''}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+  function isJob(l){return l.topic==='Jobs'}
+  var LABEL={Jobs:'Job seeker',Projects:'Business: project',Resources:'Business: enquiry'};
+  var STATUS=['new','contacted','qualified','closed'];
+
+  function sampleData(){var b=sampleBase(),seed=11,r=function(){seed=(seed*9301+49297)%233280;return seed/233280};
+    var roles=['Salesforce Vlocity Developer / Lead Developer','Lead Salesforce Developer with Pardot','Data Scientist','Data Engineer'];
+    for(var i=0;i<46;i++){var age=Math.floor(r()*60),biz=r()<.22,t=new Date(Date.now()-age*864e5-r()*864e5).toISOString();
+      if(biz)b.push({id:'g'+i,topic:'Projects',source:'chatbot',query:'Sample enquiry',name:'Sample Business '+i,contact:'x@example.com',email:'x@example.com',phone:'',experience:'',message:'',page:'/',receivedAt:t,status:['new','contacted','qualified','closed'][Math.floor(r()*4)],note:'',emailStatus:'sent',files:[]});
+      else{var sc=Math.round(30+r()*62),x=r();b.push({id:'g'+i,topic:'Jobs',source:r()<.8?'careers':'chatbot',query:roles[Math.floor(r()*4)],name:'Sample Candidate '+i,contact:'x@example.com',email:'x@example.com',phone:'',experience:String(1+Math.floor(r()*8)),message:'',page:'careers',receivedAt:t,status:'new',note:'',emailStatus:'sent',files:[{name:'cv.pdf'}],score:{score:sc,matched:['Apex'],missing:[],lowMatch:sc<50},review:sc>=50&&x<.55?{state:'reviewed',decision:x<.2?'accepted':x<.35?'rejected':''}:undefined})}}
+    return b}
+  function sampleBase(){
+    var d=function(n,h){return new Date(Date.now()-n*864e5-(h||0)*36e5).toISOString()};
+    return [
+     {id:'s1',topic:'Projects',source:'chatbot',query:'Need a Salesforce CRM rollout for a 200 member sales team',name:'Sample Business A',contact:'sample.a@example.com',email:'sample.a@example.com',phone:'',experience:'',message:'',page:'/',receivedAt:d(0,2),status:'new',note:'',emailStatus:'sent',files:[]},
+     {id:'s2',topic:'Jobs',source:'careers',query:'Salesforce Vlocity Developer / Lead Developer',name:'Sample Candidate B',contact:'+91 90000 00001',email:'sample.b@example.com',phone:'+91 90000 00001',experience:'6',message:'Available to join in 30 days.',page:'careers',receivedAt:d(0,6),status:'new',note:'',emailStatus:'sent',files:[{name:'resume.pdf'}],score:{score:76,matched:['Vlocity','OmniStudio','Apex'],missing:['LWC'],lowMatch:false}},
+     {id:'s3',topic:'Resources',source:'chatbot',query:'Cybersecurity IAM',name:'Sample Business C',contact:'sample.c@example.com',email:'sample.c@example.com',phone:'',experience:'',message:'',page:'/',receivedAt:d(1),status:'contacted',note:'Call booked for Friday.',emailStatus:'sent',files:[]},
+     {id:'s4',topic:'Jobs',source:'chatbot',query:'Data engineer',name:'Sample Candidate D',contact:'sample.d@example.com',email:'sample.d@example.com',phone:'',experience:'',message:'',page:'/',receivedAt:d(2),status:'qualified',note:'',emailStatus:'failed',files:[{name:'cv.docx'}]},
+     {id:'s5',topic:'Projects',source:'chatbot',query:'Data platform on Azure for reporting',name:'Sample Business E',contact:'+91 90000 00005',email:'',phone:'',experience:'',message:'',page:'/',receivedAt:d(4),status:'closed',note:'',emailStatus:'sent',files:[]},
+     {id:'s6',topic:'Jobs',source:'careers',query:'Lead Salesforce Developer with Pardot',name:'Sample Candidate F',contact:'sample.f@example.com',email:'sample.f@example.com',phone:'',experience:'5',message:'',page:'careers',receivedAt:d(5),status:'contacted',note:'',emailStatus:'sent',files:[{name:'resume.pdf'}],score:{score:58,matched:['Apex','Pardot (MCAE)'],missing:['Experience Cloud'],lowMatch:false}},
+     {id:'s7',topic:'Projects',source:'chatbot',query:'GenAI analytics for customer support',name:'Sample Business G',contact:'sample.g@example.com',email:'sample.g@example.com',phone:'',experience:'',message:'',page:'/',receivedAt:d(9),status:'new',note:'',emailStatus:'sent',files:[]},
+     {id:'s9',topic:'Jobs',source:'careers',query:'Salesforce Vlocity Developer / Lead Developer',name:'Sample Candidate I',contact:'sample.i@example.com',email:'sample.i@example.com',phone:'',experience:'7',message:'',page:'careers',receivedAt:d(1),status:'new',note:'',emailStatus:'sent',files:[{name:'cv.pdf'}],score:{score:82,matched:['Vlocity','OmniStudio','Apex','LWC'],missing:[],lowMatch:false}},
+     {id:'s10',topic:'Jobs',source:'careers',query:'Salesforce Vlocity Developer / Lead Developer',name:'Sample Candidate J',contact:'sample.j@example.com',email:'sample.j@example.com',phone:'',experience:'2',message:'',page:'careers',receivedAt:d(3),status:'new',note:'',emailStatus:'sent',files:[{name:'cv.pdf'}],score:{score:41,matched:['Apex'],missing:['Vlocity','OmniStudio'],lowMatch:true}},
+     {id:'s11',topic:'Jobs',source:'careers',query:'Salesforce Vlocity Developer / Lead Developer',name:'Sample Candidate K',contact:'sample.k@example.com',email:'sample.k@example.com',phone:'',experience:'5',message:'',page:'careers',receivedAt:d(6),status:'new',note:'',emailStatus:'sent',files:[{name:'cv.pdf'}],score:{score:67,matched:['Vlocity','Apex'],missing:['OmniStudio'],lowMatch:false},review:{state:'reviewed',decision:'accepted'}},
+     {id:'s12',topic:'Jobs',source:'careers',query:'Lead Salesforce Developer with Pardot',name:'Sample Candidate L',contact:'sample.l@example.com',email:'sample.l@example.com',phone:'',experience:'6',message:'',page:'careers',receivedAt:d(2),status:'new',note:'',emailStatus:'sent',files:[{name:'cv.pdf'}],score:{score:74,matched:['Apex','Pardot (MCAE)'],missing:[],lowMatch:false}},
+     {id:'s8',topic:'Jobs',source:'careers',query:'General profile',name:'Sample Candidate H',contact:'+91 90000 00008',email:'sample.h@example.com',phone:'+91 90000 00008',experience:'3',message:'',page:'careers',receivedAt:d(12),status:'new',note:'',emailStatus:'sent',files:[]}
+    ];
+  }
+
+  var API=((document.querySelector('meta[name="api-base"]')||{}).content||'').replace(/\/$/,'');
+  function api(path,opt){
+    opt=opt||{};var k=sessionStorage.getItem(KEY),h={},S=window.AdminSession;
+    if(k)h.Authorization='Bearer '+k;
+    if(S&&S.mode==='session'&&S.csrf&&opt.method&&opt.method!=='GET')h['X-CSRF-Token']=S.csrf;
+    opt.headers=Object.assign(h,opt.headers||{});
+    if(API)opt.credentials=opt.credentials||'include';
+    return fetch(API+path,opt);
+  }
+  var REJECTED='Key rejected. Sign in again.';
+  // The server refused the stored key (or the session ended): forget it and say so once, clearly.
+  function rejectKey(){
+    var session=window.AdminSession&&window.AdminSession.mode==='session';
+    sessionStorage.removeItem(KEY);try{sessionStorage.removeItem('fsds_talent_admin_key')}catch(e){}
+    sample=false;leads=[];openings=[];show(true);
+    $('gerr').textContent=session?'Your session has ended. Sign in again.':REJECTED;
+  }
+  function show(gate){document.body.classList.toggle('gated',gate);$('gate').style.display=gate?'grid':'none';$('app').style.display=gate?'none':'block'}
+
+  function loadLeads(){
+    $('refresh').disabled=true;
+    if(sample){leads=sampleData();$('sample').style.display='block';render();$('refresh').disabled=false;return Promise.resolve()}
+    $('loaderr').textContent='';
+    return api('/api/admin/leads').catch(function(){throw 'net'}).then(function(r){
+      if(r.status===401){rejectKey();throw 0}
+      if(r.status===404){sessionStorage.removeItem(KEY);show(true);$('gerr').textContent='The admin panel is switched off on this server (ADMIN_KEY is not set).';throw 0}
+      if(r.status===429){$('loaderr').textContent='Too many attempts. Wait a few minutes.';throw 0}
+      if(!r.ok){$('loaderr').textContent='The server could not load the leads (error '+r.status+').';throw 0}
+      return r.json()})
+    .then(function(j){leads=j.leads||[];$('sample').style.display='none';render()})
+    .catch(function(e){if(e!==0)$('loaderr').textContent=e==='net'?'Cannot reach the server.':'Could not display the leads.'})
+    .then(function(){$('refresh').disabled=false});
+  }
+
+
+  /* signed in with the emergency key, or with a Google session (no key is stored for that) */
+  function signedIn(){var S=window.AdminSession;return !!(sessionStorage.getItem(KEY)||(S&&S.mode==='session'))}
+  function load(){return loadLeads().then(function(){if(!sample&&!signedIn())return;return loadOpenings().then(function(){renderOpenings()})})}
+
+  function ago(iso){
+    var m=Math.round((Date.now()-new Date(iso))/6e4);
+    if(m<1)return 'just now';if(m<60)return m+' min ago';var h=Math.round(m/60);if(h<24)return h+' h ago';
+    var d=Math.round(h/24);return d+(d===1?' day ago':' days ago')}
+  function fmt(iso){return new Date(iso).toLocaleString('en-IN',{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'})}
+
+  function filtered(){
+    var q=$('q').value.trim().toLowerCase(),st=$('fst').value,rg=$('frg').value,now=Date.now();
+    return leads.filter(function(l){
+      if(tab==='job'&&!isJob(l))return false;if(tab==='biz'&&isJob(l))return false;
+      if(st&&l.status!==st)return false;
+      var sc=$('fsc').value,v=l.score&&l.score.score!=null?l.score.score:null;if(sc==='hi'&&!(v!=null&&v>=50))return false;if(sc==='lo'&&!(v!=null&&v<50))return false;if(sc==='none'&&(!isJob(l)||v!=null))return false;
+      if(rg&&now-new Date(l.receivedAt)>Number(rg)*864e5)return false;
+      if(q&&(l.name+' '+l.query+' '+l.contact+' '+l.email+' '+l.message).toLowerCase().indexOf(q)<0)return false;
+      return true});
+  }
+
+  function render(){
+    $('loaderr').textContent='';
+    renderInsights();
+    var jobs=leads.filter(isJob).length,biz=leads.length-jobs,wk=leads.filter(function(l){return Date.now()-new Date(l.receivedAt)<7*864e5}).length,nw=leads.filter(function(l){return l.status==='new'}).length;
+    $('kt').textContent=leads.length;$('kj').textContent=jobs;$('kb').textContent=biz;$('kn').textContent=nw;$('kw').textContent=wk;
+    $('c-all').textContent=leads.length;$('c-job').textContent=jobs;$('c-biz').textContent=biz;
+    // chart: last 14 days
+    var days=[],i;for(i=13;i>=0;i--){var d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-i);days.push({d:d,j:0,b:0})}
+    leads.forEach(function(l){var t=new Date(l.receivedAt);t.setHours(0,0,0,0);days.forEach(function(x){if(x.d.getTime()===t.getTime())isJob(l)?x.j++:x.b++})});
+    var mx=Math.max(1,Math.max.apply(null,days.map(function(x){return x.j+x.b})));
+    $('chart').innerHTML=days.map(function(x){return '<div class="col" title="'+esc(x.d.toDateString())+': '+x.j+' job, '+x.b+' business"><span class="j" style="height:'+(x.j/mx*100)+'%"></span><span class="b" style="height:'+(x.b/mx*100)+'%"></span></div>'}).join('');
+    $('xl').innerHTML=days.map(function(x,i){return '<span>'+(i%2===0||window.innerWidth>700?x.d.getDate():'')+'</span>'}).join('');
+    // list
+    var list=filtered();
+    $('list').innerHTML=list.map(function(l){
+      var job=isJob(l),open=openIds[l.id]?' open':'';
+      var contact=l.email?'<a href="mailto:'+esc(l.email)+'">'+esc(l.email)+'</a>':'';
+      var tel=(l.phone||(/^[+\d][\d\s\-()+]{6,}$/.test(l.contact)?l.contact:''));
+      var tl=tel?'<div><a href="tel:'+esc(tel.replace(/[^\d+]/g,''))+'">'+esc(tel)+'</a></div>':'';
+      if(!contact&&!tel)contact=esc(l.contact);
+      var files=(l.files||[]).map(function(f,n){return '<span class="file"><button class="tg" data-dl="'+esc(l.id)+'|'+n+'|'+esc(f.name)+'">Download '+esc(f.name)+'</button></span>'}).join('')||'<span class="sub">No file</span>';
+      var em=l.emailStatus==='sent'?'<span class="pill ok">Emailed to you</span>':l.emailStatus==='failed'?'<span class="pill bad">Email failed</span>':'<span class="pill">Email '+esc((l.emailStatus||'').replace('_',' '))+'</span>';
+      return '<article class="lead '+(job?'':'biz')+open+'" data-id="'+esc(l.id)+'">'
+       +'<div class="lead-top"><div class="nm">'+scoreRing(l)+'<div><span class="tag">'+esc(LABEL[l.topic]||l.topic)+'</span><h3>'+esc(l.name)+'</h3><div class="sub" title="'+esc(fmt(l.receivedAt))+'">'+esc(ago(l.receivedAt))+' &middot; '+esc(l.source==='careers'?'Careers page':'Chatbot')+'</div></div></div>'
+       +'<div><div class="sub">'+(job?'Role':'Requirement')+'</div><div class="q">'+esc(l.query)+'</div>'+(l.experience?'<div class="sub">'+esc(l.experience)+' years experience</div>':'')+'</div>'
+       +'<div>'+contact+tl+'</div>'
+       +'<div><select class="st '+esc(l.status)+'" data-st="'+esc(l.id)+'" aria-label="Status">'+STATUS.map(function(s){return '<option value="'+s+'"'+(s===l.status?' selected':'')+'>'+s.charAt(0).toUpperCase()+s.slice(1)+'</option>'}).join('')+'</select> <button class="tg" data-tg="'+esc(l.id)+'">'+(open?'Hide':'Details')+'</button></div></div>'
+       +'<div class="more"><div><h4>Message</h4><p>'+(l.message?esc(l.message):'<span class="sub">No message</span>')+'</p>'+profileHtml(l)+(l.screening&&l.screening.length?'<h4 style="margin-top:12px">Genie questions</h4>'+l.screening.map(function(x){return '<p style="margin:0 0 8px"><b>'+esc(x.q)+'</b><br><span style="white-space:pre-wrap">'+esc(x.a)+'</span></p>'}).join(''):'')+(job?'<h4 style="margin-top:12px">Resume score</h4>'+scoreHtml(l):'')+(l.interviewProfile?'<h4 style="margin-top:12px">Interview profile</h4>'+interviewHtml(l):'')+'<h4 style="margin-top:12px">'+(job?'Resume':'Files')+'</h4>'+files+'<div style="margin-top:8px">'+em+' <span class="pill">'+esc(fmt(l.receivedAt))+'</span></div></div>'
+       +'<div><h4>Your note</h4><textarea data-note="'+esc(l.id)+'" maxlength="500" placeholder="Add a note, e.g. called, send proposal">'+esc(l.note)+'</textarea><button class="btn btn-ghost btn-sm" data-save="'+esc(l.id)+'" style="margin-top:8px">Save note</button> <span class="sub" data-saved="'+esc(l.id)+'"></span></div></div></article>'}).join('');
+    $('empty').classList.toggle('show',list.length===0);
+  }
+
+  function patch(id,body){
+    if(sample){var l=leads.filter(function(x){return x.id===id})[0];Object.assign(l,body);return Promise.resolve(l)}
+    return api('/api/admin/leads/'+encodeURIComponent(id),{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){var l=leads.filter(function(x){return x.id===id})[0];Object.assign(l,j.lead);return l})
+  }
+  $('list').addEventListener('change',function(e){var s=e.target.closest('[data-st]');if(!s)return;
+    patch(s.getAttribute('data-st'),{status:s.value}).then(render).catch(function(){$('loaderr').textContent='Could not save the status.'})});
+  $('list').addEventListener('click',function(e){
+    var t=e.target.closest('[data-tg]');if(t){var id=t.getAttribute('data-tg');openIds[id]=!openIds[id];render();return}
+    var sv=e.target.closest('[data-save]');if(sv){var id2=sv.getAttribute('data-save'),ta=document.querySelector('[data-note="'+id2+'"]');
+      patch(id2,{note:ta.value}).then(function(){var m=document.querySelector('[data-saved="'+id2+'"]');if(m)m.textContent='Saved'}).catch(function(){$('loaderr').textContent='Could not save the note.'});return}
+    var dl=e.target.closest('[data-dl]');if(dl){var p=dl.getAttribute('data-dl').split('|');
+      if(sample){alert('This is sample data. Real leads download the resume here.');return}
+      api('/api/admin/leads/'+encodeURIComponent(p[0])+'/files/'+p[1]).then(function(r){if(!r.ok)throw 0;return r.blob()}).then(function(b){var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=p.slice(2).join('|');document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(a.href)},2000)}).catch(function(){$('loaderr').textContent='Could not download that file.'})}
+  });
+  document.querySelectorAll('.tab').forEach(function(b){b.addEventListener('click',function(){tab=b.getAttribute('data-tab');document.querySelectorAll('.tab').forEach(function(x){x.classList.toggle('on',x===b)});render()})});
+  ['q','fst','fsc','frg'].forEach(function(i){$(i).addEventListener('input',render)});
+  $('refresh').addEventListener('click',load);
+  $('out').addEventListener('click',function(){sessionStorage.removeItem(KEY);sample=false;leads=[];openings=[];show(true)});
+  $('csv').addEventListener('click',function(){
+    var rows=[['Received','Type','Source','Name','Contact','Email','Phone','Role or requirement','Experience','Status','Note','Current CTC (LPA)','Expected CTC (LPA)']].concat(filtered().map(function(l){return [l.receivedAt,LABEL[l.topic]||l.topic,l.source,l.name,l.contact,l.email,l.phone,l.query,l.experience,l.status,l.note,l.currentCtc,l.expectedCtc]}));
+    var txt=rows.map(function(r){return r.map(function(c){var v=String(c==null?'':c);if(/^[=+\-@\t\r]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'}).join(',')}).join('\r\n');
+    var a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+txt],{type:'text/csv'}));a.download='fsds-leads-'+new Date().toISOString().slice(0,10)+'.csv';document.body.appendChild(a);a.click();a.remove()});
+  $('gform').addEventListener('submit',function(e){e.preventDefault();var k=$('gkey').value.trim().replace(/^["']|["']$/g,'');if(!k)return;if(k.length<20){$('gerr').textContent='That is only '+k.length+' characters. The admin key is much longer (64 characters if generated). The browser may have filled in a saved password. Clear the box and paste the key again.';$('gkey').value='';return}sessionStorage.setItem(KEY,k);sample=false;$('gerr').textContent='';show(false);load()});
+  $('demo').addEventListener('click',function(){sample=true;show(false);load()});
+  (function(){
+    var inp=$('gkey'),pill=$('gpill'),txt=$('gpilltxt'),clr=$('gclear'),card=$('gform');
+    function status(){var v=inp.value.trim();clr.hidden=!v.length;
+      if(!v.length){pill.className='key-pill';txt.textContent='Awaiting ADMIN_KEY...'}
+      else if(v.length<8){pill.className='key-pill warn';txt.textContent='Validating key format...'}
+      else{pill.className='key-pill ok';txt.textContent='Key ready'}}
+    inp.addEventListener('input',status);
+    clr.addEventListener('click',function(){inp.value='';status();inp.focus()});
+    $('gshow').addEventListener('click',function(){var pw=inp.type==='password';inp.type=pw?'text':'password';this.setAttribute('aria-label',pw?'Hide admin key':'Show admin key')});
+    $('gpaste').addEventListener('click',function(){
+      if(navigator.clipboard&&navigator.clipboard.readText){navigator.clipboard.readText().then(function(t){if(t){inp.value=t.trim();status()}else inp.focus()}).catch(function(){inp.focus()})}else inp.focus()});
+    card.addEventListener('submit',function(){if(!inp.value.trim()){pill.className='key-pill bad';txt.textContent='ADMIN_KEY is required';card.classList.remove('shake');void card.offsetWidth;card.classList.add('shake')}},true);
+  })();
+
+  /* ================= Job openings ================= */
+  var openings=[],opts={types:['','Full time','Contract','Contract to hire','Part time','Internship'],modes:['','Onsite','Hybrid','Remote'],categories:['salesforce','marketing','data-ai','security','erp','other']},view='leads',editing=null,pendingDel=null;
+  var CAT={salesforce:'Salesforce',marketing:'Marketing Cloud','data-ai':'Data and AI',security:'Cybersecurity',erp:'ERP and CRM',other:'Other'};
+  function toast(t){var el=$('toast');el.textContent=t;el.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(function(){el.classList.remove('show')},2600)}
+  function jerr(r){if(r.status===401){rejectKey();throw new Error(REJECTED)}return r.json().catch(function(){return {}}).then(function(j){throw new Error(j.error||'Something went wrong.')})}
+  function sampleOpenings(){return [
+    {id:'s-o1',title:'Salesforce Vlocity Developer / Lead Developer',summary:'Hands-on Vlocity and OmniStudio work for a large telecom client. You will build and review OmniScripts, DataRaptors and Integration Procedures, guide two junior developers and join client calls. Sample text only.',createdAt:new Date(Date.now()-12*864e5).toISOString(),experience:'5+ years',locations:['Bangalore','Hyderabad'],type:'',workMode:'',skills:['Vlocity','OmniStudio'],category:'salesforce',status:'open',keywords:[]},
+    {id:'s-o2',title:'Lead Salesforce Developer with Pardot',summary:'Sales, Service and Experience Cloud with Pardot.',createdAt:new Date(Date.now()-5*864e5).toISOString(),experience:'4+ years Pardot',locations:['Bangalore'],type:'Contract to hire',workMode:'',skills:['Apex','Pardot (MCAE)'],category:'salesforce',status:'open',keywords:[]},
+    {id:'s-o3',title:'Data Engineer',summary:'Sample role that is closed.',createdAt:new Date(Date.now()-40*864e5).toISOString(),experience:'3 years',locations:['Pune'],type:'Full time',workMode:'Hybrid',skills:['Python','SQL'],category:'data-ai',status:'closed',keywords:[]}]}
+  function loadOpenings(){
+    if(sample){openings=sampleOpenings();$('sample2').style.display='block';renderOpenings();return Promise.resolve()}
+    return api('/api/admin/openings').then(function(r){if(r.status===401){rejectKey();throw new Error('rejected')}if(!r.ok)throw new Error('load');return r.json()})
+      .then(function(j){openings=j.openings||[];if(j.options)opts=j.options;$('sample2').style.display='none';renderOpenings()})
+      .catch(function(e){if(e&&e.message==='rejected')return;$('operr').textContent='Could not load the job openings. Check the server and try Refresh.'});
+  }
+  function appsFor(o){return leads.filter(function(l){return isJob(l)&&!(l.review&&l.review.removed)&&String(l.query).trim().toLowerCase()===o.title.trim().toLowerCase()}).length}
+  function renderOpenings(){
+    $('operr').textContent='';
+    var inDetail=!!(detailId&&byId(detailId));
+    $('odetail').style.display=inDetail?'':'none';
+    ['olist','oempty'].forEach(function(i){$(i).style.display=inDetail?'none':''});
+    document.querySelectorAll('#viewOpenings .kpis,#viewOpenings .bar').forEach(function(x){x.style.display=inDetail?'none':''});
+    if(inDetail){renderDetail(byId(detailId));return}
+    detailId=null;
+    var nOpen=openings.filter(function(o){return o.status!=='closed'}).length;
+    $('c-open').textContent=nOpen;$('ok-open').textContent=nOpen;$('ok-closed').textContent=openings.length-nOpen;
+    var apps=0;openings.forEach(function(o){if(o.status!=='closed')apps+=appsFor(o)});$('ok-apps').textContent=apps;
+    var q=$('oq').value.trim().toLowerCase(),st=$('ost').value;
+    var list=openings.filter(function(o){return (!st||o.status===st)&&(!q||(o.title+' '+o.summary+' '+(o.skills||[]).join(' ')+' '+(o.locations||[]).join(' ')).toLowerCase().indexOf(q)>-1)});
+    $('olist').innerHTML=list.map(function(o){
+      var closed=o.status==='closed',n=appsFor(o);
+      var meta='<span class="'+(closed?'st-closed':'st-open')+'">'+(closed?'Closed':'Open')+'</span>'
+        +(o.experience?'<span>'+esc(o.experience)+'</span>':'')+(o.type?'<span>'+esc(o.type)+'</span>':'')+(o.workMode?'<span>'+esc(o.workMode)+'</span>':'')
+        +(o.locations||[]).map(function(l){return '<span>'+esc(l)+'</span>'}).join('')+'<span>'+esc(CAT[o.category]||'Other')+'</span>'
+        +'<span class="apps">'+n+(n===1?' application':' applications')+'</span>';
+      return '<article class="orole click'+(closed?' closed':'')+'" data-open="'+esc(o.id)+'"><div><h3>'+esc(o.title)+'<span class="go">View applicants</span></h3>'+(o.summary?'<p>'+esc(o.summary)+'</p>':'')+'<div class="ometa">'+meta+'</div></div>'
+        +'<div class="oact"><button class="btn btn-ghost" data-edit="'+esc(o.id)+'" type="button">Edit</button>'
+        +'<button class="btn btn-ghost" data-tgl="'+esc(o.id)+'" type="button">'+(closed?'Reopen':'Close')+'</button>'
+        +'<button class="btn btn-danger" data-del="'+esc(o.id)+'" type="button">Delete</button></div></article>'}).join('');
+    $('oempty').classList.toggle('show',list.length===0);
+  }
+
+  /* ================= Hiring: one opening, its applicants, review decisions ================= */
+  function jobApps(o){return leads.filter(function(l){return isJob(l)&&String(l.query).trim().toLowerCase()===o.title.trim().toLowerCase()})}
+  function rv(l){return l.review||{}}
+  function scoreOf(l){return l.score&&l.score.score!=null?l.score.score:-1}
+  function daysSince(iso){return Math.max(0,Math.floor((Date.now()-new Date(iso))/864e5))}
+  function arow(l,kind){
+    var r=rv(l),sc=l.score||{},low=sc.score!=null&&sc.score<50;
+    var chips=(sc.matched||[]).slice(0,6).map(function(x){return '<span>'+esc(x)+'</span>'}).join('')
+      +((sc.missing||[]).length?'<span class="miss">Missing: '+esc(sc.missing.slice(0,3).join(', '))+'</span>':'');
+    var badge='';
+    if(kind==='done'){badge=r.decision==='accepted'?'<span class="pill ok">Accepted</span>':r.decision==='rejected'?'<span class="pill bad">Rejected</span>':'<span class="pill">Reviewed</span>'}
+    if(low)badge+=' <span class="pill bad">Low match</span>';
+    var meta=(l.experience?esc(l.experience)+' yrs · ':'')+'Applied '+esc(fmt(l.receivedAt).split(',').slice(0,2).join(','));
+    var id=esc(l.id),b=function(a,t,c){return '<button class="btn '+(c||'btn-ghost')+'" data-ra="'+a+'|'+id+'" type="button">'+t+'</button>'};
+    var acts='';
+    if(kind==='todo')acts=b('view','View resume','btn-ghost')+b('resume','Download resume')+b('reviewed','Mark reviewed')+b('accepted','Accept','btn-acc')+b('rejected','Reject','btn-rej')+b('remove','Remove from job','btn-lnk');
+    else if(kind==='done')acts=b('view','View resume','btn-ghost')+b('resume','Download resume')+b('undo','Change decision')+b('remove','Remove from job','btn-lnk');
+    else acts=b('restore','Put back on this job');
+    return '<div class="arow'+(low?' low':'')+'">'+scoreRing(l)+'<div><div class="an">'+esc(l.name||'Unnamed')+' '+badge+'</div><div class="as">'+meta+'</div>'+(kind==='gone'?'':'<div class="achips">'+chips+'</div>')+'</div><div class="aact">'+acts+'</div></div>'}
+  function renderDetail(o){
+    var apps=jobApps(o),live=apps.filter(function(l){return !rv(l).removed}),gone=apps.filter(function(l){return rv(l).removed});
+    var done=live.filter(function(l){return rv(l).state==='reviewed'||rv(l).decision}),todo=live.filter(function(l){return done.indexOf(l)<0});
+    var byScore=function(a,b){return scoreOf(b)-scoreOf(a)};todo.sort(byScore);done.sort(byScore);
+    var acc=live.filter(function(l){return rv(l).decision==='accepted'}).length,rej=live.filter(function(l){return rv(l).decision==='rejected'}).length;
+    var closed=o.status==='closed',jd=o.summary||'No description added yet. Use Edit on the openings list to add one.';
+    var meta='<span class="'+(closed?'st-closed':'st-open')+'">'+(closed?'Closed':'Open')+'</span>'
+      +[o.type,o.workMode,o.experience].concat(o.locations||[]).filter(Boolean).map(function(x){return '<span>'+esc(x)+'</span>'}).join('')+'<span>'+esc(CAT[o.category]||'Other')+'</span>';
+    var posted=o.createdAt?'Posted on '+esc(new Date(o.createdAt).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}))+' · '+daysSince(o.createdAt)+' days ago':'Posted date not recorded for this role';
+    var h='<button class="hback" id="hback" type="button">&larr; All job openings</button>'
+      +'<div class="hcard"><h2>'+esc(o.title)+'</h2><div class="ometa">'+meta+'</div><p class="hposted">'+posted+'</p>'
+      +'<p class="hjd'+(jdOpen?'':' cut')+'">'+esc(jd)+'</p>'+(jd.length>140?'<button class="hjd-more" id="hjd" type="button">'+(jdOpen?'Hide full description':'Show full description')+'</button>':'')
+      +((o.skills||[]).length?'<div class="achips" style="margin-top:6px">'+o.skills.map(function(x){return '<span>'+esc(x)+'</span>'}).join('')+'</div>':'')+'</div>'
+      +'<div class="hstats"><div class="hstat"><b>'+live.length+'</b><span>Applicants</span></div><div class="hstat"><b>'+todo.length+'</b><span>To review</span></div><div class="hstat"><b>'+done.length+'</b><span>Reviewed</span></div><div class="hstat g"><b>'+acc+'</b><span>Accepted</span></div><div class="hstat r"><b>'+rej+'</b><span>Rejected</span></div></div>'
+      +'<div class="hsec"><h3>To review ('+todo.length+')</h3><small>Highest score first</small></div>'
+      +(todo.length?todo.map(function(l){return arow(l,'todo')}).join(''):'<div class="hempty">Nobody waiting. New applicants for this role appear here.</div>')
+      +'<div class="hsec"><h3>Reviewed ('+done.length+')</h3></div>'
+      +(done.length?done.map(function(l){return arow(l,'done')}).join(''):'<div class="hempty">Reviewed candidates move here.</div>');
+    if(gone.length)h+='<div class="hsec"><h3>Removed from this job ('+gone.length+')</h3><small>Still in Leads. You can put them back.</small></div>'+gone.map(function(l){return arow(l,'gone')}).join('');
+    $('odetail').innerHTML=h;
+  }
+  function closeRv(){$('rview').hidden=true}
+  $('rvclose').addEventListener('click',closeRv);$('rvok').addEventListener('click',closeRv);
+  $('rview').addEventListener('mousedown',function(e){if(e.target===$('rview'))closeRv()});
+  $('rvdl').addEventListener('click',function(){var b=document.querySelector('[data-ra="resume|'+$('rview').dataset.lead+'"]');if(b)b.click()});
+  function setReview(l,patchObj){
+    var next=Object.assign({},rv(l),patchObj,{at:new Date().toISOString()});
+    var done=function(x){l.review=x;renderOpenings()};
+    if(sample){done(next);return}
+    patch(l.id,{review:next}).then(function(){renderOpenings()}).catch(function(){$('operr').textContent='Could not save that. Try again.'})}
+  $('odetail').addEventListener('click',function(e){
+    if(e.target.closest('#hback')){detailId=null;jdOpen=false;renderOpenings();return}
+    if(e.target.closest('#hjd')){jdOpen=!jdOpen;renderOpenings();return}
+    var b=e.target.closest('[data-ra]');if(!b)return;
+    var p=b.getAttribute('data-ra').split('|'),a=p[0],l=leads.filter(function(x){return x.id===p[1]})[0];if(!l)return;
+    if(a==='view'){var vf=(l.files||[])[0];
+      $('rvtitle').textContent=(l.name||'Resume');$('rvnote').textContent='';$('rvtext').textContent='';$('rview').hidden=false;$('rview').dataset.lead=l.id;
+      if(sample){$('rvnote').textContent='Sample data. Real applicants show the resume text here.';return}
+      if(!vf){$('rvnote').textContent='No resume file attached.';return}
+      $('rvnote').textContent='Loading...';
+      api('/api/admin/leads/'+encodeURIComponent(l.id)+'/files/0/text').then(function(r){return r.ok?r.json():jerr(r)}).then(function(j){
+        $('rvnote').textContent=j.text?'Text read from '+j.name+'. Layout and images are not shown. Use Download to see the original.':'The text of this file could not be read here. Use Download to open it.';$('rvtext').textContent=j.text}).catch(function(er){$('rvnote').textContent=er.message||'Could not open that resume.'});return}
+    if(a==='resume'){var f=(l.files||[])[0];if(sample||!f){toast(sample?'Sample data: real applicants open the resume here':'No resume file attached');return}
+      api('/api/admin/leads/'+encodeURIComponent(l.id)+'/files/0').then(function(r){if(!r.ok)throw 0;return r.blob()}).then(function(bl){var u=URL.createObjectURL(bl),x=document.createElement('a');x.href=u;x.download=f.name;document.body.appendChild(x);x.click();x.remove();setTimeout(function(){URL.revokeObjectURL(u)},2000)}).catch(function(){$('operr').textContent='Could not open that resume.'});return}
+    if(a==='reviewed')setReview(l,{state:'reviewed',decision:''});
+    else if(a==='accepted'||a==='rejected'){setReview(l,{state:'reviewed',decision:a});toast(a==='accepted'?'Marked as accepted':'Marked as rejected')}
+    else if(a==='undo'){setReview(l,{state:'',decision:''});toast('Moved back to To review')}
+    else if(a==='remove'){setReview(l,{removed:true});toast('Removed from this job. Still in Leads.')}
+    else if(a==='restore'){setReview(l,{removed:false});toast('Put back on this job')}
+  });
+  function fillSelect(el,arr,labels){el.innerHTML=arr.map(function(v){return '<option value="'+esc(v)+'">'+esc(labels?(labels[v]||v):(v||'Not specified'))+'</option>'}).join('')}
+  function openModal(o){
+    editing=o||null;
+    fillSelect($('o-type'),opts.types);fillSelect($('o-mode'),opts.modes);fillSelect($('o-cat'),opts.categories,CAT);
+    $('mtitle').textContent=o?'Edit role':'Add role';$('merr').textContent='';
+    $('o-title').value=o?o.title:'';$('o-sum').value=o?o.summary:'';$('o-exp').value=o?o.experience:'';
+    $('o-type').value=o?o.type:'';$('o-mode').value=o?o.workMode:'';$('o-cat').value=o?o.category:'salesforce';
+    $('o-loc').value=o?(o.locations||[]).join(', '):'';$('o-skills').value=o?(o.skills||[]).join(', '):'';$('o-kw').value=o?(o.keywords||[]).join(', '):'';
+    $('o-status').value=o?o.status:'open';
+    $('modal').hidden=false;setTimeout(function(){$('o-title').focus()},30);
+  }
+  function closeModal(){$('modal').hidden=true;editing=null}
+  function formBody(){return {title:$('o-title').value.trim(),summary:$('o-sum').value.trim(),experience:$('o-exp').value.trim(),type:$('o-type').value,workMode:$('o-mode').value,category:$('o-cat').value,locations:$('o-loc').value,skills:$('o-skills').value,keywords:$('o-kw').value,status:$('o-status').value}}
+  function splitList(v){return String(v).split(/[,\n]/).map(function(x){return x.trim()}).filter(Boolean)}
+  function saveOpening(e){
+    e.preventDefault();
+    var b=formBody();if(b.title.length<3){$('merr').textContent='Please give the role a title (at least 3 characters).';$('o-title').focus();return}
+    $('msave').disabled=true;$('merr').textContent='';
+    if(sample){
+      var local=Object.assign({},b,{locations:splitList(b.locations),skills:splitList(b.skills),keywords:splitList(b.keywords)});
+      if(editing)Object.assign(editing,local);else openings.unshift(Object.assign({id:'s-'+Date.now()},local));
+      $('msave').disabled=false;closeModal();renderOpenings();toast('Saved (sample only)');return}
+    var url=editing?'/api/admin/openings/'+encodeURIComponent(editing.id):'/api/admin/openings';
+    api(url,{method:editing?'PUT':'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)})
+      .then(function(r){return r.ok?r.json():jerr(r)})
+      .then(function(j){var o=j.opening,i=openings.findIndex(function(x){return x.id===o.id});if(i>-1)openings[i]=o;else openings.unshift(o);closeModal();renderOpenings();toast(editing?'Role updated':'Role added')})
+      .catch(function(er){$('merr').textContent=er.message||'Could not save.'})
+      .then(function(){$('msave').disabled=false});
+  }
+  function patchOpening(o,body){
+    if(sample){Object.assign(o,body);renderOpenings();return}
+    api('/api/admin/openings/'+encodeURIComponent(o.id),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+      .then(function(r){return r.ok?r.json():jerr(r)}).then(function(j){Object.assign(o,j.opening);renderOpenings();toast(j.opening.status==='closed'?'Role closed':'Role reopened')})
+      .catch(function(er){$('operr').textContent=er.message})}
+  function deleteOpening(o){
+    var done=function(){openings=openings.filter(function(x){return x.id!==o.id});renderOpenings();toast('Role deleted')};
+    if(sample){done();return}
+    api('/api/admin/openings/'+encodeURIComponent(o.id),{method:'DELETE'}).then(function(r){return r.ok?done():jerr(r)}).catch(function(er){$('operr').textContent=er.message})}
+  function byId(id){return openings.filter(function(o){return o.id===id})[0]}
+  $('addRole').addEventListener('click',function(){openModal(null)});
+  $('olist').addEventListener('click',function(e){
+    var b=e.target.closest('[data-edit],[data-tgl],[data-del]');if(!b){var c=e.target.closest('[data-open]');if(c){detailId=c.getAttribute('data-open');renderOpenings()}return}
+    var o=byId(b.getAttribute('data-edit')||b.getAttribute('data-tgl')||b.getAttribute('data-del'));if(!o)return;
+    if(b.hasAttribute('data-edit'))openModal(o);
+    else if(b.hasAttribute('data-tgl'))patchOpening(o,{status:o.status==='closed'?'open':'closed'});
+    else{pendingDel=o;$('ctext').textContent='"'+o.title+'" will be removed from the careers page for good. If you only want to hide it, use Close instead.';$('confirm').hidden=false;$('cno').focus()}});
+  $('oform').addEventListener('submit',saveOpening);
+  $('mclose').addEventListener('click',closeModal);$('mcancel').addEventListener('click',closeModal);
+  $('modal').addEventListener('mousedown',function(e){if(e.target===$('modal'))closeModal()});
+  $('cno').addEventListener('click',function(){$('confirm').hidden=true;pendingDel=null});
+  $('cyes').addEventListener('click',function(){$('confirm').hidden=true;if(pendingDel)deleteOpening(pendingDel);pendingDel=null});
+  document.addEventListener('keydown',function(e){if(e.key==='Escape'){if(!$('rview').hidden){closeRv();return}if(!$('confirm').hidden){$('confirm').hidden=true}else if(!$('modal').hidden)closeModal()}});
+  ['oq','ost'].forEach(function(i){$(i).addEventListener('input',renderOpenings)});
+  document.querySelectorAll('.vw').forEach(function(b){b.addEventListener('click',function(){
+    view=b.getAttribute('data-view');document.querySelectorAll('.vw').forEach(function(x){x.classList.toggle('on',x===b)});
+    $('viewLeads').style.display=view==='leads'?'':'none';$('viewOpenings').style.display=view==='openings'?'':'none';
+    $('csv').style.display=view==='leads'?'':'none'})});
+
+  /* ================= Sourcing: open the same search on several job portals ================= */
+  (function(){
+    var SL=window.SourcingLinks;if(!SL)return;
+    var SKEY='fsds_sourcing_saved',CITIES=['Bengaluru','Hyderabad','Chennai','Pune','Mumbai','Delhi NCR','Remote'];
+    var kw=$('srcKw'),loc=$('srcLoc'),mn=$('srcMin'),mx=$('srcMax'),pst=$('srcPosted'),sel=$('srcOpening'),cards=$('srcCards'),msg=$('srcMsg');
+    $('srcLocList').innerHTML=CITIES.map(function(c){return '<option value="'+esc(c)+'">'}).join('');
+    function mode(){var r=document.querySelector('input[name=srcMode]:checked');return r?r.value:'any'}
+    function setMode(v){var r=document.querySelector('input[name=srcMode][value="'+v+'"]');if(r)r.checked=true}
+    function filters(){return {keywords:kw.value,location:loc.value,expMin:mn.value,expMax:mx.value,mode:mode(),posted:pst.value}}
+    function fill(f){kw.value=f.keywords||'';loc.value=f.location||'';mn.value=f.expMin==null?'':f.expMin;mx.value=f.expMax==null?'':f.expMax;setMode(f.mode||'any');pst.value=f.posted||'any';render()}
+    function say(t){msg.textContent=t;if(t)setTimeout(function(){if(msg.textContent===t)msg.textContent=''},3500)}
+    function render(){
+      var r=SL.buildLinks(filters()),ready=!!(kw.value.trim()||loc.value.trim());
+      $('srcHint').textContent=ready?'':'Type a role or a location, tap a quick pick, or start from an FSDS opening.';
+      cards.innerHTML=r.links.map(function(l){
+        return '<div class="card src-card"><div><h3>'+esc(l.name)+'</h3>'+(l.notes.length?'<ul>'+l.notes.map(function(n){return '<li>'+esc(n)+'</li>'}).join('')+'</ul>':'<p class="muted" style="margin:0;font-size:.85rem">All filters are passed to this portal.</p>')+'</div>'
+          +'<div class="row"><a class="btn btn-primary btn-sm'+(ready?'':' off')+'" target="_blank" rel="noopener noreferrer" href="'+esc(l.url)+'"'+(ready?'':' aria-disabled="true" tabindex="-1"')+'>Open search</a><button type="button" class="btn btn-ghost btn-sm" data-copy="'+esc(l.url)+'">Copy link</button></div></div>'}).join('');
+      return r;
+    }
+    function fillOpenings(){
+      var keep=sel.value;
+      sel.innerHTML='<option value="">Choose an opening (optional)</option>'+openings.filter(function(o){return o.status!=='closed'}).map(function(o){return '<option value="'+esc(o.id)+'">'+esc(o.title)+'</option>'}).join('');
+      sel.value=keep;
+      var cs=[];openings.forEach(function(o){(o.locations||[]).forEach(function(c){if(c&&CITIES.indexOf(c)<0&&cs.indexOf(c)<0)cs.push(c)})});
+      $('srcLocList').innerHTML=CITIES.concat(cs).map(function(c){return '<option value="'+esc(c)+'">'}).join('');
+    }
+    function saved(){try{return JSON.parse(localStorage.getItem(SKEY)||'[]')||[]}catch(e){return []}}
+    function putSaved(a){try{localStorage.setItem(SKEY,JSON.stringify(a.slice(0,20)))}catch(e){say('This browser would not save the search.')}}
+    function drawSaved(){
+      var a=saved(),box=$('srcSaved');
+      $('srcSavedNote').textContent=a.length?'Saved on this browser only.':'Nothing saved yet. Set your filters and press "Save this search".';
+      box.innerHTML=a.map(function(x,i){return '<span class="src-chip"><button type="button" data-load="'+i+'">'+esc(x.name)+'</button><button type="button" data-del="'+i+'" aria-label="Delete saved search">&times;</button></span>'}).join('');
+    }
+    ['input','change'].forEach(function(ev){$('srcForm').addEventListener(ev,function(e){if(e.target!==sel)render()})});
+    sel.addEventListener('change',function(){var o=openings.filter(function(x){return x.id===sel.value})[0];if(o)fill(SL.fromOpening(o))});
+    $('srcAll').addEventListener('click',function(){
+      var r=render(),blocked=0;if(!(kw.value.trim()||loc.value.trim())){say('Add a role or a location first.');return}
+      r.links.forEach(function(l){var w=window.open(l.url,'_blank','noopener,noreferrer');if(!w)blocked++});
+      say(blocked?'Your browser blocked '+blocked+' tab(s). Allow pop-ups for this page and try again.':'Opened '+r.links.length+' tabs.');
+    });
+    $('srcReset').addEventListener('click',function(){sel.value='';fill({})});
+    function seg(own){$('srcOwn').classList.toggle('on',own);$('srcFromOp').classList.toggle('on',!own);$('srcOpWrap').hidden=own;if(own){sel.value=''}else{fillOpenings()}}
+    $('srcOwn').addEventListener('click',function(){seg(true);kw.focus()});
+    $('srcFromOp').addEventListener('click',function(){seg(false)});
+    var QUICK=['Salesforce Developer','Salesforce Architect','Data Scientist','SailPoint Developer','Marketing Cloud','Vlocity Developer'];
+    $('srcQuick').insertAdjacentHTML('beforeend',QUICK.map(function(q){return '<button type="button" data-q="'+esc(q)+'">'+esc(q)+'</button>'}).join(''));
+    $('srcQuick').addEventListener('click',function(e){var b=e.target.closest('[data-q]');if(!b)return;kw.value=b.getAttribute('data-q');render()});
+    $('srcSave').addEventListener('click',function(){
+      var f=SL.normalise(filters());if(!f.keywords&&!f.location){say('Add a role or a location first.');return}
+      var name=[f.keywords||'Any role',f.location,f.mode!=='any'?f.mode:'',f.expMin!=null?f.expMin+'+ yrs':''].filter(Boolean).join(' · ');
+      var a=saved().filter(function(x){return x.name!==name});a.unshift({name:name,f:f});putSaved(a);drawSaved();say('Saved.');
+    });
+    $('srcSaved').addEventListener('click',function(e){
+      var l=e.target.closest('[data-load]'),d=e.target.closest('[data-del]'),a=saved();
+      if(l&&a[+l.getAttribute('data-load')])fill(a[+l.getAttribute('data-load')].f);
+      if(d){a.splice(+d.getAttribute('data-del'),1);putSaved(a);drawSaved()}
+    });
+    cards.addEventListener('click',function(e){
+      var c=e.target.closest('[data-copy]');if(!c)return;var u=c.getAttribute('data-copy');
+      if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(u).then(function(){say('Link copied.')},function(){say('Could not copy.')});else say('Copying is not available here.');
+    });
+    var navBtn=document.querySelector('.vw[data-view="integrations"]');
+    if(navBtn)navBtn.addEventListener('click',function(){fillOpenings();render()});
+    render();drawSaved();
+  })();
+
+  window.AdminLeads={start:function(){sample=false;show(false);load()},reject:rejectKey};
+  if(sessionStorage.getItem(KEY)){show(false);load()}else show(true);
+})();
+</script>
+<script src="/widget/talent-escape.js"></script>
+<script src="/widget/talent-ui.js"></script>
+<script src="/widget/admin-settings.js"></script>
+<script src="/widget/admin-shell.js"></script>
+</body>
+</html>

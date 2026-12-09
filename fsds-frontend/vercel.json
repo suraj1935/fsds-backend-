@@ -1,0 +1,16 @@
+{
+  "cleanUrls": true,
+  "rewrites": [
+    { "source": "/leads", "destination": "/leads.html" },
+    { "source": "/admin", "destination": "/leads.html" },
+    { "source": "/careers", "destination": "/careers.html" },
+    { "source": "/privacy", "destination": "/privacy.html" }
+  ],
+  "headers": [
+    { "source": "/leads.html", "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }] },
+    { "source": "/widget/admin-shell.js", "headers": [{ "key": "Cache-Control", "value": "no-store" }] },
+    { "source": "/widget/admin-settings.js", "headers": [{ "key": "Cache-Control", "value": "no-store" }] },
+    { "source": "/widget/talent-ui.js", "headers": [{ "key": "Cache-Control", "value": "no-store" }] },
+    { "source": "/widget/talent-escape.js", "headers": [{ "key": "Cache-Control", "value": "no-store" }] }
+  ]
+}

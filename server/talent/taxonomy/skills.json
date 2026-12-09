@@ -1,0 +1,813 @@
+{
+  "version": "1.1.3",
+  "status": "draft for owner review",
+  "skills": [
+    {
+      "name": "SailPoint IdentityIQ",
+      "category": "Identity and Access Management",
+      "aliases": ["IdentityIQ", "IIQ"],
+      "ambiguous": false
+    },
+    {
+      "name": "SailPoint IdentityNow",
+      "category": "Identity and Access Management",
+      "aliases": ["IdentityNow", "IDN"],
+      "ambiguous": false
+    },
+    {
+      "name": "SailPoint",
+      "category": "Identity and Access Management",
+      "aliases": ["Sailpoint"],
+      "ambiguous": false
+    },
+    {
+      "name": "Okta",
+      "category": "Identity and Access Management",
+      "aliases": ["Okta Identity", "Okta Workforce Identity"],
+      "ambiguous": false
+    },
+    {
+      "name": "Microsoft Entra ID",
+      "category": "Identity and Access Management",
+      "aliases": ["Azure AD", "Azure Active Directory", "Entra ID", "Entra"],
+      "ambiguous": false
+    },
+    {
+      "name": "Omada",
+      "category": "Identity and Access Management",
+      "aliases": ["Omada Identity Suite", "Omada Identity"],
+      "ambiguous": false
+    },
+    {
+      "name": "Ping Identity",
+      "category": "Identity and Access Management",
+      "aliases": ["PingFederate", "PingAccess", "PingOne"],
+      "ambiguous": false
+    },
+    {
+      "name": "CyberArk",
+      "category": "Identity and Access Management",
+      "aliases": ["CyberArk PAM", "CyberArk Vault", "CyberArk PAS"],
+      "ambiguous": false
+    },
+    {
+      "name": "Saviynt",
+      "category": "Identity and Access Management",
+      "aliases": ["Saviynt EIC"],
+      "ambiguous": false
+    },
+    {
+      "name": "Privileged Access Management",
+      "category": "Identity and Access Management",
+      "aliases": ["PAM"],
+      "ambiguous": false
+    },
+    {
+      "name": "Identity Governance and Administration",
+      "category": "Identity and Access Management",
+      "aliases": ["IGA", "Identity Governance"],
+      "ambiguous": false
+    },
+    {
+      "name": "Customer Identity and Access Management",
+      "category": "Identity and Access Management",
+      "aliases": ["CIAM"],
+      "ambiguous": false
+    },
+    {
+      "name": "Single Sign-On",
+      "category": "Identity and Access Management",
+      "aliases": ["SSO"],
+      "ambiguous": false
+    },
+    {
+      "name": "Multi-Factor Authentication",
+      "category": "Identity and Access Management",
+      "aliases": ["MFA", "2FA"],
+      "ambiguous": false
+    },
+    {
+      "name": "SCIM",
+      "category": "Identity and Access Management",
+      "aliases": ["System for Cross-domain Identity Management"],
+      "ambiguous": false
+    },
+    {
+      "name": "SAML",
+      "category": "Identity and Access Management",
+      "aliases": ["SAML 2.0", "Security Assertion Markup Language"],
+      "ambiguous": false
+    },
+    {
+      "name": "OAuth",
+      "category": "Identity and Access Management",
+      "aliases": ["OAuth 2.0", "OAuth2"],
+      "ambiguous": false
+    },
+    {
+      "name": "OpenID Connect",
+      "category": "Identity and Access Management",
+      "aliases": ["OIDC"],
+      "ambiguous": false
+    },
+
+    {
+      "name": "Salesforce",
+      "category": "Salesforce",
+      "aliases": ["Salesforce CRM", "SFDC", "Salesforce.com"],
+      "ambiguous": false
+    },
+    {
+      "name": "Apex",
+      "category": "Salesforce",
+      "aliases": ["Salesforce Apex"],
+      "ambiguous": false
+    },
+    {
+      "name": "Lightning Web Components",
+      "category": "Salesforce",
+      "aliases": ["LWC"],
+      "ambiguous": false
+    },
+    {
+      "name": "Salesforce Pardot",
+      "category": "Salesforce",
+      "aliases": ["Pardot", "MCAE", "Marketing Cloud Account Engagement"],
+      "ambiguous": false
+    },
+    {
+      "name": "Salesforce CPQ",
+      "category": "Salesforce",
+      "aliases": ["CPQ", "Steelbrick"],
+      "ambiguous": false
+    },
+    {
+      "name": "Salesforce Marketing Cloud",
+      "category": "Salesforce",
+      "aliases": ["Marketing Cloud", "SFMC"],
+      "ambiguous": false
+    },
+    {
+      "name": "Salesforce Vlocity",
+      "category": "Salesforce",
+      "aliases": ["Vlocity", "Salesforce Industries"],
+      "ambiguous": false
+    },
+    {
+      "name": "Salesforce OmniStudio",
+      "category": "Salesforce",
+      "aliases": ["OmniStudio"],
+      "ambiguous": false
+    },
+    {
+      "name": "OmniScript",
+      "category": "Salesforce",
+      "aliases": ["OmniScripts"],
+      "ambiguous": false
+    },
+    {
+      "name": "DataRaptor",
+      "category": "Salesforce",
+      "aliases": ["DataRaptors"],
+      "ambiguous": false
+    },
+    {
+      "name": "Integration Procedures",
+      "category": "Salesforce",
+      "aliases": ["Integration Procedure"],
+      "ambiguous": false
+    },
+    {
+      "name": "SOQL",
+      "category": "Salesforce",
+      "aliases": ["Salesforce Object Query Language"],
+      "ambiguous": false
+    },
+    {
+      "name": "SOSL",
+      "category": "Salesforce",
+      "aliases": ["Salesforce Object Search Language"],
+      "ambiguous": false
+    },
+    {
+      "name": "FlexCards",
+      "category": "Salesforce",
+      "aliases": ["FlexCard"],
+      "ambiguous": false
+    },
+    {
+      "name": "Visualforce",
+      "category": "Salesforce",
+      "aliases": ["Visualforce Pages", "VF"],
+      "ambiguous": false
+    },
+    {
+      "name": "Sales Cloud",
+      "category": "Salesforce",
+      "aliases": ["Salesforce Sales Cloud"],
+      "ambiguous": false
+    },
+    {
+      "name": "Service Cloud",
+      "category": "Salesforce",
+      "aliases": ["Salesforce Service Cloud"],
+      "ambiguous": false
+    },
+    {
+      "name": "Experience Cloud",
+      "category": "Salesforce",
+      "aliases": ["Community Cloud"],
+      "ambiguous": false
+    },
+    {
+      "name": "Marketing Cloud Personalization",
+      "category": "Salesforce",
+      "aliases": ["Interaction Studio"],
+      "ambiguous": false
+    },
+    {
+      "name": "Journey Builder",
+      "category": "Salesforce",
+      "aliases": ["SFMC Journey Builder"],
+      "ambiguous": false
+    },
+    {
+      "name": "Automation Studio",
+      "category": "Salesforce",
+      "aliases": ["SFMC Automation Studio"],
+      "ambiguous": false
+    },
+    {
+      "name": "AMPscript",
+      "category": "Salesforce",
+      "aliases": ["Ampscript"],
+      "ambiguous": false
+    },
+    {
+      "name": "Server-Side JavaScript",
+      "category": "Salesforce",
+      "aliases": ["SSJS"],
+      "ambiguous": false
+    },
+
+    {
+      "name": "SQL",
+      "category": "Data Engineering and AI",
+      "aliases": ["Structured Query Language"],
+      "ambiguous": false
+    },
+    {
+      "name": "Python",
+      "category": "Data Engineering and AI",
+      "aliases": ["Python3"],
+      "ambiguous": false
+    },
+    {
+      "name": "Apache Spark",
+      "category": "Data Engineering and AI",
+      "aliases": ["Spark", "PySpark"],
+      "ambiguous": false
+    },
+    {
+      "name": "Apache Airflow",
+      "category": "Data Engineering and AI",
+      "aliases": ["Airflow"],
+      "ambiguous": false
+    },
+    {
+      "name": "dbt",
+      "category": "Data Engineering and AI",
+      "aliases": ["data build tool"],
+      "ambiguous": false
+    },
+    {
+      "name": "Apache Kafka",
+      "category": "Data Engineering and AI",
+      "aliases": ["Kafka"],
+      "ambiguous": false
+    },
+    {
+      "name": "Snowflake",
+      "category": "Data Engineering and AI",
+      "aliases": ["Snowflake DW"],
+      "ambiguous": false
+    },
+    {
+      "name": "Databricks",
+      "category": "Data Engineering and AI",
+      "aliases": ["Databricks Lakehouse"],
+      "ambiguous": false
+    },
+    {
+      "name": "Hadoop",
+      "category": "Data Engineering and AI",
+      "aliases": ["Apache Hadoop", "HDFS"],
+      "ambiguous": false
+    },
+    {
+      "name": "ETL",
+      "category": "Data Engineering and AI",
+      "aliases": ["Extract Transform Load", "ELT"],
+      "ambiguous": false
+    },
+    {
+      "name": "Apache Flink",
+      "category": "Data Engineering and AI",
+      "aliases": ["Flink"],
+      "ambiguous": false
+    },
+    {
+      "name": "Pandas",
+      "category": "Data Engineering and AI",
+      "aliases": ["Pandas DataFrame"],
+      "ambiguous": false
+    },
+    {
+      "name": "Machine Learning",
+      "category": "Data Engineering and AI",
+      "aliases": ["ML"],
+      "ambiguous": false
+    },
+    {
+      "name": "Natural Language Processing",
+      "category": "Data Engineering and AI",
+      "aliases": ["NLP"],
+      "ambiguous": false
+    },
+    {
+      "name": "Deep Learning",
+      "category": "Data Engineering and AI",
+      "aliases": ["DL"],
+      "ambiguous": false
+    },
+    {
+      "name": "Large Language Models",
+      "category": "Data Engineering and AI",
+      "aliases": ["LLM", "LLMs"],
+      "ambiguous": false
+    },
+    {
+      "name": "Power BI",
+      "category": "Data Engineering and AI",
+      "aliases": ["PowerBI", "Microsoft Power BI"],
+      "ambiguous": false
+    },
+    {
+      "name": "Tableau",
+      "category": "Data Engineering and AI",
+      "aliases": ["Tableau Desktop", "Tableau Server"],
+      "ambiguous": false
+    },
+    {
+      "name": "Demand Forecasting",
+      "category": "Data Engineering and AI",
+      "aliases": ["Demand Prediction"],
+      "ambiguous": false
+    },
+    {
+      "name": "Predictive Modelling",
+      "category": "Data Engineering and AI",
+      "aliases": ["Predictive Modeling"],
+      "ambiguous": false
+    },
+    {
+      "name": "Fraud Detection",
+      "category": "Data Engineering and AI",
+      "aliases": ["Fraud Prevention"],
+      "ambiguous": false,
+      "strictCase": true
+    },
+    {
+      "name": "Model Training",
+      "category": "Data Engineering and AI",
+      "aliases": ["Model Fine-Tuning"],
+      "ambiguous": false,
+      "strictCase": true
+    },
+
+    {
+      "name": "Amazon Web Services",
+      "category": "Cloud and DevOps",
+      "aliases": ["AWS"],
+      "ambiguous": false
+    },
+    {
+      "name": "Microsoft Azure",
+      "category": "Cloud and DevOps",
+      "aliases": ["Azure"],
+      "ambiguous": false
+    },
+    {
+      "name": "Google Cloud Platform",
+      "category": "Cloud and DevOps",
+      "aliases": ["GCP", "Google Cloud"],
+      "ambiguous": false
+    },
+    {
+      "name": "Docker",
+      "category": "Cloud and DevOps",
+      "aliases": ["Docker Container", "Containerization"],
+      "ambiguous": false
+    },
+    {
+      "name": "Kubernetes",
+      "category": "Cloud and DevOps",
+      "aliases": ["K8s"],
+      "ambiguous": false
+    },
+    {
+      "name": "Terraform",
+      "category": "Cloud and DevOps",
+      "aliases": ["HashiCorp Terraform"],
+      "ambiguous": false
+    },
+    {
+      "name": "Linux",
+      "category": "Cloud and DevOps",
+      "aliases": ["Unix"],
+      "ambiguous": false
+    },
+    {
+      "name": "Git",
+      "category": "Cloud and DevOps",
+      "aliases": ["Git VCS"],
+      "ambiguous": false
+    },
+    {
+      "name": "CI/CD",
+      "category": "Cloud and DevOps",
+      "aliases": ["Continuous Integration", "Continuous Deployment", "Jenkins", "GitHub Actions"],
+      "ambiguous": false
+    },
+
+    {
+      "name": "Node.js",
+      "category": "Web and Mobile Development",
+      "aliases": ["NodeJS", "Node"],
+      "ambiguous": false
+    },
+    {
+      "name": "React",
+      "category": "Web and Mobile Development",
+      "aliases": ["React.js", "ReactJS"],
+      "ambiguous": false
+    },
+    {
+      "name": "Angular",
+      "category": "Web and Mobile Development",
+      "aliases": ["AngularJS", "Angular 2+"],
+      "ambiguous": false
+    },
+    {
+      "name": "Vue.js",
+      "category": "Web and Mobile Development",
+      "aliases": ["Vue", "VueJS"],
+      "ambiguous": false
+    },
+    {
+      "name": "Next.js",
+      "category": "Web and Mobile Development",
+      "aliases": ["NextJS"],
+      "ambiguous": false
+    },
+    {
+      "name": "Express",
+      "category": "Web and Mobile Development",
+      "aliases": ["Express.js", "ExpressJS"],
+      "ambiguous": true
+    },
+    {
+      "name": "TypeScript",
+      "category": "Web and Mobile Development",
+      "aliases": ["TS"],
+      "ambiguous": false
+    },
+    {
+      "name": "JavaScript",
+      "category": "Web and Mobile Development",
+      "aliases": ["JS", "ECMAScript"],
+      "ambiguous": false
+    },
+    {
+      "name": "HTML",
+      "category": "Web and Mobile Development",
+      "aliases": ["HTML5"],
+      "ambiguous": false
+    },
+    {
+      "name": "CSS",
+      "category": "Web and Mobile Development",
+      "aliases": ["CSS3", "SASS", "SCSS"],
+      "ambiguous": false
+    },
+    {
+      "name": "REST API",
+      "category": "Web and Mobile Development",
+      "aliases": ["RESTful API", "RESTful Services", "REST APIs"],
+      "ambiguous": false
+    },
+    {
+      "name": "GraphQL",
+      "category": "Web and Mobile Development",
+      "aliases": ["GraphQL API"],
+      "ambiguous": false
+    },
+    {
+      "name": "iOS",
+      "category": "Web and Mobile Development",
+      "aliases": ["iOS Development"],
+      "ambiguous": false
+    },
+    {
+      "name": "Android",
+      "category": "Web and Mobile Development",
+      "aliases": ["Android Development"],
+      "ambiguous": false
+    },
+    {
+      "name": "Flutter",
+      "category": "Web and Mobile Development",
+      "aliases": ["Flutter SDK"],
+      "ambiguous": false
+    },
+    {
+      "name": "React Native",
+      "category": "Web and Mobile Development",
+      "aliases": ["RN"],
+      "ambiguous": false
+    },
+
+    {
+      "name": "Java",
+      "category": "Programming Languages and Core Stacks",
+      "aliases": ["Core Java", "J2EE"],
+      "ambiguous": true
+    },
+    {
+      "name": "C#",
+      "category": "Programming Languages and Core Stacks",
+      "aliases": ["C Sharp", "C-Sharp"],
+      "ambiguous": false
+    },
+    {
+      "name": ".NET",
+      "category": "Programming Languages and Core Stacks",
+      "aliases": ["DotNet", ".NET Core", "ASP.NET", ".NET Framework"],
+      "ambiguous": false
+    },
+    {
+      "name": "C++",
+      "category": "Programming Languages and Core Stacks",
+      "aliases": ["CPP", "C Plus Plus"],
+      "ambiguous": false
+    },
+    {
+      "name": "C",
+      "category": "Programming Languages and Core Stacks",
+      "aliases": ["C Language"],
+      "ambiguous": true
+    },
+    {
+      "name": "Go",
+      "category": "Programming Languages and Core Stacks",
+      "aliases": ["Golang"],
+      "ambiguous": true
+    },
+    {
+      "name": "Rust",
+      "category": "Programming Languages and Core Stacks",
+      "aliases": ["Rustlang"],
+      "ambiguous": true
+    },
+    {
+      "name": "Swift",
+      "category": "Programming Languages and Core Stacks",
+      "aliases": ["Swift Programming"],
+      "ambiguous": true
+    },
+    {
+      "name": "Kotlin",
+      "category": "Programming Languages and Core Stacks",
+      "aliases": ["Kotlin Language"],
+      "ambiguous": false
+    },
+    {
+      "name": "Scala",
+      "category": "Programming Languages and Core Stacks",
+      "aliases": ["Scala Language"],
+      "ambiguous": true
+    },
+    {
+      "name": "PHP",
+      "category": "Programming Languages and Core Stacks",
+      "aliases": ["PHP7", "PHP8"],
+      "ambiguous": false
+    },
+    {
+      "name": "Ruby",
+      "category": "Programming Languages and Core Stacks",
+      "aliases": ["Ruby on Rails", "Rails"],
+      "ambiguous": true
+    },
+    {
+      "name": "R",
+      "category": "Programming Languages and Core Stacks",
+      "aliases": ["R Language", "R Programming"],
+      "ambiguous": true
+    },
+
+    {
+      "name": "PostgreSQL",
+      "category": "Databases and Caches",
+      "aliases": ["Postgres"],
+      "ambiguous": false
+    },
+    {
+      "name": "MySQL",
+      "category": "Databases and Caches",
+      "aliases": ["MySQL Server"],
+      "ambiguous": false
+    },
+    {
+      "name": "MongoDB",
+      "category": "Databases and Caches",
+      "aliases": ["Mongo"],
+      "ambiguous": false
+    },
+    {
+      "name": "Redis",
+      "category": "Databases and Caches",
+      "aliases": ["Redis Cache"],
+      "ambiguous": false
+    },
+    {
+      "name": "Elasticsearch",
+      "category": "Databases and Caches",
+      "aliases": ["ElasticSearch", "ELK"],
+      "ambiguous": false
+    },
+
+    {
+      "name": "Spring Framework",
+      "category": "Java and Backend",
+      "aliases": ["Spring", "Spring Boot", "Spring MVC"],
+      "ambiguous": true
+    },
+
+    {
+      "name": "Excel",
+      "category": "Enterprise and Office Tools",
+      "aliases": ["Microsoft Excel", "MS Excel"],
+      "ambiguous": true
+    },
+    {
+      "name": "Jira",
+      "category": "Enterprise and Office Tools",
+      "aliases": ["Atlassian Jira"],
+      "ambiguous": false
+    },
+    {
+      "name": "Agile",
+      "category": "Enterprise and Office Tools",
+      "aliases": ["Agile Methodology", "Scrum"],
+      "ambiguous": false
+    }
+  ],
+  "certifications": [
+    {
+      "name": "AWS Certified Solutions Architect",
+      "category": "Cloud and DevOps",
+      "aliases": ["AWS SAA", "AWS Solutions Architect"]
+    },
+    {
+      "name": "AWS Certified Developer",
+      "category": "Cloud and DevOps",
+      "aliases": ["AWS DVA", "AWS Developer Associate"]
+    },
+    {
+      "name": "AWS Certified SysOps Administrator",
+      "category": "Cloud and DevOps",
+      "aliases": ["AWS SysOps"]
+    },
+    {
+      "name": "Microsoft Certified: Azure Solutions Architect Expert",
+      "category": "Cloud and DevOps",
+      "aliases": ["Azure Solutions Architect", "AZ-305"]
+    },
+    {
+      "name": "Microsoft Certified: Azure Administrator Associate",
+      "category": "Cloud and DevOps",
+      "aliases": ["Azure Administrator", "AZ-104"]
+    },
+    {
+      "name": "Microsoft Certified: Identity and Access Administrator",
+      "category": "Identity and Access Management",
+      "aliases": ["SC-300", "Azure SC-300"]
+    },
+    {
+      "name": "Microsoft Certified: Security Operations Analyst",
+      "category": "Identity and Access Management",
+      "aliases": ["SC-200", "Azure SC-200"]
+    },
+    {
+      "name": "Google Cloud Certified Professional Cloud Architect",
+      "category": "Cloud and DevOps",
+      "aliases": ["GCP Cloud Architect"]
+    },
+    {
+      "name": "Google Cloud Certified Associate Cloud Engineer",
+      "category": "Cloud and DevOps",
+      "aliases": ["GCP Cloud Engineer"]
+    },
+    {
+      "name": "Salesforce Certified Administrator",
+      "category": "Salesforce",
+      "aliases": ["Salesforce Admin Certification"]
+    },
+    {
+      "name": "Salesforce Certified Platform Developer I",
+      "category": "Salesforce",
+      "aliases": ["PD1", "Platform Developer 1"]
+    },
+    {
+      "name": "Salesforce Certified Platform Developer II",
+      "category": "Salesforce",
+      "aliases": ["PD2", "Platform Developer 2"]
+    },
+    {
+      "name": "Salesforce Certified Marketing Cloud Consultant",
+      "category": "Salesforce",
+      "aliases": ["Marketing Cloud Consultant"]
+    },
+    {
+      "name": "Salesforce Certified CPQ Specialist",
+      "category": "Salesforce",
+      "aliases": ["Salesforce CPQ Specialist Certification"]
+    },
+    {
+      "name": "SailPoint Certified IdentityIQ Engineer",
+      "category": "Identity and Access Management",
+      "aliases": ["IdentityIQ Engineer"]
+    },
+    {
+      "name": "SailPoint Certified IdentityIQ Architect",
+      "category": "Identity and Access Management",
+      "aliases": ["IdentityIQ Architect"]
+    },
+    {
+      "name": "SailPoint Certified IdentityNow Professional",
+      "category": "Identity and Access Management",
+      "aliases": ["IdentityNow Professional"]
+    },
+    {
+      "name": "Okta Certified Professional",
+      "category": "Identity and Access Management",
+      "aliases": ["Okta Professional"]
+    },
+    {
+      "name": "Okta Certified Administrator",
+      "category": "Identity and Access Management",
+      "aliases": ["Okta Administrator"]
+    },
+    {
+      "name": "Okta Certified Consultant",
+      "category": "Identity and Access Management",
+      "aliases": ["Okta Consultant"]
+    },
+    {
+      "name": "Certified Information Systems Security Professional",
+      "category": "Identity and Access Management",
+      "aliases": ["CISSP"]
+    },
+    {
+      "name": "Certified Information Security Manager",
+      "category": "Identity and Access Management",
+      "aliases": ["CISM"]
+    },
+    {
+      "name": "CompTIA Security+",
+      "category": "Identity and Access Management",
+      "aliases": ["Security+"]
+    },
+    {
+      "name": "Certified Kubernetes Administrator",
+      "category": "Cloud and DevOps",
+      "aliases": ["CKA"]
+    },
+    {
+      "name": "Certified Kubernetes Application Developer",
+      "category": "Cloud and DevOps",
+      "aliases": ["CKAD"]
+    },
+    {
+      "name": "Snowflake SnowPro Core",
+      "category": "Data Engineering and AI",
+      "aliases": ["SnowPro Core"]
+    },
+    {
+      "name": "Databricks Certified Data Engineer Associate",
+      "category": "Data Engineering and AI",
+      "aliases": ["Databricks Data Engineer"]
+    }
+  ]
+}

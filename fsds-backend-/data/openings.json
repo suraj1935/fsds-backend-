@@ -1,0 +1,102 @@
+﻿{
+    "careersUrl":  "https://www.fsdss.com/careers",
+    "openings":  [
+                     {
+                         "id":  "vlocity",
+                         "title":  "Salesforce Vlocity Developer / Lead Developer",
+                         "summary":  "Hands-on Salesforce Vlocity and OmniStudio work, from DataRaptors to Integration Procedures.",
+                         "experience":  "5+ years",
+                         "locations":  [
+                                           "Bangalore",
+                                           "Hyderabad",
+                                           "Chennai",
+                                           "Pune"
+                                       ],
+                         "type":  "",
+                         "workMode":  "Hybrid",
+                         "skills":  [
+                                        "Vlocity",
+                                        "OmniStudio",
+                                        "OmniScript",
+                                        "DataRaptor",
+                                        "Integration Procedures"
+                                    ],
+                         "category":  "salesforce",
+                         "status":  "open",
+                         "keywords":  [
+                                          "sales force",
+                                          "sfdc",
+                                          "vlocity",
+                                          "omnistudio",
+                                          "omniscript",
+                                          "dataraptor",
+                                          "integration procedure"
+                                      ],
+                         "updatedAt":  "2026-11-19T12:22:00.473Z"
+                     },
+                     {
+                         "id":  "pardot",
+                         "title":  "Lead Salesforce Developer with Pardot",
+                         "summary":  "Lead Salesforce development across Sales, Service and Experience Cloud, with Pardot (MCAE).",
+                         "experience":  "4+ years Pardot",
+                         "locations":  [
+                                           "Bangalore"
+                                       ],
+                         "type":  "Contract to hire",
+                         "workMode":  "",
+                         "skills":  [
+                                        "Apex",
+                                        "Sales Cloud",
+                                        "Service Cloud",
+                                        "Experience Cloud",
+                                        "Pardot (MCAE)"
+                                    ],
+                         "category":  "salesforce",
+                         "status":  "open",
+                         "keywords":  [
+                                          "sales force",
+                                          "sfdc",
+                                          "pardot",
+                                          "mcae",
+                                          "account engagement",
+                                          "apex",
+                                          "sales cloud",
+                                          "service cloud",
+                                          "experience cloud",
+                                          "visualforce",
+                                          "lwc"
+                                      ]
+                     },
+                     {
+                         "id":  "mcp",
+                         "title":  "Salesforce Marketing Cloud Lead with MCP",
+                         "summary":  "Lead Marketing Cloud work with Marketing Cloud Personalization (Interaction Studio), Journey Builder and AMPscript.",
+                         "experience":  "8 to 12 years",
+                         "locations":  [
+
+                                       ],
+                         "type":  "Full time",
+                         "workMode":  "Hybrid",
+                         "skills":  [
+                                        "Marketing Cloud Personalization",
+                                        "Journey Builder",
+                                        "Automation Studio",
+                                        "AMPscript"
+                                    ],
+                         "category":  "marketing",
+                         "status":  "open",
+                         "keywords":  [
+                                          "sales force",
+                                          "sfdc",
+                                          "marketing cloud",
+                                          "sfmc",
+                                          "interaction studio",
+                                          "marketing cloud personalization",
+                                          "journey builder",
+                                          "automation studio",
+                                          "ampscript",
+                                          "ssjs"
+                                      ]
+                     }
+                 ]
+}

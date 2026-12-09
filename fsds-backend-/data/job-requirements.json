@@ -1,0 +1,74 @@
+﻿[
+    {
+        "id":  "vlocity",
+        "title":  "Salesforce Vlocity Developer / Lead Developer",
+        "locations":  [
+                          "Bangalore",
+                          "Hyderabad",
+                          "Chennai",
+                          "Pune"
+                      ],
+        "mustHaveSkills":  [
+
+                           ],
+        "niceToHaveSkills":  [
+                                 "DataRaptor",
+                                 "Integration Procedures",
+                                 "OmniScript",
+                                 "Salesforce",
+                                 "Salesforce OmniStudio",
+                                 "Salesforce Vlocity"
+                             ],
+        "minExperienceYears":  5,
+        "experienceText":  "5+ years",
+        "domain":  "salesforce",
+        "status":  "draft",
+        "confirmed":  false
+    },
+    {
+        "id":  "pardot",
+        "title":  "Lead Salesforce Developer with Pardot",
+        "locations":  [
+                          "Bangalore"
+                      ],
+        "mustHaveSkills":  [
+
+                           ],
+        "niceToHaveSkills":  [
+                                 "Apex",
+                                 "Experience Cloud",
+                                 "Sales Cloud",
+                                 "Salesforce",
+                                 "Salesforce Pardot",
+                                 "Service Cloud"
+                             ],
+        "minExperienceYears":  4,
+        "experienceText":  "4+ years Pardot",
+        "domain":  "salesforce",
+        "status":  "draft",
+        "confirmed":  false
+    },
+    {
+        "id":  "mcp",
+        "title":  "Salesforce Marketing Cloud Lead with MCP",
+        "locations":  [
+
+                      ],
+        "mustHaveSkills":  [
+
+                           ],
+        "niceToHaveSkills":  [
+                                 "AMPscript",
+                                 "Automation Studio",
+                                 "Journey Builder",
+                                 "Marketing Cloud Personalization",
+                                 "Salesforce",
+                                 "Salesforce Marketing Cloud"
+                             ],
+        "minExperienceYears":  8,
+        "experienceText":  "8 to 12 years",
+        "domain":  "marketing",
+        "status":  "draft",
+        "confirmed":  false
+    }
+]
