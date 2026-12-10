@@ -943,7 +943,7 @@ function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){retur
     var done=function(){openings=openings.filter(function(x){return x.id!==o.id});renderOpenings();toast('Role deleted')};
     if(sample){done();return}
     api('/api/admin/openings/'+encodeURIComponent(o.id),{method:'DELETE'}).then(function(r){return r.ok?done():jerr(r)}).catch(function(er){$('operr').textContent=er.message})}
-  function byId(id){return openings.filter(function(o){return o.id===id})[0]}
+  function byId(id){return openings.filter(function(o){return String(o.id)===String(id)})[0]}
   $('addRole').addEventListener('click',function(){openModal(null)});
   $('olist').addEventListener('click',function(e){
     var b=e.target.closest('[data-edit],[data-tgl],[data-del]');if(!b){var c=e.target.closest('[data-open]');if(c){detailId=c.getAttribute('data-open');renderOpenings()}return}
