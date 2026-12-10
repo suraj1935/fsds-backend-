@@ -12,11 +12,18 @@
 // memoryStore.js in this folder is a short working example of the same methods.
 const { createFileStore } = require("./fileStore");
 const { createMemoryStore } = require("./memoryStore");
+const { createSupabaseLeadStore } = require("./supabaseLeadStore");
 
-function createStore({ type = "file", dir }) {
-  if (type === "file") return createFileStore({ dir });
+// Supabase, when SUPABASE_URL / SUPABASE_SERVICE_KEY are set, takes priority over "file" - same
+// convention as server/openings.js and server/resources.js, so this needs no separate env switch:
+// once the leads table + lead-attachments bucket exist, leads start saving there automatically.
+// Pass type: "memory" explicitly (tests) to bypass Supabase even when it's configured.
+function createStore({ type = "file", dir } = {}) {
   if (type === "memory") return createMemoryStore();
-  throw new Error(`Unknown STORAGE "${type}". Use "file", or add your own store in server/storage/index.js`);
+  const supabaseStore = createSupabaseLeadStore();
+  if (supabaseStore) return supabaseStore;
+  if (type === "file") return createFileStore({ dir });
+  throw new Error(`Unknown STORAGE "${type}". Use "file", "memory", or add your own store in server/storage/index.js`);
 }
 
-module.exports = { createStore, createFileStore, createMemoryStore };
+module.exports = { createStore, createFileStore, createMemoryStore, createSupabaseLeadStore };
