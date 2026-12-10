@@ -25,14 +25,18 @@ function objectUrl() {
   return config.SUPABASE_URL + "/storage/v1/object/" + BUCKET + "/" + OBJECT_PATH;
 }
 
-// Runs once, synchronously, before the SQLite file is opened. If the local file
-// is missing (fresh/ephemeral disk) and a backup exists in Supabase Storage,
-// downloads it into place. If no backup exists yet (first-ever deploy) or
-// Supabase isn't configured, this quietly does nothing and a fresh DB is created.
+// Runs once, synchronously, before the SQLite file is opened. ALWAYS tries to
+// pull the latest backup from Supabase Storage and use it, overwriting any
+// local file that might already be sitting on disk - Render's build cache can
+// leave a stale copy behind even after a file stops being tracked in git, so
+// "restore only if missing" is not reliable here. If no backup exists yet
+// (first-ever deploy) or Supabase isn't configured, falls back to whatever is
+// already present locally (or a fresh DB, if nothing is present either).
 function restoreIfMissingSync(dbPath) {
-  if (fs.existsSync(dbPath)) return;
   if (!backupConfigured()) {
-    console.warn("[talent-backup] SUPABASE_URL/SUPABASE_SERVICE_KEY not set - skipping restore, starting with a fresh local database.");
+    if (!fs.existsSync(dbPath)) {
+      console.warn("[talent-backup] SUPABASE_URL/SUPABASE_SERVICE_KEY not set - skipping restore, starting with a fresh local database.");
+    }
     return;
   }
   const tmpPath = dbPath + ".download";
@@ -48,7 +52,11 @@ function restoreIfMissingSync(dbPath) {
     console.log("[talent-backup] Restored talent.sqlite from Supabase Storage backup.");
   } catch (e) {
     try { fs.unlinkSync(tmpPath); } catch { /* nothing partial to clean up */ }
-    console.warn("[talent-backup] No existing backup restored (first deploy, or restore failed) - starting with a fresh local database.");
+    if (fs.existsSync(dbPath)) {
+      console.warn("[talent-backup] Could not fetch a Supabase backup - keeping whatever local database file is already present.");
+    } else {
+      console.warn("[talent-backup] No existing backup restored (first deploy, or restore failed) - starting with a fresh local database.");
+    }
   }
 }
 
