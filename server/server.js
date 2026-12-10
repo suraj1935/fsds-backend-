@@ -13,13 +13,21 @@ const { createLlm } = require("./knowledge/llm");
 const { createAsk } = require("./knowledge/ask");
 const openings = require("./openings");
 const resourcesBench = require("./resources");
-const { restoreIfMissingSync, startPeriodicBackup, registerShutdownBackup } = require("./talent/db/supabaseBackup");
+const { restoreIfMissingSync, startPeriodicBackup, backupNow: backupTalentDbNow } = require("./talent/db/supabaseBackup");
+const { restoreIfMissingSync: restoreLeadsDir, startPeriodicBackup: startLeadsPeriodicBackup, backupNow: backupLeadsDirNow } = require("./storage/leadsBackup");
 
 const leadsDir = process.env.LEADS_DIR || path.join(__dirname, "..", "leads");
+const talentDbPath = config.TALENT_DB_PATH || path.join(__dirname, "..", "data", "talent", "talent.sqlite");
 
 const mailer = createMailer(config);
 
+// Leads submitted through the careers page (and their resume attachments) live as
+// plain files under leadsDir - restore the latest Supabase backup over them before
+// the store opens, then keep backing the folder up periodically (see shutdown()
+// below for the save-on-exit side of this).
+restoreLeadsDir(leadsDir);
 const store = createStore({ type: config.STORAGE, dir: leadsDir });
+startLeadsPeriodicBackup(leadsDir);
 
 // "Ask a question" turns on by itself when data/knowledge has text files in it.
 const knowledge = createKnowledge({ dir: config.KNOWLEDGE_DIR });
@@ -48,7 +56,7 @@ function getRepository() {
     const { SqliteTalentRepository } = require("./talent/repository/sqliteTalentRepository");
     const { runMigrations } = require("./talent/db/migrator");
 
-    const dbPath = config.TALENT_DB_PATH || path.join(__dirname, "..", "data", "talent", "talent.sqlite");
+    const dbPath = talentDbPath;
     const dbDir = path.dirname(dbPath);
     fs.mkdirSync(dbDir, { recursive: true });
     restoreIfMissingSync(dbPath);
@@ -60,7 +68,6 @@ function getRepository() {
       runMigrations(db);
       talentRepo = new SqliteTalentRepository(db);
       startPeriodicBackup(dbPath);
-      registerShutdownBackup(dbPath);
     } catch (err) {
       if (db) {
         try { db.close(); } catch { /* ignore close error */ }
@@ -85,7 +92,7 @@ if (config.TALENT_INTAKE_ENABLED) {
 
 if (config.TALENT_ADMIN_ENABLED) {
   if (config.TALENT_ADMIN_USE_LEADS_KEY && config.NODE_ENV !== "production") {
-    console.warn("WARNING: TALENT_ADMIN_USE_LEADS_KEY=true â€” sharing ADMIN_KEY for talent admin routes (development only).");
+    console.warn("WARNING: TALENT_ADMIN_USE_LEADS_KEY=true — sharing ADMIN_KEY for talent admin routes (development only).");
   }
   if (process.env.TALENT_RESUMES_DIR) { try { require("fs").mkdirSync(process.env.TALENT_RESUMES_DIR, { recursive: true }); } catch (e) { console.warn("resumes folder:", e.message); } }
 talentAdmin = { repo: getRepository(), managedDir: process.env.TALENT_RESUMES_DIR || null };
@@ -126,25 +133,39 @@ cleanup().catch((e) => console.error("cleanup failed:", e.message));
 const daily = setInterval(() => cleanup().catch((e) => console.error("cleanup failed:", e.message)), 24 * 60 * 60_000);
 daily.unref();
 
+// Backs up both the talent database and the leads folder, bounded to 8s so a slow
+// or failed upload never blocks shutdown - the next periodic backup (or the next
+// restore on startup) catches up if this one doesn't finish in time.
+function backupEverythingBounded() {
+  const backups = Promise.allSettled([
+    backupTalentDbNow(talentDbPath),
+    backupLeadsDirNow(leadsDir),
+  ]);
+  return Promise.race([backups, new Promise((resolve) => setTimeout(resolve, 8000))]);
+}
+
 function shutdown(signal) {
   console.log(`${signal} received, shutting down`);
   clearInterval(daily);
   stop();
+  const finish = (code) => {
+    backupEverythingBounded().finally(() => process.exit(code));
+  };
   if (!server) {
     // Still starting up (awaiting openings/resources init) - nothing listening yet to close.
     closeTalentDb();
     if (adminStore) adminStore.close();
-    process.exit(0);
+    finish(0);
     return;
   }
   server.close(() => {
     closeTalentDb();
     if (adminStore) adminStore.close();
-    process.exit(0);
+    finish(0);
   });
   setTimeout(() => {
     closeTalentDb();
-    process.exit(1);
+    finish(1);
   }, 10_000).unref();
 }
 process.on("SIGTERM", () => shutdown("SIGTERM"));
