@@ -13,6 +13,7 @@ const { createLlm } = require("./knowledge/llm");
 const { createAsk } = require("./knowledge/ask");
 const openings = require("./openings");
 const resourcesBench = require("./resources");
+const { restoreIfMissingSync, startPeriodicBackup, registerShutdownBackup } = require("./talent/db/supabaseBackup");
 
 const leadsDir = process.env.LEADS_DIR || path.join(__dirname, "..", "leads");
 
@@ -50,6 +51,7 @@ function getRepository() {
     const dbPath = config.TALENT_DB_PATH || path.join(__dirname, "..", "data", "talent", "talent.sqlite");
     const dbDir = path.dirname(dbPath);
     fs.mkdirSync(dbDir, { recursive: true });
+    restoreIfMissingSync(dbPath);
     let db = null;
     try {
       db = new DatabaseSync(dbPath);
@@ -57,6 +59,8 @@ function getRepository() {
       db.exec("PRAGMA foreign_keys = ON;");
       runMigrations(db);
       talentRepo = new SqliteTalentRepository(db);
+      startPeriodicBackup(dbPath);
+      registerShutdownBackup(dbPath);
     } catch (err) {
       if (db) {
         try { db.close(); } catch { /* ignore close error */ }
