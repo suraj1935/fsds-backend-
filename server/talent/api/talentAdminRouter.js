@@ -168,10 +168,10 @@ function createTalentAdminRouter({
     return crypto.timingSafeEqual(sha256Buf(normalizeKey(m[1])), sha256Buf(expectedKey));
   }
 
-  router.get("/status", authFails, (req, res) => {
+   router.get("/status", authFails, async (req, res) => {
     res.set("Cache-Control", "no-store");
     const hasBearer = /^Bearer /.test(req.headers.authorization || "");
-    const sess = sessionAuth && !hasBearer ? sessionAuth.check(req, ["owner", "recruiter"]) : null;
+    const sess = sessionAuth && !hasBearer ? await sessionAuth.check(req, ["owner", "recruiter"]) : null;
     const authorized = bearerMatches(req, leadsKey) || (talentAdminKeySet && bearerMatches(req, separateKey)) || Boolean(sess && sess.ok);
     if (!authorized) {
       devAuthNote(process.env, req, leadsKey, "talent_wrong_key_401");
@@ -184,7 +184,7 @@ function createTalentAdminRouter({
     return res.json(buildStatusPayload(sess && sess.ok ? sess.admin : null));
   });
 
-  const authMiddleware = (req, res, next) => {
+  const authMiddleware = async (req, res, next) => {
     res.set("Cache-Control", "no-store");
     if (!isReady) {
       return res.status(404).json({ ok: false, error: "Not found" });
@@ -193,13 +193,17 @@ function createTalentAdminRouter({
     if (sessionAuth && !/^Bearer /.test(req.headers.authorization || "")) {
       // AI settings (and model listing) are owner only; the rest of Talent is for owner and recruiter.
       const ownerOnly = req.path.startsWith("/settings") || req.path.startsWith("/models");
-      const r = sessionAuth.check(req, ownerOnly ? ["owner"] : ["owner", "recruiter"]);
-      if (r.ok) return next();
-      return res.status(r.status).json({ ok: false, error: r.error });
+      try {
+        const r = await sessionAuth.check(req, ownerOnly ? ["owner"] : ["owner", "recruiter"]);
+        if (r.ok) return next();
+        return res.status(r.status).json({ ok: false, error: r.error });
+      } catch (e) {
+        console.error("talent admin guard error:", e.message);
+        return res.status(500).json({ ok: false, error: "Server error." });
+      }
     }
     return res.status(401).json({ ok: false, error: "Wrong access key." });
   };
-
   router.use(authFails, authMiddleware);
 
   const jsonBody = express.json({ limit: "16kb" });

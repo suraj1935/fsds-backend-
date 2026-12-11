@@ -3,7 +3,7 @@ const config = require("../config");
 const { validateLead } = require("./aiAgent");
 const { createApp } = require("./app");
 const { createMailer } = require("./mail");
-const { openAdminDb, createAdminStore } = require("./admin/store");
+const { createAdminStoreAuto } = require("./admin/adminStoreFactory");
 const { createAdminAuth } = require("./admin/auth");
 const { createGoogleClient } = require("./admin/googleClient");
 const { buildStartupSummary } = require("./diagnostics");
@@ -92,7 +92,7 @@ if (config.TALENT_INTAKE_ENABLED) {
 
 if (config.TALENT_ADMIN_ENABLED) {
   if (config.TALENT_ADMIN_USE_LEADS_KEY && config.NODE_ENV !== "production") {
-    console.warn("WARNING: TALENT_ADMIN_USE_LEADS_KEY=true — sharing ADMIN_KEY for talent admin routes (development only).");
+    console.warn("WARNING: TALENT_ADMIN_USE_LEADS_KEY=true ï¿½ sharing ADMIN_KEY for talent admin routes (development only).");
   }
   if (process.env.TALENT_RESUMES_DIR) { try { require("fs").mkdirSync(process.env.TALENT_RESUMES_DIR, { recursive: true }); } catch (e) { console.warn("resumes folder:", e.message); } }
 talentAdmin = { repo: getRepository(), managedDir: process.env.TALENT_RESUMES_DIR || null };
@@ -107,8 +107,8 @@ if (config.ADMIN_GOOGLE_ENABLED) {
     console.error("Google sign-in is on but these settings are missing: " + missing.join(", "));
     process.exit(1);
   }
-  adminStore = createAdminStore(openAdminDb(config.ADMIN_DB_PATH));
-  adminStore.purgeExpiredSessions();
+    adminStore = createAdminStoreAuto(config);
+    Promise.resolve(adminStore.purgeExpiredSessions()).catch((e) => console.error("purge expired admin sessions failed:", e.message));
   adminSessions = createAdminAuth({ config, store: adminStore, google: createGoogleClient({ clientId: config.GOOGLE_CLIENT_ID, clientSecret: config.GOOGLE_CLIENT_SECRET }) });
 }
 

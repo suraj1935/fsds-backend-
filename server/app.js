@@ -9,6 +9,7 @@ const multer = require("multer");
 const { createStore } = require("./storage");
 const { loadContent } = require("./content");
 const openings = require("./openings");
+
 const resourcesBench = require("./resources");
 const applicantScore = require("./scoring/applicantScore");
 const { smtpErrorInfo, smtpHint } = require("./diagnostics");
@@ -492,7 +493,7 @@ function createApp({ config, mailer, validateLead, leadsDir, store: givenStore, 
     console.log(JSON.stringify({ evt: "admin_emergency_key", method: req.method }));
   }
   // A guard accepts the emergency key (owner) or a signed-in session whose role is in `roles`.
-  const makeGuard = (roles) => (req, res, next) => {
+  const makeGuard = (roles) => async (req, res, next) => {
     res.set("Cache-Control", "no-store");
     const m = /^Bearer (.+)$/.exec(req.headers.authorization || "");
     if (m && adminKeyMatches(m[1])) {
@@ -501,9 +502,14 @@ function createApp({ config, mailer, validateLead, leadsDir, store: givenStore, 
       return next();
     }
     if (adminSessions && !m) {
-      const r = adminSessions.check(req, roles);
-      if (r.ok) { req.admin = r.admin; return next(); }
-      return res.status(r.status).json({ ok: false, error: r.error });
+      try {
+        const r = await adminSessions.check(req, roles);
+        if (r.ok) { req.admin = r.admin; return next(); }
+        return res.status(r.status).json({ ok: false, error: r.error });
+      } catch (e) {
+        console.error("admin guard error:", e.message);
+        return res.status(500).json({ ok: false, error: "Server error." });
+      }
     }
     if (!adminKey && !adminSessions) return res.status(404).json({ ok: false, error: "Not found" });
     devAuthNote(process.env, req, adminKey, "wrong_key_401");
