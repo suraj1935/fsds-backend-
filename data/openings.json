@@ -2,6 +2,51 @@
   "careersUrl": "https://www.fsdss.com/careers",
   "openings": [
     {
+      "id": "rba83fbff",
+      "title": "Salesforce Developer",
+      "summary": "We are looking for a Salesforce Developer with 5+ years of experience to join our Bangalore team.\n\nWhat you will do\n- Build and maintain Salesforce features using Apex, Lightning Web Components (LWC) and Flows.\n- Write SOQL queries and triggers, and keep them within governor limits.\n- Work with Sales Cloud and Service Cloud, and connect Salesforce with other systems through REST APIs.\n- Review cod",
+      "experience": "5+ years",
+      "locations": [],
+      "type": "",
+      "workMode": "",
+      "skills": [
+        "Salesforce",
+        "Apex",
+        "Lightning Web Components",
+        "SOQL",
+        "Sales Cloud",
+        "Service Cloud",
+        "REST API",
+        "Experience Cloud"
+      ],
+      "category": "other",
+      "status": "open",
+      "keywords": [],
+      "createdAt": "2026-12-04T06:38:42.282Z",
+      "updatedAt": "2026-12-08T07:13:44.656Z"
+    },
+    {
+      "id": "rfe867ce4",
+      "title": "SF Architect",
+      "summary": "",
+      "experience": "10",
+      "locations": [
+        "Bangalore",
+        "Chennai",
+        "Pune"
+      ],
+      "type": "Full time",
+      "workMode": "Hybrid",
+      "skills": [
+        "Salesforce"
+      ],
+      "category": "salesforce",
+      "status": "open",
+      "keywords": [],
+      "createdAt": "2026-11-26T11:03:50.430Z",
+      "updatedAt": "2026-11-26T11:03:50.430Z"
+    },
+    {
       "id": "r02843780",
       "title": "Sailpoint Developer",
       "summary": "",

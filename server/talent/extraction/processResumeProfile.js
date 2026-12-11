@@ -7,8 +7,8 @@ const { extractCandidateProfile } = require("./profileExtractor");
 let defaultTaxonomy = null;
 function getDefaultTaxonomy() {
   if (!defaultTaxonomy) {
-    const taxPath = path.resolve(__dirname, "../taxonomy/skills.json");
-    defaultTaxonomy = JSON.parse(fs.readFileSync(taxPath, "utf8"));
+    require("../taxonomy/customSkills").load();
+    defaultTaxonomy = require("../taxonomy/skills.json"); // the shared list, so skills staff added are read from resumes too
   }
   return defaultTaxonomy;
 }

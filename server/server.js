@@ -81,7 +81,8 @@ if (config.TALENT_ADMIN_ENABLED) {
   if (config.TALENT_ADMIN_USE_LEADS_KEY && config.NODE_ENV !== "production") {
     console.warn("WARNING: TALENT_ADMIN_USE_LEADS_KEY=true — sharing ADMIN_KEY for talent admin routes (development only).");
   }
-  talentAdmin = { repo: getRepository() };
+  if (process.env.TALENT_RESUMES_DIR) { try { require("fs").mkdirSync(process.env.TALENT_RESUMES_DIR, { recursive: true }); } catch (e) { console.warn("resumes folder:", e.message); } }
+talentAdmin = { repo: getRepository(), managedDir: process.env.TALENT_RESUMES_DIR || null };
 }
 
 // Google sign-in for the admin panel: OFF unless ADMIN_GOOGLE_ENABLED=true. Uses its own small database.

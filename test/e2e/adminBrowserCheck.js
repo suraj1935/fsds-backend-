@@ -59,12 +59,12 @@ fs.mkdirSync(OUT, { recursive: true });
   // 2. Owner signs in
   await signInAs("owner@corp.example");
   await page.waitForSelector("#acct-btn");
-  assert.deepEqual(await visibleNav(), ["Leads", "Careers", "Talent", "Integrations", "Settings"]);
+  assert.deepEqual(await visibleNav(), ["Leads", "Careers", "Talent", "Sourcing", "Settings"]);
   assert.match(await page.textContent("#acct-btn"), /owner@corp\.example/);
   await page.click("#acct-btn");
   assert.match(await page.textContent("#acct-menu"), /owner/i);
   await shot("02-owner-leads");
-  ok("owner sees Leads, Careers, Talent, Integrations, Settings and the account menu shows email and role");
+  ok("owner sees Leads, Careers, Talent, Sourcing, Settings and the account menu shows email and role");
 
   // 3. Careers and Integrations
   await page.click('.vw[data-view="openings"]');
@@ -168,7 +168,7 @@ fs.mkdirSync(OUT, { recursive: true });
   await page.click('#gform button[type="submit"]');
   await page.waitForSelector("#acct-btn");
   assert.match(await page.textContent("#acct-btn"), /Emergency key/);
-  assert.deepEqual(await visibleNav(), ["Leads", "Careers", "Talent", "Integrations", "Settings"]);
+  assert.deepEqual(await visibleNav(), ["Leads", "Careers", "Talent", "Sourcing", "Settings"]);
   await shot("13-emergency-key");
   ok("emergency key still signs in as owner");
 

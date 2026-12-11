@@ -218,6 +218,65 @@
     reqSel.style.cssText = "padding:8px 12px;border-radius:10px;border:1.5px solid var(--line);max-width:100%";
     reqSel.addEventListener("change", function () { startRequirementEdit(reqSel.value); });
     reqPanel.appendChild(reqSel);
+
+    // Add a job by hand: paste the JD or upload it. The job is created like any careers opening.
+    var addJobBtn = el("button", "btn btn-ghost btn-sm", "+ Add new job");
+    addJobBtn.type = "button";
+    addJobBtn.id = "t-newjob-btn";
+    addJobBtn.style.marginLeft = "10px";
+    reqPanel.appendChild(addJobBtn);
+    var nj = el("form");
+    nj.id = "t-newjob";
+    nj.style.cssText = "display:none;margin-top:14px;padding:16px;border:1px solid var(--line);border-radius:14px;background:var(--soft)";
+    function njField(label, input) {
+      var l = el("label", "f", label);
+      l.appendChild(input);
+      nj.appendChild(l);
+      return input;
+    }
+    nj.appendChild(el("h3", "", "Add a new job"));
+    var njTitle = el("input"); njTitle.id = "nj-title"; njTitle.maxLength = 140; njTitle.placeholder = "e.g. Salesforce Architect";
+    njField("Job title *", njTitle);
+    var njLoc = el("input"); njLoc.id = "nj-loc"; njLoc.placeholder = "Bangalore, Pune";
+    njField("Location (optional, separate with commas)", njLoc);
+    var njJd = el("textarea"); njJd.id = "nj-jd"; njJd.rows = 8; njJd.maxLength = 20000; njJd.placeholder = "Paste the job description here";
+    njField("Job description", njJd);
+    var njFile = el("input"); njFile.type = "file"; njFile.id = "nj-file"; njFile.accept = ".pdf,.docx,.doc";
+    njField("Or upload the JD (PDF, DOCX or DOC, 5 MB at most). The text is read into the box above.", njFile);
+    var njNote = el("p", "", "The job goes live on the careers page as soon as you create it, the same as a role added in Hiring. Skills are drafted from the description. You check them and confirm below before anyone is matched. Edit, close or delete the job later in Hiring.");
+    njNote.style.cssText = "font-size:.85rem;color:#76748f";
+    nj.appendChild(njNote);
+    var njErr = el("p", "err"); njErr.id = "nj-err"; njErr.setAttribute("role", "alert");
+    nj.appendChild(njErr);
+    var njBtns = el("div"); njBtns.style.cssText = "display:flex;gap:10px";
+    var njSave = el("button", "btn btn-primary btn-sm", "Create job and draft requirements"); njSave.type = "submit"; njSave.id = "nj-save";
+    var njCancel = el("button", "btn btn-ghost btn-sm", "Cancel"); njCancel.type = "button";
+    njBtns.appendChild(njSave); njBtns.appendChild(njCancel);
+    nj.appendChild(njBtns);
+    reqPanel.appendChild(nj);
+    addJobBtn.addEventListener("click", function () { nj.style.display = nj.style.display === "none" ? "block" : "none"; if (nj.style.display === "block") njTitle.focus(); });
+    njCancel.addEventListener("click", function () { nj.style.display = "none"; njErr.textContent = ""; });
+    njFile.addEventListener("change", function () {
+      if (!njFile.files || !njFile.files[0]) return;
+      njErr.textContent = "Reading the file...";
+      var fd = new FormData();
+      fd.append("jd", njFile.files[0]);
+      tApi("/api/admin/jd-text", { method: "POST", body: fd })
+        .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, body: j }; }); })
+        .then(function (res) {
+          if (!res.ok) throw new Error(res.body.error || "Could not read that file.");
+          njJd.value = safeText(res.body.text || "");
+          njErr.textContent = res.body.text ? "" : "No text could be read from that file. Paste the description instead.";
+        })
+        .catch(function (err) { njErr.textContent = safeText(err.message); })
+        .then(function () { njFile.value = ""; });
+    });
+    nj.addEventListener("submit", function (e) {
+      e.preventDefault();
+      createManualJob({ title: njTitle.value.trim(), location: njLoc.value.trim(), jd: njJd.value.trim() }, njErr, njSave, function () {
+        nj.style.display = "none"; njTitle.value = ""; njLoc.value = ""; njJd.value = "";
+      });
+    });
     var reqBox = el("div");
     reqBox.id = "t-req-box";
     reqBox.style.marginTop = "12px";
@@ -460,6 +519,66 @@
     jobSel.addEventListener("change", renderRankedList);
   }
 
+  // ---- Add a job by hand ----
+  // Reads skills from the pasted JD using the skill list the server already gave us. Display and suggestion only.
+  function draftFromJd(text) {
+    var low = " " + String(text || "").toLowerCase() + " ";
+    var found = [];
+    (state.skillOptions || []).forEach(function (name) {
+      var n = String(name).toLowerCase();
+      var esc = n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      var m = new RegExp("(^|[^a-z0-9+#.])" + esc + "($|[^a-z0-9+#])").exec(low);
+      if (m) found.push({ skill: name, at: m.index });
+    });
+    found.sort(function (a, b) { return a.at - b.at; });
+    var names = found.slice(0, 12).map(function (f) { return f.skill; });
+    var ym = /(\d{1,2})\s*\+?\s*(?:years|yrs)/i.exec(String(text || ""));
+    return { must: names.slice(0, 3), nice: names.slice(3), years: ym ? Number(ym[1]) : null };
+  }
+
+  function createManualJob(f, errEl, btn, onDone) {
+    errEl.textContent = "";
+    if (f.title.length < 3) { errEl.textContent = "Please give the job a title (at least 3 characters)."; return; }
+    var draft = draftFromJd(f.jd);
+    var all = draft.must.concat(draft.nice);
+    btn.disabled = true;
+    tApi("/api/admin/openings", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        title: f.title,
+        summary: f.jd.slice(0, 400),
+        experience: draft.years ? draft.years + "+ years" : "",
+        locations: f.location,
+        skills: all.join(", "),
+        category: "other",
+        status: "open"
+      })
+    })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, body: j }; }); })
+      .then(function (res) {
+        if (!res.ok) throw new Error(res.body.error || "Could not create the job.");
+        var id = res.body.opening.id;
+        return loadJobsDropdown().then(function () { return loadRequirements(id); }).then(function () {
+          var ed = state.reqEdit;
+          if (ed && ed.jobId === id) {
+            ed.items = draft.must.map(function (n) { return { skill: n, mode: "must" }; }).concat(draft.nice.map(function (n) { return { skill: n, mode: "nice" }; }));
+            ed.minYears = draft.years === null ? "" : String(draft.years);
+            ed.expSkills = [];
+            ed.message = all.length
+              ? "Job created. " + all.length + " skills drafted from the description (first 3 as must-have, the rest nice-to-have). Check them, then Save and confirm."
+              : "Job created. No skills from the list were found in the description. Add them below, then Save and confirm.";
+            renderRequirementEdit();
+          }
+          var rs = document.getElementById("t-req-select");
+          if (rs) rs.value = id;
+          onDone();
+        });
+      })
+      .catch(function (err) { errEl.textContent = safeText(err.message); })
+      .then(function () { btn.disabled = false; });
+  }
+
   function askConfirm(message, fn) {
     state.confirmAction = fn;
     document.getElementById("t-confirm-msg").textContent = safeText(message);
@@ -594,6 +713,18 @@
         lab.appendChild(document.createTextNode(m[1]));
         row.appendChild(lab);
       });
+      // Takes the skill off this job only. The skill list itself is not touched.
+      var rm = el("button", "btn btn-ghost btn-sm", "Remove");
+      rm.type = "button";
+      rm.title = "Remove this skill from this job's requirements";
+      rm.style.marginLeft = "auto";
+      rm.addEventListener("click", function () {
+        ed.items = ed.items.filter(function (x) { return x !== it; });
+        ed.expSkills = (ed.expSkills || []).filter(function (n) { return n !== it.skill; });
+        ed.message = "";
+        renderRequirementEdit();
+      });
+      row.appendChild(rm);
       box.appendChild(row);
     });
     if (!ed.items.length) box.appendChild(el("p", "", "No skills yet. Add at least one below."));
@@ -621,6 +752,41 @@
     addRow.appendChild(addSel);
     addRow.appendChild(addBtn);
     box.appendChild(addRow);
+
+    // A skill the list does not have: type it, and it is added to the list and to this job.
+    var newRow = el("div");
+    newRow.style.cssText = "display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px";
+    var newIn = el("input");
+    newIn.type = "text";
+    newIn.maxLength = 60;
+    newIn.placeholder = "Not in the list? Type a new skill";
+    newIn.style.cssText = "padding:8px 12px;border-radius:10px;border:1.5px solid var(--line);min-width:240px";
+    var newBtn = el("button", "btn btn-ghost btn-sm", "Add new skill");
+    newBtn.type = "button";
+    var newMsg = el("span", "", "");
+    newMsg.style.cssText = "font-size:.85rem;color:#a12d0a";
+    var addNew = function () {
+      var name = newIn.value.trim();
+      if (!name) { newMsg.textContent = "Type the skill name first."; return; }
+      newBtn.disabled = true;
+      tApi("/api/admin/talent/skills", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: name }) })
+        .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, body: j }; }); })
+        .then(function (res) {
+          if (!res.ok) throw new Error(res.body.error || "Could not add the skill.");
+          var n = res.body.name;
+          if ((state.skillOptions || []).indexOf(n) < 0) state.skillOptions = (state.skillOptions || []).concat([n]).sort();
+          if (!ed.items.some(function (it) { return it.skill === n; })) ed.items.push({ skill: n, mode: "must" });
+          ed.message = res.body.alreadyThere ? n + " was already in the list. It is added to this job." : n + " is added to the skill list and to this job. Save to keep it.";
+          renderRequirementEdit();
+        })
+        .catch(function (err) { newMsg.textContent = err.message; newBtn.disabled = false; });
+    };
+    newBtn.addEventListener("click", addNew);
+    newIn.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); addNew(); } });
+    newRow.appendChild(newIn);
+    newRow.appendChild(newBtn);
+    newRow.appendChild(newMsg);
+    box.appendChild(newRow);
 
     var yrRow = el("div");
     yrRow.style.cssText = "display:flex;gap:8px;align-items:center;margin-top:12px";
@@ -940,6 +1106,7 @@
   }
 
   function openCandidate(id) {
+    loadSkillNames();
     state.selectedCandidateId = id;
     state.lastMatch = null;
     state.lastAi = null;
@@ -1037,6 +1204,53 @@
       });
   }
 
+  function loadSkillNames() {
+    if (state.skillNames) return;
+    state.skillNames = [];
+    tApi("/api/admin/talent/skill-names")
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) { if (j && j.skills) { state.skillNames = j.skills; if (state.selectedCandidateDetail) renderCandidateDetail(); } })
+      .catch(function () {});
+  }
+
+  function afterSkillChange(id, btn) {
+    return tApi("/api/admin/talent/candidate/" + encodeURIComponent(id))
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) {
+        if (j && j.candidate) state.selectedCandidateDetail = j.candidate;
+        if (state.lastMatch && state.selectedCandidateId === id) { runMatch(id, btn); } else { renderCandidateDetail(); }
+        loadAudit();
+      });
+  }
+
+  function addSkill(id, input, btn) {
+    clearActionMessages();
+    var name = input.value.trim();
+    if (!name) { showActionMessage(btn, "addskill", "Type or pick a skill first."); return; }
+    tApi("/api/admin/talent/candidate/" + encodeURIComponent(id) + "/skills", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ skill: name }),
+    })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, body: j }; }); })
+      .then(function (res) {
+        if (!res.ok) throw new Error(res.body.error || "Could not add the skill.");
+        return afterSkillChange(id, btn);
+      })
+      .catch(function (err) { showActionMessage(btn, "addskill", err.message); });
+  }
+
+  function removeSkill(id, name, btn) {
+    clearActionMessages();
+    tApi("/api/admin/talent/candidate/" + encodeURIComponent(id) + "/skills?skill=" + encodeURIComponent(name), { method: "DELETE" })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, body: j }; }); })
+      .then(function (res) {
+        if (!res.ok) throw new Error(res.body.error || "Could not remove the skill.");
+        return afterSkillChange(id, btn);
+      })
+      .catch(function (err) { showActionMessage(btn, "removeskill", err.message); });
+  }
+
   function aiPrimaryOn() {
     var s = state.settings || {};
     return Boolean(s.aiPrimary && s.aiEnabled && s.apiKeySet && s.baseUrl);
@@ -1054,13 +1268,13 @@
     if (typeof fit.opinion.rulesScore === "number") row.score = fit.opinion.rulesScore;
   }
 
-  function runAiFit(id, jobId, btn, auto) {
+  function runAiFit(id, jobId, btn, auto, refresh) {
     clearActionMessages();
     var idleLabel = btn.textContent;
     btn.disabled = true;
     btn.textContent = auto ? "Getting AI score..." : "Getting AI opinion...";
     var done = function () { btn.disabled = false; btn.textContent = idleLabel; };
-    tApi("/api/admin/talent/candidate/" + encodeURIComponent(id) + "/ai-fit?job=" + encodeURIComponent(jobId), { method: "POST" })
+    tApi("/api/admin/talent/candidate/" + encodeURIComponent(id) + "/ai-fit?job=" + encodeURIComponent(jobId) + (refresh ? "&refresh=1" : ""), { method: "POST" })
       .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, body: j }; }); })
       .then(function (res) {
         if (!res.ok) throw new Error(res.body.error || "AI fit opinion failed.");
@@ -1174,9 +1388,9 @@
     hw.style.cssText = "font-weight:700";
     hr.appendChild(hw);
     var hs = el("div", "", useAi
-      ? "AI score out of 100, checked against the rules score (" + String(overall) + "). A guide for the recruiter, not a decision."
+      ? "AI score out of 100. A guide for the recruiter, not a decision."
       : aiPrimaryOn()
-        ? "Rules score out of 100. The AI score is on its way or not available, so the rules score is shown. A guide, not a decision."
+        ? "The AI score is on its way or not available yet, so the rules score is shown for now. A guide, not a decision."
         : "Rules score out of 100. A guide for the recruiter, not a decision.");
     hs.style.cssText = "font-size:.82rem;color:#76748f";
     hr.appendChild(hs);
@@ -1203,7 +1417,13 @@
     bars.appendChild(scoreBar("Experience", bd.experienceScore, exNote));
     var sim = m.textSimilarity === null || m.textSimilarity === undefined ? null : Math.round(Number(m.textSimilarity) * 100);
     bars.appendChild(scoreBar("Role and wording", sim, "How closely the resume text reads like the job text"));
-    box.appendChild(bars);
+    if (useAi) {
+      var exLine = el("p", "", "Experience: " + exNote + ".");
+      exLine.style.cssText = "font-size:.85rem;color:#76748f;margin:10px 0 0";
+      box.appendChild(exLine);
+    } else {
+      box.appendChild(bars);
+    }
 
     // Skill chips
     box.appendChild(skillChips("Must-have skills found", m.matchedMust, true));
@@ -1223,15 +1443,17 @@
     var fitReady = Boolean(fitSet.aiEnabled && fitSet.apiKeySet && fitSet.baseUrl);
     var fitBox = el("div");
     fitBox.style.cssText = "margin-top:14px;padding-top:12px;border-top:1px solid #e7e5f2";
-    fitBox.appendChild(el("h4", "", "AI fit opinion (experimental)"));
-    var fnote = el("p", "", "A second opinion from the AI model, with reasons. It does not change the score and nobody is accepted or rejected by it.");
+    fitBox.appendChild(el("h4", "", aiPrimaryOn() ? "AI score" : "AI fit opinion (experimental)"));
+    var fnote = el("p", "", aiPrimaryOn()
+      ? "The AI model reads the resume and gives the score, with reasons. Nobody is accepted or rejected by it. The recruiter decides."
+      : "A second opinion from the AI model, with reasons. It does not change the score and nobody is accepted or rejected by it.");
     fnote.style.cssText = "font-size:.85rem;color:#76748f";
     fitBox.appendChild(fnote);
-    var fitBtn = el("button", "btn btn-ghost btn-sm", "Get AI fit opinion");
+    var fitBtn = el("button", "btn btn-ghost btn-sm", aiPrimaryOn() ? "Score again with AI" : "Get AI fit opinion");
     fitBtn.type = "button";
     fitBtn.id = "t-run-fit-btn";
     fitBtn.disabled = !fitReady;
-    fitBtn.addEventListener("click", function () { runAiFit(d.id, m.jobId, fitBtn); });
+    fitBtn.addEventListener("click", function () { runAiFit(d.id, m.jobId, fitBtn, false, aiPrimaryOn()); });
     fitBox.appendChild(fitBtn);
     if (!fitReady) fitBox.appendChild(el("p", "err", "Disabled: AI is not set up in Settings."));
     var lf = state.lastFit;
@@ -1253,8 +1475,7 @@
         return t;
       };
       if (op.primary) {
-        cmp.appendChild(mk("AI SCORE (MAIN)", op.overall, "Model " + safeText(lf.model || "") + (lf.cached ? ", saved result" : "")));
-        cmp.appendChild(mk("RULES CHECK", overall, "The AI stays within 5 points of this"));
+        cmp.appendChild(mk("AI SCORE", op.overall, "Model " + safeText(lf.model || "") + (lf.cached ? ", saved result" : "")));
       } else {
         cmp.appendChild(mk("RULES SCORE", overall, "Used for ranking"));
         cmp.appendChild(mk("AI OPINION", op.overall, "Model " + safeText(lf.model || "")));
@@ -1264,7 +1485,7 @@
         var cp = el("p", "", op.capReason === "max"
           ? "The AI first said " + String(op.aiOverallRaw) + ". It is shown as " + String(op.overall) + ", the highest score allowed. A resume alone cannot prove a perfect fit."
           : op.capReason === "band"
-          ? "The AI first said " + String(op.aiOverallRaw) + ". It is shown as " + String(op.overall) + ", because the AI score stays within 5 points of the rules score (" + String(op.rulesScore) + ")."
+          ? "The AI first said " + String(op.aiOverallRaw) + ". It is shown as " + String(op.overall) + ", because the score has to stay in line with the skills and years actually found in the resume."
           : op.capReason === "ceiling"
           ? "The AI first said " + String(op.aiOverallRaw) + ". It is shown as " + String(op.overall) + ", because a resume alone cannot prove a perfect fit. That is decided at the interview."
           : "The AI first said " + String(op.aiOverallRaw) + ". It is held to " + String(op.overall) + " because the rules found less evidence in the resume. The AI score is never above the rules score.");
@@ -1272,8 +1493,14 @@
         fitBox.appendChild(cp);
       }
       fitBox.appendChild(scoreBar("AI role fit", op.roleFit, ""));
-      fitBox.appendChild(scoreBar("Skills fit (from the rules)", op.skillsFit, ""));
-      fitBox.appendChild(scoreBar("AI experience fit", op.experienceFit, ""));
+      fitBox.appendChild(scoreBar(op.primary ? "Skills fit (skills matched)" : "Skills fit (from the rules)", op.skillsFit, ""));
+      if (ex.requiredYears) {
+        fitBox.appendChild(scoreBar("AI experience fit", op.experienceFit, ""));
+      } else {
+        var na = el("p", "", "AI experience fit: not applicable, this job has no minimum years.");
+        na.style.cssText = "font-size:.85rem;color:#76748f;margin:6px 0";
+        fitBox.appendChild(na);
+      }
       fitBox.appendChild(skillChips("Skills the AI did not see in the resume", (op.missingSkills || []).map(function (x) { return safeText(x); }), false));
       if ((op.unverifiedShown || []).length) {
         var uv = el("p", "", "Check the resume: the AI says these must-have skills are shown, but the rules did not find them: " + op.unverifiedShown.map(function (x) { return safeText(x); }).join(", ") + ". Trust the AI score less for this candidate.");
@@ -1283,7 +1510,7 @@
       var rs = el("p", "", "Reason: " + safeText(op.reason || "No reason given."));
       rs.style.fontSize = ".9rem";
       fitBox.appendChild(rs);
-      var cn = el("p", "", op.primary ? "The AI score is the main score. It reads the resume itself, but it must stay within 5 points of the rules score and never goes above 93. It can vary a few points from one run to the next. Compare it with the rules check and decide yourself." : "The AI score can differ from the rules score, but it is never above the rules score and never above 95, and it can vary a few points from one run to the next. The rules score is the one used for ranking. Compare the two and decide yourself.");
+      var cn = el("p", "", op.primary ? "The score comes from the AI reading the resume. It is kept in line with the skills and years found, never goes above 93, and can vary a few points from one run to the next. You decide." : "The AI score can differ from the rules score, but it is never above the rules score and never above 95, and it can vary a few points from one run to the next. The rules score is the one used for ranking. Compare the two and decide yourself.");
       cn.style.cssText = "font-size:.8rem;color:#76748f";
       fitBox.appendChild(cn);
     }
@@ -1310,8 +1537,43 @@
       )
     );
 
-    var skText = (d.skills || []).map(function (s) { return s.skill; }).join(", ") || "None";
-    card.appendChild(el("p", "", "Rules skills: " + skText));
+    var skHead = el("div", "", "Skills");
+    skHead.style.cssText = "font-size:.8rem;font-weight:700;color:#76748f;margin:8px 0 4px";
+    card.appendChild(skHead);
+    var skWrap = el("div");
+    if (!(d.skills || []).length) skWrap.appendChild(el("span", "", "None"));
+    (d.skills || []).forEach(function (sk) {
+      var added = sk.levelOfEvidence === "verified_by_recruiter";
+      var chip = el("span", "", safeText(sk.skill) + (added ? " (added)" : ""));
+      chip.style.cssText = "display:inline-block;margin:0 6px 6px 0;padding:2px 10px;border-radius:99px;font-size:.82rem;font-weight:600;background:" + (added ? "#e8f1ff;color:#1d4ed8" : "#eef0f6;color:#333");
+      if (added) {
+        var x = el("button", "", "x");
+        x.type = "button";
+        x.title = "Remove this added skill";
+        x.style.cssText = "margin-left:6px;border:0;background:transparent;cursor:pointer;font-weight:800;color:#1d4ed8";
+        x.addEventListener("click", function () { removeSkill(d.id, sk.skill, x); });
+        chip.appendChild(x);
+      }
+      skWrap.appendChild(chip);
+    });
+    card.appendChild(skWrap);
+    var addRow = el("div");
+    addRow.style.cssText = "display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0 10px";
+    var addIn = el("input");
+    addIn.type = "text";
+    addIn.id = "t-add-skill";
+    addIn.placeholder = "Add a skill the resume reading missed";
+    addIn.setAttribute("list", "t-skill-names");
+    addIn.style.cssText = "flex:1;min-width:220px";
+    var dl = el("datalist");
+    dl.id = "t-skill-names";
+    (state.skillNames || []).forEach(function (n) { var o = el("option"); o.value = n; dl.appendChild(o); });
+    var addBtn = el("button", "btn btn-ghost btn-sm", "Add skill");
+    addBtn.type = "button";
+    addBtn.id = "t-add-skill-btn";
+    addBtn.addEventListener("click", function () { addSkill(d.id, addIn, addBtn); });
+    addRow.appendChild(addIn); addRow.appendChild(dl); addRow.appendChild(addBtn);
+    card.appendChild(addRow);
     var rereadBtn = el("button", "btn btn-ghost btn-sm", "Re-read skills");
     rereadBtn.type = "button";
     rereadBtn.id = "t-reread-btn";
@@ -1386,8 +1648,8 @@
     box.appendChild(el("h4", "", "Ranked list for selected job"));
     entries.forEach(function (item, idx) {
       var line = aiPrimaryOn() && typeof item.aiScore === "number"
-        ? "AI score: " + String(item.aiScore) + " (rules check: " + String(item.score) + ")"
-        : "Score: " + String(item.score) + (aiPrimaryOn() ? " (rules, AI score not yet available)" : "");
+        ? "AI score: " + String(item.aiScore)
+        : "Score: " + String(item.score) + (aiPrimaryOn() ? " (AI score not yet available)" : "");
       box.appendChild(el("p", "", "#" + String(idx + 1) + " " + safeText(item.pseudonym) + " — " + line));
     });
   }

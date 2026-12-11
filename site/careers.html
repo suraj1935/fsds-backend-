@@ -281,44 +281,14 @@
   .consent input{margin-top:4px;accent-color:var(--impact)}
 
   /* Career Genie questions */
-.g-roles{display:flex;flex-wrap:wrap;gap:6px;padding:0 14px 8px}.g-roles button{border:1px solid var(--line,#d8dee9);background:#fff;border-radius:999px;padding:6px 12px;font:inherit;font-size:.82rem;cursor:pointer}.g-roles button:hover{border-color:#1ca3ec}
-  .genie{margin:4px 0 18px;border:1.5px solid var(--line);border-radius:18px;background:#fff;overflow:hidden}
-  .genie[hidden]{display:none}
-  .g-answer{padding:12px 14px 0}
+.g-roles{display:flex;flex-wrap:wrap;gap:6px;padding:0 0 8px}.g-roles button{border:1px solid var(--line,#d8dee9);background:#fff;border-radius:999px;padding:6px 12px;font:inherit;font-size:.82rem;cursor:pointer}.g-roles button:hover{border-color:#1ca3ec}
+  .g-answer{padding:0}
   .g-answer[hidden]{display:none}
   .g-step{font-size:12px;font-weight:800;color:var(--impact);letter-spacing:.04em;margin-bottom:6px}
   .g-answer textarea{width:100%;min-height:72px;border:1.5px solid var(--line);border-radius:12px;padding:11px 13px;font:500 14.5px 'Manrope',sans-serif;color:var(--ink);background:#fff;resize:vertical}
   .g-answer textarea:focus{outline:0;border-color:var(--impact);box-shadow:0 0 0 4px rgba(109,59,245,.14)}
-  .g-btns{display:flex;gap:10px;justify-content:flex-end;margin:8px 0 10px;flex-wrap:wrap}
+  .g-btns{display:flex;gap:10px;justify-content:flex-end;margin:8px 0 0;flex-wrap:wrap}
   .g-btns[hidden]{display:none}
-  .g-dock{display:flex;align-items:center;gap:12px;padding:10px 14px;background:linear-gradient(90deg,#f8fafc,#eef2ff 55%,#f0f9ff);border-top:1px solid #eef0f6}
-  .g-bubble{position:relative;flex:1;min-width:0;background:rgba(255,255,255,.96);border:1px solid #e2e8f0;border-radius:16px;padding:8px 14px;cursor:pointer;filter:drop-shadow(0 6px 14px rgba(30,41,59,.08));transition:border-color .2s}
-  .g-bubble:hover,.g-bubble:focus-visible{border-color:#a5b4fc;outline:0}
-  .g-bubble::after{content:"";position:absolute;right:-7px;top:50%;width:13px;height:13px;background:#fff;border-top:1px solid #e2e8f0;border-right:1px solid #e2e8f0;transform:translateY(-50%) rotate(45deg)}
-  .g-top{display:flex;align-items:center;gap:6px;margin-bottom:2px}
-  .g-dot{width:6px;height:6px;border-radius:50%;background:#10b981;animation:gpulse 1.6s ease-in-out infinite}
-  .g-name{font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--impact)}
-  .g-bars{display:inline-flex;align-items:center;gap:3px;height:14px;margin-left:4px}
-  .g-bars i{display:block;width:3px;height:4px;border-radius:9px;background:linear-gradient(to top,#6338f5,#0ea5e9)}
-  .genie.speaking .g-bars i{animation:gwave .5s ease-in-out infinite}
-  .genie.speaking .g-bars i:nth-child(2){animation-delay:.12s}
-  .genie.speaking .g-bars i:nth-child(3){animation-delay:.24s}
-  .genie.speaking .g-bars i:nth-child(4){animation-delay:.1s}
-  .g-right{margin-left:auto;display:flex;align-items:center;gap:8px}
-  .g-voice{border:0;background:transparent;padding:3px;border-radius:6px;cursor:pointer;color:#94a3b8;line-height:0}
-  .g-voice:hover,.g-voice.on{color:var(--impact);background:#eef2ff}
-  .g-tap{font-size:10px;font-weight:700;color:#94a3b8}
-  .g-bubble:hover .g-tap{color:var(--impact)}
-  .g-bubble p{margin:0;font-size:13.5px;font-weight:600;color:var(--ink);line-height:1.4;min-height:19px}
-  .genie.speaking .g-bubble p::after{content:"|";color:var(--impact);font-weight:800;margin-left:2px;animation:gblink .8s steps(1) infinite}
-  .g-avatar{position:relative;flex:0 0 62px;width:62px;height:62px;border-radius:50%;border:1px solid #bae0fd;background:#fff;box-shadow:0 6px 20px rgba(99,56,245,.16),0 0 0 4px rgba(224,231,255,.8);display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;transition:transform .2s}
-  .g-avatar:hover{transform:scale(1.06);border-color:var(--impact)}
-  .g-pulse{position:absolute;inset:0;border-radius:50%;border:2px solid rgba(125,211,252,.7);pointer-events:none;animation:gring 2s cubic-bezier(.24,0,.38,1) infinite}
-  .genie-av{width:52px;height:52px;border-radius:50%;overflow:hidden;background:linear-gradient(#fff,#f0f9ff);animation:gfloat 3.6s ease-in-out infinite}
-  .genie.speaking .genie-av{animation:gtalk .45s ease-in-out infinite}
-  .genie.speaking .genie-mouth{animation:gmouth .28s ease-in-out infinite;transform-origin:60px 64px}
-  .g-spark{position:absolute;top:-4px;right:-4px;width:20px;height:20px;border-radius:50%;background:var(--impact);color:#fff;font-size:10px;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 2px #fff,0 3px 8px rgba(0,0,0,.2)}
-  .genie-note{margin:0;padding:8px 14px 10px;font-size:12.5px;color:var(--muted,#6b6b85);background:#fafbff}
   @keyframes gfloat{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-3px) rotate(1.5deg)}}
   @keyframes gtalk{0%,100%{transform:scale(1)}25%{transform:scale(1.04) translateY(-2px) rotate(-1.5deg)}50%{transform:scale(.98)}75%{transform:scale(1.03) translateY(-1px) rotate(-1deg)}}
   @keyframes gmouth{0%,100%{transform:scaleY(.35)}30%{transform:scaleY(1.1) scaleX(.92)}60%{transform:scaleY(.55) scaleX(1.05)}80%{transform:scaleY(.95)}}
@@ -327,6 +297,17 @@
   @keyframes gpulse{0%,100%{opacity:1}50%{opacity:.35}}
   @keyframes gblink{0%,49%{opacity:1}50%,100%{opacity:0}}
   @media (max-width:640px){.g-bubble::after{display:none}.g-tap{display:none}}
+  [hidden]{display:none!important}
+  .scorecard{display:flex;gap:18px;align-items:center;margin-top:14px;padding:18px;border-radius:16px;background:rgba(255,255,255,.85);border:1px solid #e3e7f3;box-shadow:0 8px 24px rgba(40,50,100,.06)}
+  .scorecard[hidden]{display:none}
+  .sc-ring{--p:0;flex:none;width:84px;height:84px;border-radius:50%;background:conic-gradient(#6d28d9 calc(var(--p)*1%),#e8eaf4 0);display:grid;place-items:center;position:relative}
+  .sc-ring:before{content:"";position:absolute;inset:8px;border-radius:50%;background:#fff}
+  .sc-ring b{position:relative;font-size:20px}
+  .sc-body h4{margin:0 0 4px;font-size:16px}.sc-body p{margin:0 0 8px;font-size:13px;color:#5b6180}
+  .sc-row{font-size:13px;margin-top:6px}.sc-row>span:first-child{display:block;font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;color:#7a8099;margin-bottom:3px}
+  .sc-chip{display:inline-block;margin:0 6px 4px 0;padding:3px 10px;border-radius:99px;font-size:12px;font-weight:600}
+  .sc-chip.ok{background:#e9fbf0;color:#0e6b35}.sc-chip.no{background:#f1f2f8;color:#5b6180}
+  @media(max-width:520px){.scorecard{flex-direction:column;align-items:flex-start}}
   .form-msg{display:none;margin-top:16px;padding:14px 16px;border-radius:12px;font-weight:600;font-size:14.5px}
   .form-msg.ok{display:block;background:#e9fbf0;color:#0e6b35}
   .form-msg.err{display:block;background:#fff1ee;color:#a12d0a}
@@ -421,7 +402,7 @@
   .c-hero>.ab-shield{height:84%;left:36%;top:48%}
   .c-hero>.wrap{position:relative;z-index:1}
   footer>.ab-shield{height:94%;top:50%;left:50%;opacity:.22}
-  @media (max-width:1100px){.c-hero>.ab-shield{left:50%;opacity:.14;height:70%}}
+  @media (max-width:1100px){.c-hero>.ab-shield{right:auto;left:50%;transform:translate(-50%,-50%);animation:none;opacity:.14;height:70%}}
   @media (max-width:640px){.c-hero>.ab-shield{opacity:.10}}
   @media (prefers-reduced-motion:reduce){.ab-shield{animation:none}}
 
@@ -530,6 +511,108 @@
       linear-gradient(180deg,#e4dcf8 0%,#d9dcf8 45%,#e3dcf6 100%);
   }
   .bg-live{display:none}
+
+  /* Careers look, cleaner and closer to the landing page */
+  .c-hero{padding:64px 0 72px}
+  .c-hero>.ab-shield{height:98%;left:auto;right:calc((100% - 160px) * .425 + 56px);top:50%;transform:translate(0,-50%);animation:shieldBreathC 9s ease-in-out infinite}
+  @keyframes shieldBreathC{0%,100%{transform:translate(0,-50%) scale(1)}50%{transform:translate(0,-51%) scale(1.02);opacity:.42}}
+  .c-hero h1{font-size:clamp(2.4rem,4.6vw,4rem);line-height:1.04;letter-spacing:-.035em}
+  .hc{position:relative;border-radius:34px;padding:26px 28px 22px;background:linear-gradient(160deg,rgba(255,255,255,.62),rgba(247,243,255,.5));border:1px solid rgba(255,255,255,.8);box-shadow:0 24px 60px rgba(13,11,38,.12);color:var(--ink)}
+  .hc-top{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin-bottom:14px}
+  .hc-lab{font:800 12px 'Manrope',sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--impact-d,#5b2fd6)}
+  .hc-num{font:800 3.6rem/1 'Sora',sans-serif;letter-spacing:-.04em;margin-top:6px}
+  .hc-all{font-weight:800;font-size:14px;color:var(--impact-d,#5b2fd6);text-decoration:none;padding-bottom:8px}.hc-all:hover{text-decoration:underline}
+  .hc-list{display:grid;gap:10px}
+  .hc-row{display:grid;grid-template-columns:44px 1fr auto;gap:14px;align-items:center;padding:12px 14px;border-radius:18px;background:#fff;border:1px solid var(--line);text-decoration:none;color:inherit;transition:transform .15s,box-shadow .15s,border-color .15s}
+  .hc-row:hover{transform:translateY(-2px);box-shadow:0 12px 26px rgba(109,59,245,.14);border-color:#cdbfff}
+  .hc-ic{width:44px;height:44px;border-radius:13px;display:grid;place-items:center;background:var(--tech-soft);color:var(--tech-d)}
+  .hc-row.mk .hc-ic{background:var(--impact-soft);color:var(--impact-d)}.hc-row.wm .hc-ic{background:var(--people-soft);color:var(--people-d)}
+  .hc-row b{display:block;font:800 14.5px/1.3 'Sora',sans-serif;color:var(--ink)}.hc-row small{display:block;margin-top:2px;font-size:12.5px;font-weight:600;color:var(--muted)}
+  .hc-go{font-weight:800;color:var(--impact-d,#5b2fd6)}
+  .hc-foot{display:flex;gap:10px;align-items:center;margin-top:16px;padding-top:14px;border-top:1px solid var(--line);font-size:13.5px;font-weight:700;color:var(--body)}
+
+  /* Apply section: left column */
+  .apply-side{display:grid;gap:18px;position:sticky;top:96px;align-self:start}
+  .ap-card{background:linear-gradient(160deg,rgba(255,255,255,.9),rgba(247,243,255,.75));border:1px solid rgba(255,255,255,.85);border-radius:26px;padding:24px 26px;box-shadow:0 18px 44px rgba(13,11,38,.08)}
+  .ap-card h3{margin:0 0 8px;font:800 1.08rem 'Sora',sans-serif;color:var(--ink)}
+  .ap-card p{margin:0 0 12px;font-size:14.5px}
+  .ap-chips{display:flex;flex-wrap:wrap;gap:8px}.ap-chips span{padding:6px 12px;border-radius:999px;background:#fff;border:1px solid var(--line);font-size:13px;font-weight:700;color:var(--ink)}
+  .ap-steps{list-style:none;margin:0;padding:0;counter-reset:ap;display:grid;gap:14px}
+  .ap-steps li{counter-increment:ap;position:relative;padding-left:44px}
+  .ap-steps li::before{content:counter(ap);position:absolute;left:0;top:0;width:30px;height:30px;border-radius:10px;display:grid;place-items:center;background:var(--impact-soft);color:var(--impact-d);font:800 13px 'Sora',sans-serif}
+  .ap-steps b{display:block;color:var(--ink);font-weight:800;font-size:14.5px}.ap-steps span{display:block;font-size:14px;color:var(--body)}
+  @media (max-width:1100px){.apply-side{position:static}}
+  /* FSDS Genie band (apply form) */
+.gn-stage{position:relative;flex:0 0 min(420px,54%);aspect-ratio:1.3/1;overflow:hidden;background:none}
+#gn-fx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 4; }
+
+/* the scene box has the proportions of the artwork; script.js positions it so that the genie's
+   smoke tail sits above the lamp when it is at rest */
+.gn-scene {
+  position: absolute; left: 0; top: 0; z-index: 3; pointer-events: none;
+  width: 84%; aspect-ratio: 1349 / 1166;
+}
+.gn-genie {
+  position: absolute; inset: 0;
+  transform-origin: 66% 86.6%;          /* the point where the smoke tail joins the body */
+  will-change: transform; user-select: none;
+}
+.gn-lamp { position: absolute; z-index: 1; height: auto; pointer-events: none; }
+.gn-lamp-shadow {
+  position: absolute; z-index: 0; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(27,42,120,.38), rgba(27,42,120,0));
+}
+#gn-tail { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; }
+.gn-genie .gn-body { display: block; width: 100%; height: auto; pointer-events: none; }
+.gn-genie .gn-face { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+
+.gn-bubble {
+  position: absolute; left: -8%; top: -2%; width: 43%; aspect-ratio: 300 / 200; box-sizing: border-box;
+  background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 200'><g fill='%2327357f' fill-opacity='.30' stroke='%2327357f' stroke-opacity='.30' stroke-width='5'><ellipse cx='150' cy='112' rx='112' ry='58'/><circle cx='66' cy='112' r='44'/><circle cx='100' cy='70' r='48'/><circle cx='160' cy='56' r='52'/><circle cx='226' cy='78' r='46'/><circle cx='252' cy='116' r='40'/><circle cx='206' cy='148' r='44'/><circle cx='120' cy='150' r='42'/><circle cx='54' cy='146' r='34'/></g><g fill='white'><ellipse cx='150' cy='112' rx='112' ry='58'/><circle cx='66' cy='112' r='44'/><circle cx='100' cy='70' r='48'/><circle cx='160' cy='56' r='52'/><circle cx='226' cy='78' r='46'/><circle cx='252' cy='116' r='40'/><circle cx='206' cy='148' r='44'/><circle cx='120' cy='150' r='42'/><circle cx='54' cy='146' r='34'/></g></svg>") center / 100% 100% no-repeat;
+  padding: 10% 11.5% 0 11.5%; text-align: center; color: var(--gn-navy);
+  font-size: 15px; line-height: 1.32; font-weight: 600; overflow: visible;
+  filter: drop-shadow(0 8px 12px rgba(27,42,120,.20));
+  transition: opacity .35s ease, transform .35s ease;
+}
+.gn-bubble::before, .gn-bubble::after {      /* little thought puffs pointing at the genie's head */
+  content: ""; position: absolute; border-radius: 50%; background: #fff;
+  box-shadow: 0 0 0 1.5px rgba(39,53,127,.22);
+}
+.gn-bubble::before { width: 5%; aspect-ratio: 1; left: 88%; top: 86%; }
+.gn-bubble::after  { width: 3.2%; aspect-ratio: 1; left: 98%; top: 98%; }
+.gn-bubble.hide { opacity: 0; transform: translateY(8px) scale(.97); }
+.gn-bubble .gn-rest { visibility: hidden; }
+
+  .gband{display:flex;gap:14px;align-items:center;margin:0 0 20px;padding:0 0 18px;border-bottom:1px solid var(--line)}
+  .gbubble{flex:0 0 min(380px,38%);align-self:center;background:#fff;border:1px solid var(--line);border-radius:20px;padding:14px 16px;box-shadow:0 14px 34px rgba(13,11,38,.1)}
+  .gd-bh{display:flex;align-items:center;gap:8px;padding-bottom:8px;margin-bottom:8px;border-bottom:1px solid var(--line)}
+  .gd-name{font:800 11px 'Sora',sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--impact-d,#5b2fd6)}
+  .gd-bars{display:flex;gap:3px;align-items:center;height:16px;flex:1}
+  .gd-bars i{display:block;width:3px;height:4px;border-radius:3px;background:linear-gradient(#6d4cff,#0ea5e9)}
+  .gd-bars.on i{animation:gdWave .5s ease-in-out infinite}.gd-bars.on i:nth-child(2){animation-delay:.12s}.gd-bars.on i:nth-child(3){animation-delay:.24s}.gd-bars.on i:nth-child(4){animation-delay:.08s}
+  .gd-toggle,.gd-voice,.gd-pills button{font:700 12px 'Inter',sans-serif;color:var(--impact-d,#5b2fd6);background:rgba(255,255,255,.9);border:1px solid rgba(91,47,214,.2);border-radius:999px;padding:5px 11px;cursor:pointer;white-space:nowrap}
+  .gd-toggle:hover,.gd-voice:hover,.gd-pills button:hover{background:#f1ebff}
+  .gd-voice[aria-pressed=true]{background:#ece4ff}
+  #gdText{margin:0;min-height:46px;font:600 14px/1.5 'Inter',sans-serif;color:var(--ink)}
+  #gdText{margin-bottom:6px}.gd-vsel{max-width:150px;font:600 12px 'Inter',sans-serif;border:1px solid rgba(91,47,214,.2);border-radius:999px;padding:4px 8px;background:#fff;color:var(--impact-d,#5b2fd6)}.gd-vsel[hidden]{display:none}.gd-note{margin:10px 0 0;font-size:12px;color:var(--muted,#6b6b85)}.g-answer[hidden],.gd-pills[hidden],.gd-note[hidden]{display:none}
+  #gdText.typing::after{content:"|";margin-left:2px;color:var(--impact-d,#5b2fd6);animation:gdBlink .8s infinite}
+  .gd-pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+  @keyframes gdWave{0%,100%{height:4px;opacity:.5}50%{height:15px;opacity:1}}
+  @keyframes gdBlink{0%,49%{opacity:1}50%,100%{opacity:0}}
+  .gbubble{flex:1;margin:0;min-width:0}
+  .gd-bh{flex-wrap:wrap;row-gap:6px}.gd-name{white-space:nowrap}.gd-bars{flex:0 0 auto}.gd-voice{margin-left:auto}
+  @media (max-width:860px){.gband{flex-direction:column;align-items:stretch}.gn-stage{flex:none;width:100%}}
+  @media (max-width:640px){.gn-stage{aspect-ratio:1.2/1}}
+
+  .gn-stage{--gn-navy:#1b2a78}
+  #gdText.typing::after{content:'|';margin-left:2px;color:var(--impact-d,#5b2fd6);animation:gdBlink .8s infinite}
+  @media (prefers-reduced-motion:reduce){.gd-bars.on i{animation:none}}
+  .sec{padding:76px 0}
+  .head{margin-bottom:30px}
+  .role .meta span:nth-child(n+6){display:none}
+  .role{padding:22px 24px}
+  @media (max-width:1100px){.c-hero>.ab-shield{left:50%}}
+  @media (max-width:640px){.hc{padding:20px;border-radius:26px}.hc-num{font-size:3rem}.sec{padding:52px 0}}
 </style>
 </head>
 <body id="top">
@@ -589,11 +672,10 @@
         <button class="chip" type="button" data-q="Pardot">Pardot</button>
       </div>
     </div>
-    <aside class="stat-card reveal" aria-label="Open roles">
-      <div class="stat-num" id="openCount">3</div>
-      <p>open roles right now</p>
-      <div class="stat-tags"><span>Salesforce</span><span>Marketing Cloud</span><span>Vlocity</span><span>Pardot</span></div>
-      <div class="stat-foot"><i class="live-dot"></i> Bangalore, Hyderabad, Chennai, Pune</div>
+    <aside class="hc reveal" aria-label="Open roles">
+      <div class="hc-top"><div><span class="hc-lab">Open roles right now</span><div class="hc-num" id="openCount">3</div></div><a class="hc-all" href="#roles">See all roles</a></div>
+      <div class="hc-list" id="hcList"></div>
+      <div class="hc-foot"><i class="live-dot"></i><span id="hcLocs">Bangalore, Hyderabad, Chennai, Pune</span></div>
     </aside>
   </div>
 </section>
@@ -639,6 +721,7 @@
 
 <section class="sec" id="apply" aria-labelledby="apply-title">
   <div class="wrap apply">
+    <div class="apply-side">
     <div class="side-note reveal">
       <span class="eyebrow">Apply</span>
       <h2 id="apply-title">Send your profile.</h2>
@@ -649,7 +732,90 @@
         <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Prefer email? Write to <a href="mailto:contact@fsdss.com">contact@fsdss.com</a></li>
       </ul>
     </div>
+      <div class="ap-card reveal">
+        <h3>Where you would work</h3>
+        <p>Our office is in J.P. Nagar, Bangalore. Every role lists its location, so you know where the work is before you apply.</p>
+        <div class="ap-chips" id="apLocs"><span>Bangalore</span></div>
+      </div>
+      <div class="ap-card reveal">
+        <h3>After you apply</h3>
+        <ol class="ap-steps">
+          <li><b>We read your profile.</b><span>Our team reviews every profile that comes in.</span></li>
+          <li><b>We get in touch.</b><span>If it fits a role, we reach out to you.</span></li>
+          <li><b>Or we keep it.</b><span>If nothing fits yet, we hold your details for the next opening.</span></li>
+        </ol>
+      </div>
+    </div>
     <form class="form reveal" id="applyForm" novalidate>
+<div class="gband" id="gband">
+<div class="gn-stage" id="gn-stage" aria-label="The FSDS Genie says hello" role="group">
+  <!-- fixed lamp: its spout faces right, towards the way the genie travels -->
+  <div class="gn-lamp-shadow" id="gn-lampShadow"></div>
+  <img class="gn-lamp" id="gn-lamp" src="/genie-lamp.webp" alt="" draggable="false">
+
+  <!-- the elastic smoke tail is drawn here, from the spout to the genie -->
+  <canvas id="gn-tail"></canvas>
+
+  <div class="gn-scene" id="gn-scene">
+  <div class="gn-genie" id="gn-genie">
+    <img class="gn-body" src="/genie-body.webp" alt=""  draggable="false">
+
+    <!-- Overlay drawn in the same 1349 x 1166 coordinate space as the original artwork -->
+    <svg class="gn-face" viewBox="0 0 1349 1166" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <defs>
+        <linearGradient id="gn-skin" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#2b88ea"/><stop offset="0.55" stop-color="#4aaefc"/><stop offset="1" stop-color="#63c4ff"/>
+        </linearGradient>
+        <linearGradient id="gn-cavity" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#14050a"/><stop offset="1" stop-color="#4a0f12"/>
+        </linearGradient>
+        <linearGradient id="gn-tongue" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#f0877c"/><stop offset="1" stop-color="#d4524e"/>
+        </linearGradient>
+        <linearGradient id="gn-teeth" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#dfe8f5"/>
+        </linearGradient>
+        <clipPath id="gn-mouthClip"><path id="gn-clipPath"/></clipPath>
+        <clipPath id="gn-eyeClipL"><path id="gn-eyeL"/></clipPath>
+        <clipPath id="gn-eyeClipR"><path id="gn-eyeR"/></clipPath>
+      </defs>
+
+      <!-- eyelids -->
+      <g clip-path="url(#gn-eyeClipL)"><rect id="gn-lidL" fill="url(#gn-skin)" x="540" y="138" width="62" height="0"/></g>
+      <g clip-path="url(#gn-eyeClipR)"><rect id="gn-lidR" fill="url(#gn-skin)" x="604" y="148" width="80" height="0"/></g>
+      <path id="gn-lashL" fill="none" stroke="#0b1b48" stroke-width="4" stroke-linecap="round" opacity="0"/>
+      <path id="gn-lashR" fill="none" stroke="#0b1b48" stroke-width="4.4" stroke-linecap="round" opacity="0"/>
+
+      <!-- mouth -->
+      <path id="gn-lipHi" fill="none" stroke="#a6dcff" stroke-width="3" stroke-linecap="round" opacity=".55"/>
+      <path id="gn-cav" fill="url(#gn-cavity)"/>
+      <g clip-path="url(#gn-mouthClip)">
+        <ellipse id="gn-tng" fill="url(#gn-tongue)"/>
+        <path id="gn-tth" fill="url(#gn-teeth)"/>
+      </g>
+      <path id="gn-outline" fill="none" stroke="#0b1d4d" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+    </svg>
+  </div>
+  </div><!-- /scene -->
+
+  <canvas id="gn-fx"></canvas>
+
+  </div>
+<div class="gbubble"><div class="gd-bh"><span class="gd-name">FSDS Careers</span><span class="gd-bars" id="gdBars"><i></i><i></i><i></i><i></i></span><button type="button" id="gn-btnVoice" class="gd-voice" aria-pressed="false">Voice off</button><select id="gdVoicePick" class="gd-vsel" aria-label="Choose the genie's voice" hidden></select></div>
+<p id="gdText" aria-live="polite"></p>
+<input type="hidden" name="answers" id="f-answers" value="" />
+<input type="hidden" name="interview" id="f-interview" value="" />
+<div class="g-answer" id="g-ans" hidden>
+<div class="g-step" id="g-step"></div>
+<label for="g-text" style="position:absolute;left:-9999px">Your answer</label>
+<div class="g-roles" id="g-roles" hidden></div>
+<textarea id="g-text" maxlength="800" rows="3" placeholder="Type your answer here"></textarea>
+<div class="g-btns"><button type="button" class="btn btn-outline btn-sm" id="g-nw" hidden>I have not worked on this</button><button type="button" class="btn btn-outline btn-sm" id="g-skip">Skip</button><button type="button" class="btn btn-primary btn-sm" id="g-next">Next</button></div>
+</div>
+<div class="g-btns" id="g-done" hidden><button type="button" class="btn btn-outline btn-sm" id="g-redo">Change my answers</button></div>
+<div class="gd-pills" id="gdPills"><button type="button" data-tip="role">Role fit</button><button type="button" data-tip="resume">Resume tip</button><button type="button" data-tip="next">What happens next</button></div>
+<p class="gd-note" id="gdNote" hidden>We ask a few questions about the role you pick. Your answers are sent with your application. They are optional.</p></div>
+</div>
       <div class="f2">
         <div class="fld"><label for="f-name">Full name</label><input id="f-name" name="name" required autocomplete="name" /></div>
         <div class="fld"><label for="f-email">Email</label><input id="f-email" name="email" type="email" required autocomplete="email" /></div>
@@ -658,94 +824,13 @@
         <div class="fld"><label for="f-phone">Phone</label><input id="f-phone" name="phone" type="tel" autocomplete="tel" /></div>
         <div class="fld"><label for="f-exp">Years of experience</label><input id="f-exp" name="experience" inputmode="numeric" /></div>
       </div>
+      <div class="f2" id="f-ctcrow" style="display:none">
+        <div class="fld"><label for="f-cctc">Current CTC (LPA) <span class="gp-opt">optional</span></label><input id="f-cctc" name="currentCtc" inputmode="decimal" maxlength="20" disabled /></div>
+        <div class="fld"><label for="f-ectc">Expected CTC (LPA) <span class="gp-opt">optional</span></label><input id="f-ectc" name="expectedCtc" inputmode="decimal" maxlength="20" disabled /></div>
+      </div>
       <div class="fld"><label for="f-role">Role you are applying for</label><select id="f-role" name="role"></select></div>
       <div class="fld"><label for="f-file">Resume</label><input id="f-file" name="resume" type="file" accept=".pdf,.doc,.docx" /></div>
       <div class="fld"><label for="f-msg">Anything you would like us to know</label><textarea id="f-msg" name="message"></textarea></div>
-      <div class="genie" id="genie" hidden>
-        <input type="hidden" name="answers" id="f-answers" value="" />
-        <input type="hidden" name="interview" id="f-interview" value="" />
-        <div class="g-answer" id="g-ans" hidden>
-          <div class="g-step" id="g-step"></div>
-          <label for="g-text" style="position:absolute;left:-9999px">Your answer</label>
-          <div class="g-roles" id="g-roles" hidden></div>
-          <textarea id="g-text" maxlength="800" rows="3" placeholder="Type your answer here"></textarea>
-          <div class="g-btns"><button type="button" class="btn btn-outline btn-sm" id="g-nw" hidden>I have not worked on this</button><button type="button" class="btn btn-outline btn-sm" id="g-skip">Skip</button><button type="button" class="btn btn-primary btn-sm" id="g-next">Next</button></div>
-        </div>
-        <div class="g-btns" id="g-done" hidden style="padding:0 14px;margin-top:10px"><button type="button" class="btn btn-outline btn-sm" id="g-redo">Change my answers</button></div>
-        <div class="g-dock">
-          <div class="g-bubble" id="g-bubble" role="button" tabindex="0" aria-label="Hear the Genie's message again">
-            <div class="g-top"><span class="g-dot"></span><span class="g-name">FSDS Career Genie</span><span class="g-bars"><i></i><i></i><i></i><i></i></span>
-              <span class="g-right"><button type="button" class="g-voice" id="g-voice" title="Read aloud on or off" aria-label="Read aloud on or off"><svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15.5 8.5a5 5 0 010 7m2.8-9.9a9 9 0 010 12.8M5.6 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.6l4.7-4.7c.6-.6 1.7-.2 1.7.7v14c0 .9-1.1 1.3-1.7.7L5.6 15z"/></svg></button><span class="g-tap">Tap to hear again &#10022;</span></span></div>
-            <p id="g-q" aria-live="polite"></p>
-          </div>
-          <button type="button" class="g-avatar" id="g-avbtn" aria-label="Ask the Genie"><span class="g-pulse"></span><div class="genie-av" id="g-av"><svg viewBox="0 0 120 120" width="100%" height="100%" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
-                                    <defs>
-                                        <radialGradient id="gSkinGrad" cx="45%" cy="35%" r="60%">
-                                            <stop offset="0%" stop-color="#4cc9ff"/>
-                                            <stop offset="65%" stop-color="#1ca3ec"/>
-                                            <stop offset="100%" stop-color="#0b7ec4"/>
-                                        </radialGradient>
-                                        <linearGradient id="gTurbanGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                                            <stop offset="0%" stop-color="#ff4d6d"/>
-                                            <stop offset="50%" stop-color="#e62e4d"/>
-                                            <stop offset="100%" stop-color="#b81d38"/>
-                                        </linearGradient>
-                                        <linearGradient id="gGoldGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-                                            <stop offset="0%" stop-color="#ffe066"/>
-                                            <stop offset="100%" stop-color="#f59f00"/>
-                                        </linearGradient>
-                                        <linearGradient id="gVestRed" x1="0%" y1="0%" x2="100%" y2="0%">
-                                            <stop offset="0%" stop-color="#f43f5e"/>
-                                            <stop offset="100%" stop-color="#e11d48"/>
-                                        </linearGradient>
-                                    </defs>
-
-                                    <!-- Shoulders & Chest -->
-                                    <path d="M22 118 C22 86, 40 76, 60 76 C80 76, 98 86, 98 118 Z" fill="url(#gSkinGrad)"/>
-                                    <!-- Red & Yellow Vest Panels -->
-                                    <path d="M36 81 C42 78, 48 77, 52 77 L52 118 L34 118 C34 102, 35 88, 36 81 Z" fill="url(#gVestRed)"/>
-                                    <path d="M84 81 C78 78, 72 77, 68 77 L68 118 L86 118 C86 102, 85 88, 84 81 Z" fill="url(#gVestRed)"/>
-                                    <rect x="49" y="77" width="5.5" height="41" rx="1" fill="#facc15"/>
-                                    <rect x="65.5" y="77" width="5.5" height="41" rx="1" fill="#facc15"/>
-                                    <!-- Neck -->
-                                    <rect x="51" y="66" width="18" height="14" rx="6" fill="#1393d8"/>
-                                    <!-- Hair Sideburns -->
-                                    <path d="M36 52 C34 60, 35 66, 39 68 L41 55 Z" fill="#1e293b"/>
-                                    <path d="M84 52 C86 60, 85 66, 81 68 L79 55 Z" fill="#1e293b"/>
-                                    <!-- Ears -->
-                                    <ellipse cx="36" cy="54" rx="4.5" ry="6.5" fill="#1ca3ec"/>
-                                    <ellipse cx="84" cy="54" rx="4.5" ry="6.5" fill="#1ca3ec"/>
-                                    <!-- Head -->
-                                    <rect x="38" y="34" width="44" height="40" rx="20" fill="url(#gSkinGrad)"/>
-                                    <!-- Eyebrows -->
-                                    <path d="M44 45 Q49 42.5 54 44.5" stroke="#1e293b" stroke-width="2.4" stroke-linecap="round" fill="none"/>
-                                    <path d="M66 44.5 Q71 42.5 76 45" stroke="#1e293b" stroke-width="2.4" stroke-linecap="round" fill="none"/>
-                                    <!-- Eyes -->
-                                    <ellipse cx="49.5" cy="51.5" rx="4.2" ry="3.4" fill="#ffffff"/>
-                                    <circle cx="49.5" cy="51.5" r="2.2" fill="#3b2314"/>
-                                    <circle cx="50.3" cy="50.7" r="0.8" fill="#ffffff"/>
-                                    <ellipse cx="70.5" cy="51.5" rx="4.2" ry="3.4" fill="#ffffff"/>
-                                    <circle cx="70.5" cy="51.5" r="2.2" fill="#3b2314"/>
-                                    <circle cx="71.3" cy="50.7" r="0.8" fill="#ffffff"/>
-                                    <!-- Nose -->
-                                    <path d="M60 52 L58.5 57.5 Q60 58.8 61.5 57.5" stroke="#0b7ec4" stroke-width="1.6" stroke-linecap="round" fill="none"/>
-                                    <!-- Animated Talking Mouth -->
-                                    <g class="genie-mouth">
-                                        <ellipse cx="60" cy="64" rx="5.5" ry="3.2" fill="#881337"/>
-                                        <path d="M55.5 63.2 Q60 65.5 64.5 63.2" stroke="#fda4af" stroke-width="1.2" fill="none"/>
-                                    </g>
-                                    <!-- Red Turban -->
-                                    <path d="M35 39 C33 24, 45 20, 60 20 C75 20, 87 24, 85 39 C83 43, 75 41, 60 41 C45 41, 37 43, 35 39 Z" fill="url(#gTurbanGrad)"/>
-                                    <path d="M36 33 Q60 38 84 33" stroke="#be123c" stroke-width="1.8" fill="none" opacity="0.7"/>
-                                    <path d="M38 27 Q60 31 82 27" stroke="#fda4af" stroke-width="1.2" fill="none" opacity="0.45"/>
-                                    <!-- Gold Turban Emblem -->
-                                    <circle cx="60" cy="29" r="5.5" fill="url(#gGoldGrad)"/>
-                                    <circle cx="60" cy="29" r="2.6" fill="#e11d48"/>
-                                    <path d="M60 21 L62 24 L58 24 Z" fill="#fde047"/>
-                                </svg></div><span class="g-spark" aria-hidden="true">&#10022;</span></button>
-        </div>
-        <p class="genie-note">The Genie asks a few questions about the role you pick. Your answers are sent with your application. They are optional.</p>
-      </div>
       <label class="consent"><input type="checkbox" id="f-ok" required /> <span>I agree that FSDS can store my details to contact me about roles.</span></label>
       <button class="btn btn-primary" type="submit" id="f-btn">Submit application <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>
       <div class="form-msg" id="f-msgbox" role="status" aria-live="polite"></div>
@@ -770,6 +855,8 @@
   </div>
 </footer>
 
+<script src="/genie-parse.js"></script>
+<script src="/genie-profile.js"></script>
 <script>
 (function(){
   /* Empty when this page is served by the Node server. For a separate host, add <meta name="api-base" content="https://your-server.com"> in <head>. */
@@ -797,7 +884,7 @@
     empty.classList.toggle('show',shown===0);
     count.textContent=shown+(shown===1?' role':' roles');
   }
-  document.getElementById('openCount').textContent=ROLES.length;
+  document.getElementById('openCount').textContent=ROLES.length;if(typeof hcRender==='function')hcRender();
   document.getElementById('heroSearch').addEventListener('submit',function(e){e.preventDefault();render();document.getElementById('roles').scrollIntoView({behavior:'smooth'})});
   q.addEventListener('input',render);loc.addEventListener('change',render);
   document.getElementById('quick').addEventListener('click',function(e){var b=e.target.closest('[data-q]');if(!b)return;q.value=b.getAttribute('data-q');render();document.getElementById('roles').scrollIntoView({behavior:'smooth'})});
@@ -806,9 +893,17 @@
   list.addEventListener('click',function(e){var a=e.target.closest('[data-apply]');if(a)sel.value=a.getAttribute('data-apply')});
   function cls(r){return r.cat==='mk'||r.category==='marketing'||r.category==='data-ai'?'mk':(r.category==='security'||r.category==='erp'?'wm':'')}
   function icn(r){var c=r.category||(r.cat==='mk'?'marketing':'salesforce');return c==='marketing'?'i-mail':c==='salesforce'?'i-cloud':c==='data-ai'?'i-cpu':'i-brief'}
+
+  function hcRender(){
+    var el=document.getElementById('hcList');if(!el)return;
+    el.innerHTML=ROLES.slice(0,3).map(function(r){return '<a class="hc-row '+cls(r)+'" href="#roles"><span class="hc-ic"><svg class="icon" aria-hidden="true"><use href="#'+icn(r)+'"/></svg></span><span><b>'+esc(r.title)+'</b><small>'+esc([r.exp,r.type,(r.locs||[]).slice(0,2).join(', ')].filter(Boolean).join(' · '))+'</small></span><span class="hc-go">&rarr;</span></a>'}).join('')||'<p style="margin:0;font-weight:600">New roles are added here as they open.</p>';
+    var locs=uniq([].concat.apply([],ROLES.map(function(r){return r.locs||[]})));
+    document.getElementById('hcLocs').textContent=locs.length?locs.join(', '):'Bangalore';
+    var ap=document.getElementById('apLocs');if(ap)ap.innerHTML=(locs.length?locs:['Bangalore']).map(function(l){return '<span>'+esc(l)+'</span>'}).join('');
+  }
   function uniq(a){return a.filter(function(x,i){return x&&a.indexOf(x)===i})}
   function setup(){
-    document.getElementById('openCount').textContent=ROLES.length;
+    document.getElementById('openCount').textContent=ROLES.length;if(typeof hcRender==='function')hcRender();
     sel.innerHTML='<option value="">General profile (no specific role)</option>'+ROLES.map(function(r){return '<option value="'+esc(r.title)+'">'+esc(r.title)+'</option>'}).join('');
     var locs=uniq([].concat.apply([],ROLES.map(function(r){return r.locs}))),cur=loc.value;
     loc.innerHTML='<option value="">Any location</option>'+locs.map(function(l){return '<option>'+esc(l)+'</option>'}).join('');if(locs.indexOf(cur)>-1)loc.value=cur;
@@ -831,50 +926,33 @@
   var form=document.getElementById('applyForm'),box=document.getElementById('f-msgbox'),btn=document.getElementById('f-btn');
   /* Career Genie interview: name, how to address you, role, then 4 to 6 questions picked by the server */
   var G={phase:'off',name:'',callMe:'',hist:[],cur:null,tok:0,timer:null,last:'',voice:false,enabled:false};
-  var gEl=document.getElementById('genie'),gQ=document.getElementById('g-q'),gStep=document.getElementById('g-step'),
+  var FG=window.FSDSGenie=window.FSDSGenie||{mode:null,ready:false,started:false};FG.setMode=function(m){FG.mode=m;if(FG.kick)FG.kick()};
+   /* Spoken lines: /genie-audio/lines.json holds the text of each line by id, and /genie-audio/<id>.mp3 holds its voice. The text in the code below is only a fallback. */
+   FG.lines={};FG.linesReady=(window.fetch?fetch('/genie-audio/lines.json',{cache:'no-cache'}).then(function(r){return r.ok?r.json():{}}).then(function(j){FG.lines=j||{}}).catch(function(){}):Promise.resolve());
+   FG.L=function(id,fb){return {id:id,text:FG.lines[id]||fb}};
+   FG.idByText=function(t){var k=String(t||'').replace(/\s+/g,' ').trim();for(var id in FG.lines){if(FG.lines[id]===k)return id}return null};
+   var gEl={hidden:false},gQ=document.getElementById('gdText'),gStep=document.getElementById('g-step'),
       gAns=document.getElementById('g-ans'),gText=document.getElementById('g-text'),gNext=document.getElementById('g-next'),gSkip=document.getElementById('g-skip'),gNw=document.getElementById('g-nw'),gRoles=document.getElementById('g-roles'),gDone=document.getElementById('g-done'),gHid=document.getElementById('f-answers'),gInt=document.getElementById('f-interview');
   var calm=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  /* A deep, friendly male voice, like a storybook genie. Browsers ship different voices, so pick a male English one by name
-     and, if none exists, lower the pitch of whatever voice is there. */
-  var G_MALE=/\b(male|david|mark|daniel|alex|fred|george|james|guy|ryan|thomas|ravi|prabhat|hemant|rishi|aaron|arthur|oliver|rishi|eric|christopher|brian|liam|ted)\b/i,G_FEMALE=/\b(female|zira|samantha|susan|hazel|heera|karen|moira|tessa|fiona|victoria|veena|kalpana|emma|aria|jenny|sonia|libby|michelle|amy|serena|allison|ava|joanna)\b/i;
-  var gVoiceCache=null;
-  function gPickVoice(){
-    if(gVoiceCache)return gVoiceCache;
-    var vs=window.speechSynthesis?window.speechSynthesis.getVoices():[];if(!vs.length)return null;
-    var en=vs.filter(function(v){return /^en/i.test(v.lang)});
-    var male=en.filter(function(v){return G_MALE.test(v.name)&&!G_FEMALE.test(v.name)});
-    var rank=function(v){return /en-IN/i.test(v.lang)?0:/en-GB/i.test(v.lang)?1:/en-US/i.test(v.lang)?2:3};
-    male.sort(function(a,b){return rank(a)-rank(b)});
-    G.maleFound=male.length>0;
-    gVoiceCache=male[0]||en[0]||vs[0];return gVoiceCache;
-  }
-  if(window.speechSynthesis&&window.speechSynthesis.addEventListener)window.speechSynthesis.addEventListener('voiceschanged',function(){gVoiceCache=null});
-  function gSay(t){
-    G.last=t;
-    if(G.timer)clearInterval(G.timer);
-    if(window.speechSynthesis)window.speechSynthesis.cancel();
-    if(G.voice&&window.speechSynthesis){var u=new SpeechSynthesisUtterance(t);var v=gPickVoice();if(v){u.voice=v;u.lang=v.lang}u.rate=1.02;u.pitch=v&&G.maleFound?0.75:0.5;u.volume=1;window.speechSynthesis.speak(u)}
-    if(calm){gQ.textContent=t;return}
-    gQ.textContent='';gEl.classList.add('speaking');var k=0;
-    G.timer=setInterval(function(){if(k<t.length){gQ.textContent+=t.charAt(k++)}else{clearInterval(G.timer);G.timer=null;setTimeout(function(){if(!G.timer)gEl.classList.remove('speaking')},500)}},22);
-  }
-  function gFirst(n){return (n||'').trim().split(/\s+/)[0]||''}
+  function gSay(t){G.last=t;FG.say(t)}
+  function gQPart(q){return {id:FG.idByText(q.text),text:q.text}}
+  function gFirst(n){var w=(n||'').replace(/\./g,' ').trim().split(/\s+/).filter(Boolean);var real=w.filter(function(x){return x.length>1});return real[0]||w[0]||''}
   function gWho(){return G.callMe||gFirst(G.name)}
   function gPanel(opts){
     gDone.hidden=true;gAns.hidden=false;gStep.textContent=opts.step||'';
-    gText.value='';gText.placeholder=opts.ph||'Type your answer here';gText.hidden=!!opts.roles;gRoles.hidden=!opts.roles;
+    gText.rows=opts.rows||3;gText.value='';gText.placeholder=opts.ph||'Type your answer here';gText.hidden=!!opts.roles;gRoles.hidden=!opts.roles;
     gNw.hidden=!opts.nw;gSkip.hidden=!opts.skip;gNext.hidden=!!opts.roles;gNext.textContent=opts.next||'Next';
     if(!opts.roles&&!calm)setTimeout(function(){try{gText.focus({preventScroll:true})}catch(e){}},50);
   }
   function gAskName(){
-    G.phase='name';G.hist=[];G.cur=null;gInt.value='';
-    gPanel({step:'Step 1',ph:'Your full name',skip:false,next:'Next'});
-    gSay('Hi, I am the FSDS Career Genie. Let us start with your name. What is your full name?');
+    G.phase='name';G.hist=[];G.cur=null;gInt.value='';gDone.hidden=true;
+    gPanel({step:'Step 1',ph:'Your full name',skip:false,next:'Next',rows:1});
+    gSay(FG.L('G01','Namaste, and a very warm welcome to FSDS careers. May I have the pleasure of knowing your good name?'));
   }
   function gAskCall(){
     G.phase='call';
-    gPanel({step:'Step 2',ph:'For example: '+gFirst(G.name),skip:true,next:'Next'});
-    gSay('Nice to meet you, '+gFirst(G.name)+'! How may I call you?');
+    gPanel({step:'Step 2',ph:'For example: '+gFirst(G.name),skip:true,next:'Next',rows:1});
+    gSay(FG.L('G02','A pleasure, indeed. By what name would you like me to address you? I shall use it through our conversation.'));
   }
   function gAskRole(){
     if(sel.value){gStartInterview();return}
@@ -882,29 +960,34 @@
     gPanel({step:'Step 3',roles:true});
     var titles=ROLES.map(function(r){return r.title});
     gRoles.innerHTML=titles.map(function(t){return '<button type="button" data-r="'+esc(t)+'">'+esc(t)+'</button>'}).join('')+'<button type="button" data-r="">General profile</button>';
-    gSay('Thanks, '+gWho()+'. Which role are you applying for? Tap one below.');
+    gSay(FG.L('G03','Splendid. Which opening would you care to be considered for? Kindly choose one below.'));
   }
   function gStartInterview(){
     G.phase='interview';G.hist=[];G.cur=null;
-    gSay('Great, '+gWho()+'. I will ask you a few short questions'+(sel.value?' about the '+sel.value+' role':'')+'. It takes about two minutes.');
+    gSay(FG.L('G04','An excellent choice. I shall put a few brief questions to you. It takes barely two minutes, and you are free to set any of them aside.'));
     setTimeout(gNextQ,calm?0:1500);
+  }
+  function gLead(q){
+    if(q.kind==='followup')return FG.L('G09','I would be grateful if you could paint that picture a little more fully.');
+    var by={background:['G05','Very well, let us begin.'],technical:['G06','Thank you. Now, to the craft of this role.'],project:['G07','Wonderful. Kindly tell me of work you have truly accomplished.'],availability:['G08','We are nearly there. One last question.']}[q.id];
+    return by?FG.L(by[0],by[1]):null;
   }
   function gNextQ(){
     var tok=++G.tok;
     fetch(API+'/api/careers/interview/next',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({role:sel.value,history:G.hist,names:[G.name,G.callMe]})})
     .then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){
       if(tok!==G.tok||G.phase!=='interview')return;
-      if(!j||!j.enabled){gEl.hidden=true;return}
+      if(!j||!j.enabled){return}
       if(j.done||!j.question){gFinish();return}
       G.cur=j.question;
       var n=G.hist.length+1;
       gPanel({step:'Question '+n,ph:'Type your answer. A few clear sentences are enough.',nw:j.question.kind==='core'&&(j.question.id==='technical'||j.question.id==='project'),skip:true,next:'Send'});
-      gSay(j.question.text);
-    }).catch(function(){if(tok===G.tok){gAns.hidden=true;gSay('I could not reach the server just now. You can still send your application.');G.phase='done'}});
+      gSay([gLead(j.question),gQPart(j.question)].filter(Boolean));
+    }).catch(function(){if(tok===G.tok){gAns.hidden=true;gSay(FG.L('G11','My apologies, the server did not respond just now. You may still send your application.'));G.phase='done'}});
   }
   function gFinish(){
     G.phase='done';gAns.hidden=true;gDone.hidden=false;
-    gSay('Thank you, '+gWho()+'. That helps us read your profile properly. Please finish the form and press Submit.');
+    gSay(FG.L('G10','My sincere thanks. That helps us understand your profile well. Kindly complete the form, attach your resume and press Submit.'));
   }
   function gAnswer(skipped){
     var v=gText.value.trim();
@@ -922,43 +1005,49 @@
     gHid.value='';
     gInt.value=G.hist.length?JSON.stringify({callMe:G.callMe,role:sel.value,transcript:G.hist.filter(function(x){return x.a||x.skipped})}):'';
   }
-  function gReset(){G.name='';G.callMe='';G.hist=[];G.cur=null;gInt.value='';if(G.enabled){gEl.hidden=false;gAskName()}}
-  function gTap(){if(G.last)gSay(G.last)}
-  /* After the first tap on the Genie panel the browser allows speech, so the Genie starts talking aloud. The speaker button mutes it. */
-  var gVoiceBtn=document.getElementById('g-voice');
-  gEl.addEventListener('pointerdown',function once(e){gEl.removeEventListener('pointerdown',once);if(window.speechSynthesis&&!e.target.closest('#g-voice')){G.voice=true;gVoiceBtn.classList.add('on');if(G.last)gSay(G.last)}});
+  function gReset(){G.name='';G.callMe='';G.hist=[];G.cur=null;gInt.value='';if(G.enabled)gAskName()}
   gNext.addEventListener('click',function(){gAnswer(false)});
   gSkip.addEventListener('click',function(){if(G.phase==='interview')gAnswer('skip');else gAnswer(false)});
   gNw.addEventListener('click',function(){gAnswer('nw')});
   gText.addEventListener('keydown',function(e){if(e.key==='Enter'&&!e.shiftKey&&(G.phase==='name'||G.phase==='call')){e.preventDefault();gAnswer(false)}});
-  gRoles.addEventListener('click',function(e){var b=e.target.closest('button[data-r]');if(!b)return;sel.value=b.getAttribute('data-r');gStartInterview()});
-  document.getElementById('g-redo').addEventListener('click',function(){G.hist=[];gInt.value='';gStartInterview()});
-  document.getElementById('g-avbtn').addEventListener('click',gTap);
-  document.getElementById('g-bubble').addEventListener('click',gTap);
-  document.getElementById('g-bubble').addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();gTap()}});
-  document.getElementById('g-voice').addEventListener('click',function(e){
-    e.stopPropagation();G.voice=!G.voice;this.classList.toggle('on',G.voice);
-    if(!G.voice&&window.speechSynthesis)window.speechSynthesis.cancel();
-    gSay(G.voice?'Voice is on. I will read my messages aloud.':'Voice is off. I will keep chatting quietly.');
-  });
+  gRoles.addEventListener('click',function(e){var b=e.target.closest('button[data-r]');if(!b||G.profile)return;sel.value=b.getAttribute('data-r');gStartInterview()});
+  document.getElementById('g-redo').addEventListener('click',function(){if(G.profile)return;G.hist=[];gInt.value='';gStartInterview()});
   /* A different role after the chat started means a fresh set of questions */
   sel.addEventListener('change',function(){if((G.phase==='interview'||G.phase==='done')&&G.enabled){G.hist=[];gInt.value='';gStartInterview()}});
-  function gReact(t){if(!gEl.hidden&&G.phase==='done'&&!G.timer)gSay(t)}
-  form.email.addEventListener('blur',function(){if(/@/.test(this.value))gReact('Great. We will keep this email handy for updates.')});
-  form.phone.addEventListener('blur',function(){if(this.value.trim().length>=7)gReact('Contact number noted. That makes a quick intro call easy.')});
-  form.resume.addEventListener('change',function(){var f=this.files[0];if(f)gReact('Got "'+f.name+'". Looking good.')});
+  function gReact(t){if(G.phase==='done'&&!FG.busy())gSay(t)}
+  form.email.addEventListener('blur',function(){if(/@/.test(this.value))gReact(FG.L('G12','Wonderful. We shall keep this address close for any updates.'))});
+  form.phone.addEventListener('blur',function(){if(this.value.trim().length>=7)gReact(FG.L('G13','Your contact number is noted. It will make a courteous introductory call easy.'))});
+  form.resume.addEventListener('change',function(){var f=this.files[0];if(f)gReact(FG.L('G14','Thank you. We have received your resume.'))});
   /* Ask the server whether the chat is switched on, then start */
   function gLoad(){
     if(G.phase!=='off'||!window.fetch)return;
-    fetch(API+'/api/careers/interview/next',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({role:'',history:[]})})
+    /* GENIE_FLOW on the server picks the profile flow or the earlier interview */
+    fetch(API+'/api/genie/config').then(function(r){return r.ok?r.json():null}).catch(function(){return null})
+    .then(function(c){
+      if(c&&c.flow==='profile'&&window.FSDSProfile&&!G.profile)G.profile=window.FSDSProfile({form:form,FG:FG,API:API,config:c});
+      return fetch(API+'/api/careers/interview/next',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({role:'',history:[]})});
+    })
     .then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){
-      if(!j||!j.enabled)return;
-      G.enabled=true;gEl.hidden=false;gAskName();
-    }).catch(function(){});
+      if(!j||!j.enabled){FG.setMode('tips');return}
+      G.enabled=true;FG.startInterview=G.profile?G.profile.start:gAskName;FG.setMode('interview');
+    }).catch(function(){FG.setMode('tips')});
   }
   gLoad();
 
-  function say(t,c){box.className='form-msg '+c;box.textContent=t}
+  function say(t,c){box.className='form-msg '+c;box.textContent=t;var o=document.getElementById('f-score');if(o)o.hidden=true}
+  /* Shown only when the match is 50% or more. The server decides, so nothing is shown below that. */
+  function showScore(sc,who){
+    var o=document.getElementById('f-score');
+    if(!o){o=document.createElement('div');o.id='f-score';o.className='scorecard';box.parentNode.insertBefore(o,box.nextSibling)}
+    if(!sc){o.hidden=true;o.innerHTML='';return}
+    var chips=function(a,c){return a.map(function(x){return '<span class="sc-chip '+c+'">'+esc(x)+'</span>'}).join('')};
+    o.innerHTML='<div class="sc-ring" style="--p:'+sc.score+'"><b>'+sc.score+'%</b></div><div class="sc-body"><h4>'+esc(who)+', your profile match</h4>'
+      +'<p>This is a quick check of your resume against the role. A recruiter reads every application.</p>'
+      +(sc.matched.length?'<div class="sc-row"><span>Found in your resume</span>'+chips(sc.matched,'ok')+'</div>':'')
+      +(sc.missing.length?'<div class="sc-row"><span>Not found in your resume</span>'+chips(sc.missing,'no')+'</div>':'')
+      +(sc.yearsAsked&&sc.yearsStated!=null?'<div class="sc-row"><span>Experience</span>'+esc(sc.yearsStated)+' years given, role asks for '+esc(sc.yearsAsked)+'</div>':'')+'</div>';
+    o.hidden=false;
+  }
   form.addEventListener('submit',function(e){
     e.preventDefault();
     var n=form.name.value.trim(),m=form.email.value.trim();
@@ -966,9 +1055,18 @@
     if(!document.getElementById('f-ok').checked){say('Please tick the box so we can store your details.','err');return}
     var f=form.resume.files[0];if(f&&f.size>5*1024*1024){say('That file is over 5 MB. Please attach a smaller one.','err');return}
     gCollect();btn.disabled=true;say('Sending...','ok');
-    fetch(API+'/api/apply',{method:'POST',body:new FormData(form)}).then(function(r){if(!r.ok)throw 0;return r.json().catch(function(){return{}})})
-    .then(function(){say('Thank you, '+n.split(' ')[0]+'. We have your details and will be in touch if there is a fit.','ok');form.reset();gReset()})
-    .catch(function(){say('We could not send that just now. Please email your resume to contact@fsdss.com.','err')})
+    var body=new FormData(form);if(G.profile)G.profile.sending(body);
+    fetch(API+'/api/apply',{method:'POST',body:body}).then(function(r){if(!r.ok)throw 0;return r.json().catch(function(){return{}})})
+    .then(function(j){
+      var who=(G.profile?G.profile.who():gWho())||(function(){var w=n.replace(/\./g,' ').split(/\s+/).filter(function(x){return x.length>1});return w[0]||n})();
+      say('Thank you, '+who+(j&&j.limit?'. Our team already has your resume.':'. We have your details and will be in touch if there is a fit.'),'ok');
+      var sc=j&&j.score;showScore(sc,who);
+      form.reset();
+      if(G.profile)G.profile.submitted(j||{});
+      else if(sc&&G.enabled){G.phase='done';gAns.hidden=true;gDone.hidden=true;G.hist=[];G.name='';G.callMe='';gInt.value='';gSay(FG.L('G15','My heartfelt thanks. Your application is with us, and we shall be in touch should there be a fit.'))}
+      else gReset();
+    })
+    .catch(function(){say('We could not send that just now. Please email your resume to contact@fsdss.com.','err');if(G.profile)G.profile.failed()})
     .then(function(){btn.disabled=false});
   });
 
@@ -1057,6 +1155,525 @@
 </script>
 <script>
 (function(){var f=document.querySelector('.foot-shield'),h=document.querySelector('.c-hero .ab-shield');if(f&&h)f.src=h.src})();
+</script>
+<script>
+/* FSDS Genie in the apply form */
+
+(() => {
+  'use strict';
+
+  /* ---------- things you will probably want to edit ---------- */
+  const GREETING = 'Namaste, and welcome. I shall be delighted to guide you through your application, one step at a time.';
+  const EMERGE_SECONDS = 2.6; // genie rises out of the lamp, pulling its smoke tail with it
+  const FORWARD_SECONDS = 11; // glide from the lamp side to the far right
+  const BACK_SECONDS = 6.5;   // float back towards the lamp (the tail shrinks again)
+  const HOLD_SECONDS = 0.7;   // short rest at each end
+  const CHARS_PER_SEC = 30;  // talking speed
+  const PAUSE_BETWEEN = 1.2; // seconds of closed smile between lines
+  /* ------------------------------------------------------------ */
+
+  const $ = id => document.getElementById(id);
+  const stage = $('gn-stage'), scene = $('gn-scene'), genie = $('gn-genie'), bubble = { classList: { add() {}, remove() {} } };
+  const lamp = $('gn-lamp'), lampShadow = $('gn-lampShadow'), tailCv = $('gn-tail'), tctx = tailCv.getContext('2d');
+  const spokenEl = document.getElementById('gdText'), bars = document.getElementById('gdBars');
+  const fx = $('gn-fx'), ctx = fx.getContext('2d');
+  const btnVoice = $('gn-btnVoice');
+  const FG = window.FSDSGenie = window.FSDSGenie || { mode: null, ready: false, started: false };
+
+  /* ================= MOUTH =================
+     Everything below is in the 1349 x 1166 space of the artwork. */
+  const MOUTH_TOP = [[526,243],[537,251],[552,260],[572,266],[592,269],[612,269],[632,266],[646,261],[657,257]];
+  const CX = 592, MAX_DEPTH = 52, TEETH_H = 13, N = 48;
+
+  function catmull(pts, perSeg) {
+    const out = [];
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p0 = pts[Math.max(i - 1, 0)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(i + 2, pts.length - 1)];
+      for (let k = 0; k < perSeg; k++) {
+        const t = k / perSeg, t2 = t * t, t3 = t2 * t;
+        out.push([0, 1].map(d => 0.5 * ((2 * p1[d]) + (-p0[d] + p2[d]) * t +
+          (2 * p0[d] - 5 * p1[d] + 4 * p2[d] - p3[d]) * t2 + (-p0[d] + 3 * p1[d] - 3 * p2[d] + p3[d]) * t3)));
+      }
+    }
+    out.push(pts[pts.length - 1]);
+    return out;
+  }
+  const TOP = catmull(MOUTH_TOP, 6);           // dense curve along the upper lip
+  const M = TOP.length;
+
+  const path = pts => pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('');
+  const el = {
+    clip: $('gn-clipPath'), cav: $('gn-cav'), tth: $('gn-tth'), tng: $('gn-tng'),
+    outline: $('gn-outline'), lipHi: $('gn-lipHi')
+  };
+
+  function drawMouth(open, wide) {
+    const top = TOP.map(p => [CX + (p[0] - CX) * wide, p[1]]);
+    const prof = i => Math.pow(Math.sin(Math.PI * i / (M - 1)), 0.85);
+    const low = top.map((p, i) => [p[0], p[1] + open * MAX_DEPTH * prof(i)]);
+    const closed = open < 0.04;
+
+    // closed smile line
+    const topD = path(top);
+    if (closed) {
+      el.cav.setAttribute('d', '');
+      el.clip.setAttribute('d', '');
+      el.tth.setAttribute('d', '');
+      el.tng.setAttribute('rx', 0); el.tng.setAttribute('ry', 0);
+      el.outline.setAttribute('d', topD);
+      el.outline.setAttribute('stroke-width', 3.2);
+      el.lipHi.setAttribute('d', path(top.map(p => [p[0], p[1] + 4])));
+      el.lipHi.setAttribute('opacity', .45);
+      return;
+    }
+
+    const shape = path(top) + path(low.slice().reverse()).replace('M', 'L') + 'Z';
+    el.cav.setAttribute('d', shape);
+    el.clip.setAttribute('d', shape);
+
+    // upper teeth
+    const th = Math.min(1, open * 3.2) * TEETH_H;
+    const tb = top.map((p, i) => [p[0], Math.min(p[1] + th * Math.pow(Math.sin(Math.PI * i / (M - 1)), 0.6), low[i][1] - 1)]);
+    el.tth.setAttribute('d', path(top) + path(tb.slice().reverse()).replace('M', 'L') + 'Z');
+
+    // tongue
+    const mid = Math.floor(M * 0.52);
+    const depth = open * MAX_DEPTH;
+    const ry = Math.max(1, depth * 0.34);
+    el.tng.setAttribute('cx', (CX + (-2) * wide).toFixed(1));
+    el.tng.setAttribute('cy', (low[mid][1] - ry * 0.45).toFixed(1));
+    el.tng.setAttribute('rx', (31 * wide).toFixed(1));
+    el.tng.setAttribute('ry', ry.toFixed(1));
+
+    el.outline.setAttribute('d', shape);
+    el.outline.setAttribute('stroke-width', 2.6);
+    el.lipHi.setAttribute('d', path(low.map(p => [p[0], p[1] + 4.5])));
+    el.lipHi.setAttribute('opacity', .55);
+  }
+
+  /* simple letter -> mouth shape table: [openness, width] */
+  const VIS = {
+    a: [0.95, 1.00], e: [0.55, 1.12], i: [0.38, 1.16], o: [0.88, 0.70], u: [0.60, 0.62],
+    m: [0.00, 1.00], b: [0.00, 1.00], p: [0.00, 1.00],
+    f: [0.16, 1.06], v: [0.16, 1.06], w: [0.50, 0.66], q: [0.50, 0.66],
+    l: [0.36, 1.02], t: [0.30, 1.04], d: [0.30, 1.04], n: [0.28, 1.04],
+    s: [0.18, 1.12], z: [0.18, 1.12], c: [0.22, 1.08], x: [0.22, 1.08],
+    r: [0.38, 0.86], y: [0.34, 1.10], h: [0.45, 1.00], g: [0.36, 0.96], k: [0.34, 0.98], j: [0.30, 1.04]
+  };
+  function visemeFor(ch) {
+    ch = ch.toLowerCase();
+    if (VIS[ch]) return VIS[ch];
+    if (ch === ' ') return [0.10, 1.00];
+    if (/[.,!?;:]/.test(ch)) return [0.0, 1.02];
+    return [0.28, 1.0];
+  }
+
+  /* ================= EYES (blink) ================= */
+  const EYE_L = [[548,190],[550,175],[556,160],[566,149],[578,145],[588,148],[593,158],[593,172],[588,188],[578,195],[565,197],[552,194]];
+  const EYE_R = [[612,200],[614,185],[622,170],[634,160],[648,156],[662,158],[672,168],[675,185],[672,203],[662,214],[646,218],[630,215],[618,208]];
+  function closedCatmull(pts, per) {
+    const n = pts.length, out = [];
+    for (let i = 0; i < n; i++) {
+      const p0 = pts[(i - 1 + n) % n], p1 = pts[i], p2 = pts[(i + 1) % n], p3 = pts[(i + 2) % n];
+      for (let k = 0; k < per; k++) {
+        const t = k / per, t2 = t * t, t3 = t2 * t;
+        out.push([0, 1].map(d => 0.5 * ((2 * p1[d]) + (-p0[d] + p2[d]) * t +
+          (2 * p0[d] - 5 * p1[d] + 4 * p2[d] - p3[d]) * t2 + (-p0[d] + 3 * p1[d] - 3 * p2[d] + p3[d]) * t3)));
+      }
+    }
+    return out;
+  }
+  const grow = (pts, cx, cy, k) => pts.map(p => [cx + (p[0] - cx) * k, cy + (p[1] - cy) * k]);
+  $('gn-eyeL').setAttribute('d', path(closedCatmull(grow(EYE_L, 570, 171, 1.09), 5)) + 'Z');
+  $('gn-eyeR').setAttribute('d', path(closedCatmull(grow(EYE_R, 644, 187, 1.08), 5)) + 'Z');
+  const eyes = [
+    { lid: $('gn-lidL'), lash: $('gn-lashL'), top: 138, bottom: 200, x0: 547, x1: 594 },
+    { lid: $('gn-lidR'), lash: $('gn-lashR'), top: 148, bottom: 221, x0: 611, x1: 676 }
+  ];
+  function setBlink(c) {           // c: 0 open ... 1 closed
+    for (const e of eyes) {
+      const full = e.bottom - e.top;
+      e.lid.setAttribute('height', (full * Math.min(1, c * 1.2)).toFixed(1));
+      if (c < 0.03) { e.lash.setAttribute('opacity', 0); continue; }
+      const y = e.top + full * 0.62 * c, sag = 6 * c;       // lash line settles near the middle of the eye
+      e.lash.setAttribute('d', `M${e.x0 + 3} ${y - 3} Q${(e.x0 + e.x1) / 2} ${y + sag} ${e.x1 - 3} ${y - 3}`);
+      e.lash.setAttribute('opacity', 1);
+    }
+  }
+  let blinkIn = 2.2, blinkT = -1;
+
+  /* ================= SPEECH STATE ================= */
+  let lineIdx = -1, line = '', charPos = 0, pauseLeft = 0.6, talking = false;
+  let voiceOn = false, utterDone = true;
+  let mOpen = 0, mWide = 1, tOpen = 0, tWide = 1, lastChar = -1;
+
+  let pending = null, audioEl = null, audioMode = 'none';
+  function stopAudio() { if (audioEl) { const a = audioEl; audioEl = null; audioMode = 'none'; try { a.pause(); a.removeAttribute('src'); a.load(); } catch (e) {} } }
+  let seq = null;
+  function playPart(i) {
+    const part = seq.parts[i], my = seq;
+    if (!part) { audioMode = 'none'; utterDone = true; return; }
+    audioMode = 'loading';
+    const a = new Audio(part.src || '/genie-audio/' + encodeURIComponent(part.id) + '.mp3');
+    audioEl = a; seq.i = i;
+    const fail = () => { if (audioEl === a && seq === my) { audioMode = 'none'; utterDone = true; } };
+    a.onplaying = () => { if (audioEl === a) audioMode = 'playing'; };
+    a.onended = () => { if (audioEl !== a || seq !== my) return; if (i + 1 < my.parts.length) playPart(i + 1); else { audioMode = 'none'; utterDone = true; } };
+    a.onerror = fail;
+    a.play().catch(fail);
+  }
+  function startLine() {
+    const p = pending; pending = null;
+    line = p.text; seq = { parts: p.parts, offs: p.offs, i: 0 };
+    charPos = 0; lastChar = -1; talking = true;
+    spokenEl.textContent = ''; spokenEl.classList.add('typing'); bars.classList.add('on');
+    // recorded voice: play the clip of each part in turn. A part with no recording is spoken only if the server can
+    // generate it in the same voice; otherwise the line is shown as text. No browser or system voice is ever used.
+    if (voiceOn && !still && FG.staticAudio && p.parts.every(x => x.id)) { utterDone = false; playPart(0); }
+    else if (voiceOn && !still && FG.liveVoice) liveLine(p);
+    else utterDone = true;
+  }
+  function liveLine(p) {
+    const my = seq, textOnly = () => { if (seq === my) { audioMode = 'none'; utterDone = true; } };
+    utterDone = false; audioMode = 'loading';
+    Promise.all(p.parts.map(x => (x.id && FG.staticAudio) ? x : FG.liveVoice(x.text).then(src => src ? { id: null, text: x.text, src } : null)))
+      .then(parts => { if (seq !== my) return; if (!voiceOn || parts.some(x => !x)) return textOnly(); my.parts = parts; playPart(0); })
+      .catch(textOnly);
+  }
+  function endLine() {
+    talking = false; tOpen = 0; tWide = 1;
+    spokenEl.classList.remove('typing'); setTimeout(() => { if (!talking) bars.classList.remove('on'); }, 400);
+  }
+  function say(arg) {
+    // arg: a string, a {id, text} part, or a list of parts. Parts with an id have a recording in /genie-audio.
+    const parts = (Array.isArray(arg) ? arg : [arg]).filter(Boolean).map(x => typeof x === 'string' ? { id: null, text: x } : x);
+    if (!parts.length) return;
+    const offs = []; let o = 0; parts.forEach(x => { offs.push(o); o += x.text.length + 1; });
+    const t = parts.map(x => x.text).join(' ');
+    if (still) { spokenEl.textContent = t; return; }
+    pending = { text: t, parts, offs };   // a line that arrives while another is playing waits its turn; the latest waiting line wins
+  }
+
+  /* ================= SPARKLES ================= */
+  const sparks = [];
+  function star(x, y, r, rot) {
+    ctx.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const a = rot + i * Math.PI / 4, rr = i % 2 ? r * 0.28 : r;
+      ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+    }
+    ctx.closePath(); ctx.fill();
+  }
+  function spawn(x, y, vx, vy, big) {
+    sparks.push({
+      x, y, vx, vy, life: 0, max: 0.8 + Math.random() * 0.9, r: (big ? 4 : 3) + Math.random() * 5,
+      rot: Math.random() * 3, spin: (Math.random() - .5) * 4,
+      col: Math.random() < .65 ? '255,205,70' : '150,215,255'
+    });
+  }
+
+  /* ================= LAYOUT =================
+     lamp on the left (spout faces right); the scene box is placed so the genie's smoke-tail anchor
+     (A) sits up and to the right of the spout when he is at rest. */
+  const A_FRAC = [0.5486, 0.746];              // where the smoke tail joins the body, in the artwork
+  const LAMP_SPOUT = [0.985, 0.40];            // spout opening inside lamp.png
+  let W = 0, H = 0, Sw = 0, Sh = 0, SPOUT = [0, 0], REST = [0, 0], XMAX = 0, L_REST = 1;
+
+  function resizeCanvas(cv, cx) {
+    const r = devicePixelRatio || 1;
+    cv.width = stage.clientWidth * r; cv.height = stage.clientHeight * r;
+    cx.setTransform(r, 0, 0, r, 0, 0);
+  }
+  function layout() {
+    W = stage.clientWidth; H = stage.clientHeight;
+    Sw = scene.offsetWidth; Sh = scene.offsetHeight;
+    const left = W - Sw - 0.01 * W, top = Math.max(6, (H - Sh) / 2 + 0.05 * H);
+    scene.style.left = left.toFixed(1) + 'px'; scene.style.top = top.toFixed(1) + 'px';
+    const LB = [877, 937, 1236, 1131];                       // the lamp's box inside the artwork
+    const k = Sw / 1349, lw = (LB[2] - LB[0]) * k, lh = (LB[3] - LB[1]) * k;
+    const lx = left + LB[0] * k, ly = top + LB[1] * k;
+    lamp.style.width = lw + 'px'; lamp.style.left = lx + 'px'; lamp.style.top = ly + 'px';
+    lampShadow.style.width = lw * 0.9 + 'px'; lampShadow.style.height = lh * 0.16 + 'px';
+    lampShadow.style.left = (lx + lw * 0.08) + 'px'; lampShadow.style.top = (ly + lh * 0.94) + 'px';
+    SPOUT = [lx + lw * 0.015, ly + lh * 0.40];
+    REST = [left + 740 * k, top + 870 * k];
+    XMAX = Math.max(0, left + 0.08 * Sw - 28);                            // how far he can float to the left and stay fully on screen
+    resizeCanvas(fx, ctx); resizeCanvas(tailCv, tctx);
+  }
+  addEventListener('resize', layout);
+
+  /* ================= ELASTIC SMOKE TAIL ================= */
+  // soft smoke sprites, drawn once and re-used
+  function sprite(stops) {
+    const c = document.createElement('canvas'); c.width = c.height = 128;
+    const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+    stops.forEach(([o, col]) => g.addColorStop(o, col));
+    x.fillStyle = g; x.fillRect(0, 0, 128, 128); return c;
+  }
+  const PUFF_PALE = sprite([[0, 'rgba(200,230,255,.55)'], [.5, 'rgba(130,195,255,.30)'], [1, 'rgba(120,190,255,0)']]);
+  const PUFF_MID  = sprite([[0, 'rgba(90,170,250,.62)'],  [.55, 'rgba(60,140,240,.28)'], [1, 'rgba(60,140,240,0)']]);
+  const PUFF_DEEP = sprite([[0, 'rgba(30,95,220,.60)'],   [.6, 'rgba(40,110,230,.24)'],  [1, 'rgba(40,110,230,0)']]);
+  const smooth = u => u * u * (3 - 2 * u);
+
+  function tailCurve(p0, p1, time, grow) {
+    const dx = p1[0] - p0[0], dy = p1[1] - p0[1], L = Math.hypot(dx, dy);
+    // leaves the spout heading right and slightly up, drops in below the genie
+    const c1 = [p0[0] + 0.93 * L * 0.42, p0[1] - 0.37 * L * 0.42 + L * 0.07];
+    const c2 = [p1[0] - dx * 0.10, p1[1] + L * 0.40 + Math.min(40, L * 0.05)];
+    const N = 60, pts = [];
+    const amp = Math.min(0.05 * Sw, Math.max(5, L * 0.045)) * (0.4 + 0.6 * grow);
+    const wEnd = 0.185 * Sw * Math.max(0.6, Math.pow(L_REST / Math.max(L, 1), 0.3)) * grow;
+    const w0 = 0.026 * Sw * grow;
+    for (let i = 0; i <= N; i++) {
+      const s = i / N, m = 1 - s;
+      const x = m*m*m*p0[0] + 3*m*m*s*c1[0] + 3*m*s*s*c2[0] + s*s*s*p1[0];
+      const y = m*m*m*p0[1] + 3*m*m*s*c1[1] + 3*m*s*s*c2[1] + s*s*s*p1[1];
+      const tx = 3*m*m*(c1[0]-p0[0]) + 6*m*s*(c2[0]-c1[0]) + 3*s*s*(p1[0]-c2[0]);
+      const ty = 3*m*m*(c1[1]-p0[1]) + 6*m*s*(c2[1]-c1[1]) + 3*s*s*(p1[1]-c2[1]);
+      const tl = Math.hypot(tx, ty) || 1, nx = -ty / tl, ny = tx / tl;
+      const wave = amp * Math.sin(2 * Math.PI * 1.25 * s - 2.1 * time) * Math.pow(Math.sin(Math.PI * s), 0.9);
+      pts.push({ x: x + nx * wave, y: y + ny * wave, nx, ny, s, w: w0 + (wEnd - w0) * Math.pow(s, 0.85) });
+    }
+    return { pts, L };
+  }
+  const at = (pts, s) => pts[Math.min(pts.length - 1, Math.max(0, Math.round(s * (pts.length - 1))))];
+
+  function drawTail(p0, p1, time, grow) {
+    tctx.clearRect(0, 0, W, H);
+    if (grow < 0.02) return;
+    const { pts, L } = tailCurve(p0, p1, time, grow);
+    const np = Math.min(150, 46 + Math.round(L / 9));
+    const layers = [[PUFF_PALE, 1.35, 0.9, 0.22], [PUFF_MID, 0.95, 0.7, 0.16], [PUFF_DEEP, 0.62, 0.55, 0.10]];
+    for (const [img, size, drift, jit] of layers) {
+      for (let j = 0; j < np; j++) {
+        const s = (j + 0.5) / np, p = at(pts, s);
+        const off = p.w * jit * Math.sin(j * 1.7 + time * 1.3 + size * 5) * drift;
+        const r = Math.max(4, p.w * size * 0.5 + 5);
+        tctx.drawImage(img, p.x + p.nx * off - r, p.y + p.ny * off - r, r * 2, r * 2);
+      }
+    }
+    // twisting strands: gold, white and pale blue
+    const strands = [['rgba(255,214,90,.85)', 2.4, 0, 8, 'rgba(255,200,60,.8)'], ['rgba(240,250,255,.7)', 2, Math.PI, 5, 'rgba(255,255,255,.6)'],
+                     ['rgba(170,225,255,.55)', 1.8, Math.PI / 2, 0, null]];
+    for (const [col, lw, ph, blur, glow] of strands) {
+      tctx.beginPath();
+      let started = false;
+      for (let i = 0; i < pts.length; i++) {
+        const p = pts[i]; if (p.s > 0.8) break;       // strands fade away inside the genie's own smoke
+        const o = p.w * 0.24 * Math.sin(2 * Math.PI * 2.3 * p.s - 3.1 * time + ph) * Math.min(1, p.s * 6);
+        const x = p.x + p.nx * o, y = p.y + p.ny * o;
+        started ? tctx.lineTo(x, y) : tctx.moveTo(x, y); started = true;
+      }
+      tctx.strokeStyle = col; tctx.lineWidth = lw * (0.6 + 0.4 * grow); tctx.lineCap = 'round';
+      tctx.shadowBlur = blur; tctx.shadowColor = glow || 'transparent';
+      tctx.stroke(); tctx.shadowBlur = 0;
+    }
+    return pts;
+  }
+
+  /* ================= GOLD CONNECTOR =================
+     only a thin golden thread joins the end of the genie's own swirl to the lamp spout.
+     It lengthens and thins as he floats away and gathers up again when he comes home. */
+  const TIP = [849, 987];                       // where the gold thread ends in the artwork
+  const gc = { c1: [0, 0], v1: [0, 0], c2: [0, 0], v2: [0, 0], init: false };
+  function goldTargets(p0, p1) {
+    const dx = p1[0] - p0[0], dy = p1[1] - p0[1];
+    return [[p0[0] + dx / 3, p0[1] + dy / 3], [p0[0] + dx * 2 / 3, p0[1] + dy * 2 / 3]];
+  }
+  function drawGold(p0, p1, time, dt, grow) {
+    tctx.clearRect(0, 0, W, H);
+    if (grow < 0.15) return;
+    const [t1, t2] = goldTargets(p0, p1);
+    if (!gc.init) { gc.c1 = t1.slice(); gc.c2 = t2.slice(); gc.init = true; }
+    const h = Math.min(dt, 0.04) / 3;
+    for (let i = 0; i < 3; i++) for (let d = 0; d < 2; d++) {
+      gc.v1[d] += (28 * (t1[d] - gc.c1[d]) - 5.5 * gc.v1[d]) * h; gc.c1[d] += gc.v1[d] * h;
+      gc.v2[d] += (14 * (t2[d] - gc.c2[d]) - 3.4 * gc.v2[d]) * h; gc.c2[d] += gc.v2[d] * h;
+    }
+    const N = 60, pts = [];
+    for (let i = 0; i <= N; i++) {
+      const s = i / N, m = 1 - s;
+      pts.push([m*m*m*p0[0] + 3*m*m*s*gc.c1[0] + 3*m*s*s*gc.c2[0] + s*s*s*p1[0],
+                m*m*m*p0[1] + 3*m*m*s*gc.c1[1] + 3*m*s*s*gc.c2[1] + s*s*s*p1[1]]);
+    }
+    const L = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]), k = Sw / 1349;
+    const amp = Math.min(0.03 * Sw, 3 + L * 0.06);
+    tctx.lineCap = 'round'; tctx.lineJoin = 'round';
+    for (const st of [{ ph: 0, off: 0, w: 1, a: 1 }, { ph: 2.4, off: 1, w: 0.6, a: 0.7 }]) {
+      const P = pts.map((p, i) => {
+        const a = pts[Math.max(0, i - 1)], b = pts[Math.min(N, i + 1)], tx = b[0] - a[0], ty = b[1] - a[1], tl = Math.hypot(tx, ty) || 1;
+        const s = i / N, env = Math.sin(Math.PI * s), nx = -ty / tl, ny = tx / tl;
+        const o = amp * env * (Math.sin(6.283 * 1.3 * s - 2.4 * time + st.ph) + 0.35 * Math.sin(6.283 * 2.6 * s - 3.6 * time)) + st.off * amp * 0.5 * env * Math.sin(6.283 * 0.9 * s - 1.7 * time + 1);
+        return [p[0] + nx * o, p[1] + ny * o, s];
+      });
+      for (const [lw, al, col] of [[7, 0.16, '255,196,60'], [3.4, 0.4, '255,208,80'], [1.7, 0.95, '255,230,130']]) {
+        for (let i = 1; i <= N; i++) {
+          const a = P[i - 1], b = P[i], e = Math.pow(Math.sin(Math.PI * Math.min(1, Math.max(0.02, b[2]))), 0.5);
+          tctx.strokeStyle = `rgba(${col},${(al * st.a * (0.25 + 0.75 * e) * grow).toFixed(3)})`;
+          tctx.lineWidth = lw * k * 1.9 * st.w * (0.35 + 0.65 * e);
+          tctx.beginPath(); tctx.moveTo(a[0], a[1]); tctx.lineTo(b[0], b[1]); tctx.stroke();
+        }
+      }
+    }
+  }
+
+  /* ================= MAIN LOOP ================= */
+  const easeOut = u => 1 - Math.pow(1 - u, 2);
+  let paused = false, time = 0, last = performance.now(), spawnAcc = 0, trailAcc = 0, wasTalkable = false, tailPts = null;
+  const LOOP = FORWARD_SECONDS + BACK_SECONDS + HOLD_SECONDS * 2;
+
+  let inView = false, still = false;
+  function frame(now) {
+    if (!inView && !talking) { last = now; requestAnimationFrame(frame); return; }
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    if (still && time > EMERGE_SECONDS + 0.3 && !paused) paused = true;
+    let p1 = REST;
+    if (!paused) {
+      time += dt;
+
+      /* --- where the genie is: rises from the spout, then drifts right and back, tail always attached --- */
+      let sc = 1, pos;
+      if (time < EMERGE_SECONDS) {
+        const u = time / EMERGE_SECONDS;
+        sc = 0.03 + 0.97 * Math.pow(u, 1.3) * (2 - Math.pow(u, 1.3));     // grows out of the spout
+        pos = [REST[0], REST[1]];
+      } else {
+        const q = (time - EMERGE_SECONDS) % LOOP;
+        let f = 0;                                                         // 0 = home (as in the picture), 1 = far left
+        if (q < HOLD_SECONDS) f = 0;
+        else if (q < HOLD_SECONDS + BACK_SECONDS) f = smooth((q - HOLD_SECONDS) / BACK_SECONDS);
+        else if (q < HOLD_SECONDS * 2 + BACK_SECONDS) f = 1;
+        else f = 1 - smooth((q - HOLD_SECONDS * 2 - BACK_SECONDS) / FORWARD_SECONDS);
+        pos = [REST[0] - XMAX * f, REST[1] - Math.sin(Math.PI * f) * Sw * 0.03];
+      }
+      const settled = time >= EMERGE_SECONDS;
+      const bob = settled ? Math.sin(time * 2.1) * 12 + Math.sin(time * 0.9) * 5 : 0;
+      const rot = settled ? 2.5 + Math.sin(time * 1.4) * 1.6 : 0;
+      const sx = 1 + Math.sin(time * 2.1 + 1.2) * 0.012, sy = 1 - Math.sin(time * 2.1 + 1.2) * 0.012;
+      const tx = pos[0] - REST[0], ty = pos[1] - REST[1] + bob;
+      genie.style.transform = `translate3d(${tx.toFixed(1)}px,${ty.toFixed(1)}px,0) rotate(${rot.toFixed(2)}deg) scale(${(sx * sc).toFixed(4)},${(sy * sc).toFixed(4)})`;
+      p1 = [REST[0] + tx, REST[1] + ty];          // the anchor never moves under rotate/scale, so this is the tail's end
+      { const kk = Sw / 1349; drawGold(SPOUT, [REST[0] + (TIP[0] - 740) * kk + tx, REST[1] + (TIP[1] - 870) * kk + ty], time, dt, Math.min(1, sc * 1.4)); }
+      tailPts = null;
+
+      /* --- speech --- */
+      const canTalk = time > EMERGE_SECONDS - 0.4;
+      if (canTalk && !wasTalkable && !FG.ready) { FG.ready = true; FG.kick(); }
+      wasTalkable = canTalk;
+      if (canTalk) {
+        if (!talking) {
+          if (pending !== null) startLine();
+        } else {
+          if (audioMode === 'loading') { /* waiting for the voice */ }
+          else if (audioMode === 'playing' && audioEl && audioEl.duration > 0 && seq && seq.parts[seq.i]) charPos = Math.min(line.length, seq.offs[seq.i] + (audioEl.currentTime / audioEl.duration) * seq.parts[seq.i].text.length * 1.02);
+          else if (!voiceOn || utterDone) charPos += CHARS_PER_SEC * dt;
+          else charPos += CHARS_PER_SEC * dt * 0.6;
+          const idx = Math.min(line.length, Math.floor(charPos));
+          if (idx !== lastChar) {
+            lastChar = idx;
+            spokenEl.textContent = line.slice(0, idx);
+            if (idx < line.length) {
+              const [o, w] = visemeFor(line[idx]);
+              const jitter = o > 0.1 ? 0.9 + Math.random() * 0.2 : 1;
+              tOpen = Math.min(1.05, o * jitter); tWide = w;
+            }
+          }
+          if (idx >= line.length && (utterDone || !voiceOn)) endLine();
+        }
+      }
+      const k = Math.min(1, dt * 26);
+      mOpen += (tOpen - mOpen) * k; mWide += (tWide - mWide) * k;
+      if (!talking) { mOpen += (0 - mOpen) * Math.min(1, dt * 14); }
+      drawMouth(Math.max(0, mOpen), mWide);
+
+      /* --- blink --- */
+      blinkIn -= dt;
+      if (blinkT < 0 && blinkIn <= 0) { blinkT = 0; }
+      if (blinkT >= 0) {
+        blinkT += dt / 0.18;
+        setBlink(Math.sin(Math.min(1, blinkT) * Math.PI));
+        if (blinkT >= 1) { blinkT = -1; blinkIn = 2 + Math.random() * 3.5; setBlink(0); }
+      }
+
+      /* --- sparkles: a puff at the spout on the way out, then little stars riding the tail --- */
+      if (time < EMERGE_SECONDS + 0.4) {
+        spawnAcc += dt * 70;
+        while (spawnAcc > 1) {
+          spawnAcc--;
+          const ang = -Math.PI / 2 + (Math.random() - 0.5) * 1.9, sp = 60 + Math.random() * 170;
+          spawn(SPOUT[0] + (Math.random() - .5) * 14, SPOUT[1] + (Math.random() - .5) * 8, Math.cos(ang) * sp, Math.sin(ang) * sp, true);
+        }
+      }
+      if (tailPts) {
+        trailAcc += dt * 22;
+        while (trailAcc > 1) {
+          trailAcc--;
+          const q = at(tailPts, 0.08 + Math.random() * 0.85), o = (Math.random() - 0.5) * q.w * 0.9;
+          spawn(q.x + q.nx * o, q.y + q.ny * o, (Math.random() - .5) * 30, -10 - Math.random() * 30, false);
+        }
+      }
+      for (let i = sparks.length - 1; i >= 0; i--) {
+        const s = sparks[i]; s.life += dt;
+        if (s.life > s.max) { sparks.splice(i, 1); continue; }
+        s.x += s.vx * dt; s.y += s.vy * dt; s.rot += s.spin * dt;
+        if (s.vy < -80) { s.vx *= 0.97; s.vy *= 0.97; }
+      }
+    }
+    ctx.clearRect(0, 0, W, H);
+    for (const s of sparks) {
+      const a = Math.sin(Math.PI * (s.life / s.max));
+      ctx.fillStyle = `rgba(${s.col},${(a * 0.9).toFixed(3)})`;
+      star(s.x, s.y, s.r * (0.6 + a * 0.6), s.rot);
+    }
+    requestAnimationFrame(frame);
+  }
+
+  /* ================= CONTROLS ================= */
+  btnVoice.onclick = () => {
+    voiceOn = !voiceOn;
+    btnVoice.textContent = voiceOn ? 'Voice on' : 'Voice off'; btnVoice.setAttribute('aria-pressed', voiceOn);
+    if (!voiceOn) { stopAudio(); audioMode = 'none'; utterDone = true; }
+    if (voiceOn) say(FG.L('G16', 'Voice is on. I shall now read my words aloud.'));
+  };
+
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(es => {
+      inView = es[0].isIntersecting;
+    }, { threshold: 0.05 }).observe(document.getElementById('gband') || stage);
+  } else inView = true;
+  if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) { still = true; time = EMERGE_SECONDS; FG.ready = true;  }
+  layout();
+  drawMouth(0, 1); setBlink(0);
+  requestAnimationFrame(frame);
+
+  if (window.fetch) fetch('/genie-audio/G01.mp3', { method: 'HEAD' }).then(r => { FG.staticAudio = r.ok; }).catch(() => {});
+  FG.say = say;
+  FG.hush = () => { stopAudio(); seq = null; audioMode = 'none'; utterDone = true; };   // silence the current line, keep its text
+  FG.busy = () => talking || pending !== null;
+  FG.kick = () => {
+    if (!FG.ready || !FG.mode || FG.started) return;
+    FG.started = true;
+    const pills = document.getElementById('gdPills'), note = document.getElementById('gdNote');
+    (FG.linesReady || Promise.resolve()).then(() => {
+      if (FG.mode === 'interview' && FG.startInterview) { pills.hidden = true; note.hidden = false; FG.startInterview(); }
+      else { FG.mode = 'tips'; say(FG.L('G18', GREETING)); }
+    });
+  };
+  if (FG.ready === false && FG.mode) { /* mode arrived first; kick runs when the genie is out */ }
+  const TIPS = { role: 'Pray, read the role description once more, and ensure your resume names the skills you have genuinely practised. Leave out those you have not.',
+    resume: 'Keep it to two pages. Lead with your latest work, and name the tools you used, not merely your titles.',
+    next: 'Every profile is read by our team. Should it suit a role, we shall write to you. If not yet, we keep your details for the next opening.' };
+  const TIPID = { role: 'G19', resume: 'G20', next: 'G21' };
+  document.querySelector('.gd-pills').addEventListener('click', e => { const b = e.target.closest('[data-tip]'); if (b) { const k = b.getAttribute('data-tip'); say(FG.L(TIPID[k], TIPS[k])); } });
+  const on = (id, ev, fn) => { const el = document.getElementById(id); if (el) el.addEventListener(ev, e => { if (FG.mode === 'tips') fn(e); }); };
+  on('f-name', 'blur', e => { const n = e.target.value.trim().split(/\s+/)[0]; if (n) say('A pleasure to meet you, ' + n + '. Shall we put your profile in order?'); });
+  on('f-email', 'blur', e => { if (/@/.test(e.target.value)) say(FG.L('G12', 'Wonderful. We shall keep this address close for any updates.')); });
+  on('f-phone', 'blur', e => { if (e.target.value.trim().length >= 7) say(FG.L('G13', 'Your contact number is noted. It will make a courteous introductory call easy.')); });
+  on('f-exp', 'blur', e => { if (e.target.value.trim()) say(FG.L('G22', 'Noted. In the last box, do mention one project you are proud of.')); });
+  on('f-role', 'change', () => say(FG.L('G23', 'A fine choice. Do ensure your resume shows the skills this role asks for.')));
+  on('f-file', 'change', e => { if (e.target.files[0]) say(FG.L('G14', 'Thank you. We have received your resume.')); });
+  on('f-msg', 'blur', e => { if (e.target.value.trim().length > 20) say(FG.L('G24', 'Thank you. A few personal lines help us remember your profile.')); });
+})();
 </script>
 </body>
 </html>

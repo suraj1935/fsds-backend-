@@ -13,6 +13,16 @@ function createMemoryStore() {
       leads.set(record.id, JSON.stringify(record));
       return record;
     },
+    async replaceLead(record, attachments = [], drop = []) {
+      record.files = attachments.map((a, i) => {
+        const stored = `${record.id}_r${record.attempts}_${i}${a.ext}`;
+        blobs.set(stored, a.buffer);
+        return { name: a.name, stored };
+      });
+      leads.set(record.id, JSON.stringify(record));
+      drop.forEach((f) => blobs.delete(f.stored));
+      return record;
+    },
     async getLead(id) { return leads.has(id) ? JSON.parse(leads.get(id)) : null; },
     async updateLead(id, record) { if (leads.has(id)) leads.set(id, JSON.stringify(record)); },
     async readAttachment(record, file) { return blobs.get(file.stored); },

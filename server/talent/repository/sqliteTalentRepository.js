@@ -1362,6 +1362,12 @@ class SqliteTalentRepository extends ITalentRepository {
     return record;
   }
 
+  updateApplication(id, { roleText, appliedAt, resumeId }, actor = "system") {
+    this.db.prepare("UPDATE applications SET role_text = ?, applied_at = ?, resume_id = ? WHERE id = ?;").run(roleText, appliedAt, resumeId || null, id);
+    // Field names only: no personal values in the audit log.
+    this.createAuditEntry({ entityType: "Application", entityId: id, action: "update", changes: { fields: ["roleText", "appliedAt", "resumeId"] }, actor });
+  }
+
   listApplicationsByCandidateId(candidateId) {
     if (!candidateId) return [];
     const rows = this.db.prepare("SELECT * FROM applications WHERE candidate_id = ? ORDER BY applied_at DESC;").all(candidateId);

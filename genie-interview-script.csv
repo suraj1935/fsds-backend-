@@ -1,0 +1,80 @@
+﻿id,role,kind,text,audio_file
+G01,Genie,conversation,"Namaste, and a very warm welcome to FSDS careers. May I have the pleasure of knowing your good name?",G01.mp3
+G02,Genie,conversation,"A pleasure, indeed. By what name would you like me to address you? I shall use it through our conversation.",G02.mp3
+G03,Genie,conversation,Splendid. Which opening would you care to be considered for? Kindly choose one below.,G03.mp3
+G04,Genie,conversation,"An excellent choice. I shall put a few brief questions to you. It takes barely two minutes, and you are free to set any of them aside.",G04.mp3
+G05,Genie,conversation,"Very well, let us begin.",G05.mp3
+G06,Genie,conversation,"Thank you. Now, to the craft of this role.",G06.mp3
+G07,Genie,conversation,Wonderful. Kindly tell me of work you have truly accomplished.,G07.mp3
+G08,Genie,conversation,We are nearly there. One last question.,G08.mp3
+G09,Genie,conversation,I would be grateful if you could paint that picture a little more fully.,G09.mp3
+G10,Genie,conversation,"My sincere thanks. That helps us understand your profile well. Kindly complete the form, attach your resume and press Submit.",G10.mp3
+G11,Genie,conversation,"My apologies, the server did not respond just now. You may still send your application.",G11.mp3
+G12,Genie,conversation,Wonderful. We shall keep this address close for any updates.,G12.mp3
+G13,Genie,conversation,Your contact number is noted. It will make a courteous introductory call easy.,G13.mp3
+G14,Genie,conversation,Thank you. We have received your resume.,G14.mp3
+G15,Genie,conversation,"My heartfelt thanks. Your application is with us, and we shall be in touch should there be a fit.",G15.mp3
+G16,Genie,conversation,Voice is on. I shall now read my words aloud.,G16.mp3
+G17,Genie,conversation,This is my voice. Shall I continue in it?,G17.mp3
+G18,Genie,conversation,"Namaste, and welcome. I shall be delighted to guide you through your application, one step at a time.",G18.mp3
+G19,Genie,conversation,"Pray, read the role description once more, and ensure your resume names the skills you have genuinely practised. Leave out those you have not.",G19.mp3
+G20,Genie,conversation,"Keep it to two pages. Lead with your latest work, and name the tools you used, not merely your titles.",G20.mp3
+G21,Genie,conversation,"Every profile is read by our team. Should it suit a role, we shall write to you. If not yet, we keep your details for the next opening.",G21.mp3
+G22,Genie,conversation,"Noted. In the last box, do mention one project you are proud of.",G22.mp3
+G23,Genie,conversation,A fine choice. Do ensure your resume shows the skills this role asks for.,G23.mp3
+G24,Genie,conversation,Thank you. A few personal lines help us remember your profile.,G24.mp3
+C01,All roles,core-background,"Could you tell me about your background: your current role, what you mainly do there, and how many years of experience you have that are relevant to this role?",C01.mp3
+C02,All roles,core-project,"Think of one significant project you worked on recently. What was the problem, and what exactly did you personally build, develop or manage?",C02.mp3
+C03,All roles,core-availability,"Last one: what is your notice period and how soon could you join? Do you prefer onsite, hybrid or remote work?",C03.mp3
+SFAR-T,Salesforce Architect,technical,"Describe a Salesforce architecture you designed or implemented. Which clouds, which integrations, and what decisions did you make yourself?",SFAR-T.mp3
+SFAR-P1,Salesforce Architect,follow-up,"Which integration pattern did you choose, and how did you handle API failures and data synchronisation?",SFAR-P1.mp3
+SFAR-P2,Salesforce Architect,follow-up,"What was the approximate data volume, and how did you handle governor limits and performance?",SFAR-P2.mp3
+SFAR-P3,Salesforce Architect,follow-up,"How did you set up security: roles, sharing rules and field-level security?",SFAR-P3.mp3
+SFAR-S1,Salesforce Architect,scenario,"A client's nightly integration with their ERP fails halfway and leaves records out of step. How would you find the cause, and how would you redesign it so that it recovers on its own?",SFAR-S1.mp3
+SFAR-S2,Salesforce Architect,scenario,"A client with three million accounts says list views and reports have become slow. Where would you begin, and what would you change?",SFAR-S2.mp3
+SFAR-S3,Salesforce Architect,scenario,"Two business units must share one Salesforce org, yet neither may see the other's records. How would you design the access model?",SFAR-S3.mp3
+SFAR-S4,Salesforce Architect,scenario,"You lead two junior developers, and one keeps missing review comments. How would you handle it?",SFAR-S4.mp3
+SAIL-T,SailPoint Developer,technical,"Which SailPoint products have you worked with, IdentityIQ or Identity Security Cloud, and describe an implementation or enhancement you contributed to.",SAIL-T.mp3
+SAIL-P1,SailPoint Developer,follow-up,"What was your exact responsibility during application onboarding, and which connectors did you use?",SAIL-P1.mp3
+SAIL-P2,SailPoint Developer,follow-up,"Did you write custom rules or workflows yourself, or modify an existing implementation?",SAIL-P2.mp3
+SAIL-P3,SailPoint Developer,follow-up,"How did you troubleshoot a provisioning or aggregation failure, and what was the scale of the environment?",SAIL-P3.mp3
+SAIL-S1,SailPoint Developer,scenario,"A new HR application must be onboarded within two weeks, and its data arrives as a daily flat file. How would you plan the onboarding?",SAIL-S1.mp3
+SAIL-S2,SailPoint Developer,scenario,An aggregation that once took twenty minutes now runs for hours. How would you investigate?,SAIL-S2.mp3
+SAIL-S3,SailPoint Developer,scenario,"A manager reports that a leaver still has access to a finance system after the last working day. What would you check, and how would you prevent a repeat?",SAIL-S3.mp3
+DATA-T,Data Scientist,technical,Tell me about a machine learning or forecasting project you built with Python and SQL. What was the problem and which models did you try?,DATA-T.mp3
+DATA-P1,Data Scientist,follow-up,"Which algorithms did you compare, which metrics did you use, and how did you decide on the final model?",DATA-P1.mp3
+DATA-P2,Data Scientist,follow-up,"How did you handle class imbalance or seasonality, and how did you check results on unseen data?",DATA-P2.mp3
+DATA-P3,Data Scientist,follow-up,"Did you personally train and tune the model, or mainly prepare data and reports? How was it deployed or monitored?",DATA-P3.mp3
+DATA-S1,Data Scientist,scenario,"A retailer's demand forecast is accurate on average, yet badly wrong in festival weeks. How would you diagnose it and improve it?",DATA-S1.mp3
+DATA-S2,Data Scientist,scenario,"A fraud model flags only one transaction in a thousand, and the business says it misses real cases. How would you handle the imbalance and choose a threshold?",DATA-S2.mp3
+DATA-S3,Data Scientist,scenario,"Your model scored ninety two percent in testing, but after release the business sees no benefit. What could be wrong, and how would you find out?",DATA-S3.mp3
+VLOC-T,Salesforce Vlocity Developer,technical,"Which OmniStudio components have you built: DataRaptors, Integration Procedures, OmniScripts or FlexCards? Describe one you developed yourself.",VLOC-T.mp3
+VLOC-P1,Salesforce Vlocity Developer,follow-up,"What was the business requirement behind it, and did you develop it independently?",VLOC-P1.mp3
+VLOC-P2,Salesforce Vlocity Developer,follow-up,"How did you handle complex conditional logic, and which DataRaptor types did you use?",VLOC-P2.mp3
+VLOC-P3,Salesforce Vlocity Developer,follow-up,"What performance issues did you run into, and how did you fix them?",VLOC-P3.mp3
+VLOC-S1,Salesforce Vlocity Developer,scenario,An OmniScript that calls three services takes too long to load for the customer. How would you find the delay and fix it?,VLOC-S1.mp3
+VLOC-S2,Salesforce Vlocity Developer,scenario,A DataRaptor returns blank fields for some records only. How would you debug it?,VLOC-S2.mp3
+VLOC-S3,Salesforce Vlocity Developer,scenario,"The business wants one guided flow for different customer types, each with different steps. How would you structure it so that it stays easy to maintain?",VLOC-S3.mp3
+VLOC-S4,Salesforce Vlocity Developer,scenario,You are asked to review a junior developer's Integration Procedure before release. What would you look for?,VLOC-S4.mp3
+PARD-T,Lead Salesforce Developer with Pardot,technical,"Which Salesforce clouds have you developed on, and how have you worked with Pardot, also called Account Engagement? Give one example you built.",PARD-T.mp3
+PARD-P1,Lead Salesforce Developer with Pardot,follow-up,"What was the business use case for your Apex or Lightning Web Component work, and how did you handle governor limits?",PARD-P1.mp3
+PARD-P2,Lead Salesforce Developer with Pardot,follow-up,"How did you configure prospect-to-lead synchronisation, automation rules or engagement programs?",PARD-P2.mp3
+PARD-P3,Lead Salesforce Developer with Pardot,follow-up,"What was your role in the overall solution, and did you lead the technical delivery?",PARD-P3.mp3
+PARD-S1,Lead Salesforce Developer with Pardot,scenario,Leads from a Pardot form create duplicates in Salesforce. How would you find the cause and stop it?,PARD-S1.mp3
+PARD-S2,Lead Salesforce Developer with Pardot,scenario,A trigger you wrote fails during bulk loads with a governor limit error. How would you fix it?,PARD-S2.mp3
+PARD-S3,Lead Salesforce Developer with Pardot,scenario,"Sales say they receive leads too early, before the leads are ready. How would you adjust scoring and the handoff?",PARD-S3.mp3
+PARD-S4,Lead Salesforce Developer with Pardot,scenario,"You lead a small team and a release is due on Friday, but testing finds a serious defect on Thursday. What do you do?",PARD-S4.mp3
+MARK-T,Salesforce Marketing Cloud Lead,technical,"Describe an end-to-end customer journey you personally built in Marketing Cloud, using Journey Builder, Automation Studio, AMPscript or Personalization.",MARK-T.mp3
+MARK-P1,Salesforce Marketing Cloud Lead,follow-up,"How did you configure the entry source and the decision splits, and where did you use AMPscript?",MARK-P1.mp3
+MARK-P2,Salesforce Marketing Cloud Lead,follow-up,"What personalization use case did you implement, and what was your part in the architecture?",MARK-P2.mp3
+MARK-P3,Salesforce Marketing Cloud Lead,follow-up,"How did you measure and improve the journey's performance, and did you lead a team?",MARK-P3.mp3
+MARK-S1,Salesforce Marketing Cloud Lead,scenario,"A journey sent a promotional email to customers who had already unsubscribed. How would you investigate, and how would you prevent it?",MARK-S1.mp3
+MARK-S2,Salesforce Marketing Cloud Lead,scenario,A personalised banner shows the wrong content to returning visitors. How would you trace the cause?,MARK-S2.mp3
+MARK-S3,Salesforce Marketing Cloud Lead,scenario,Your daily automation fails at the data extension import step at three in the morning. What would you set up so that the team is told and can recover quickly?,MARK-S3.mp3
+MARK-S4,Salesforce Marketing Cloud Lead,scenario,"You lead the team, and a campaign needs to go live tomorrow, but the audience data looks wrong. What do you decide?",MARK-S4.mp3
+GENE-T,Any other role,technical,What kind of work do you do best? Tell me about the main tools or technologies you use and one thing you built with them.,GENE-T.mp3
+GENE-P1,Any other role,follow-up,"Which specific parts did you personally build or configure, and how did you decide on the approach?",GENE-P1.mp3
+GENE-P2,Any other role,follow-up,"What was the hardest problem you hit, and how did you solve it?",GENE-P2.mp3
+GENE-S1,Any other role,scenario,A deadline moves forward at short notice. What do you do first?,GENE-S1.mp3
+GENE-S2,Any other role,scenario,"A colleague's unfinished work is blocking yours, and they are unavailable. How do you proceed?",GENE-S2.mp3
+GENE-S3,Any other role,scenario,You find a mistake in work that has already been delivered to a client. What do you do?,GENE-S3.mp3

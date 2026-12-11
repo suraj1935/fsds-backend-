@@ -1,0 +1,14 @@
+{
+  "enabled": true,
+  "modes": {
+    "talk": true,
+    "talkRead": true,
+    "typeHear": true
+  },
+  "expQuestion": true,
+  "defaultMode": "typeHear",
+  "voice": {
+    "kind": "chatterbox",
+    "name": ""
+  }
+}

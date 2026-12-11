@@ -5,6 +5,7 @@
 //   saveLead(record, attachments)   attachments = [{ name, ext, buffer }]. Must set record.files = [{ name, stored }]
 //   getLead(id)                     returns the record or null
 //   updateLead(id, record)          replaces the record (used for emailStatus changes)
+//   replaceLead(record, attachments, drop)  a newer application under the same id; `drop` lists old files to delete
 //   readAttachment(record, file)    returns a Buffer for one entry of record.files
 //   listLeadIds()                   ids of all leads (used to retry unsent emails after a restart)
 //   cleanup(retentionDays)          deletes older leads, returns how many were removed

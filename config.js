@@ -50,6 +50,8 @@ const config = {
   // Career Genie questions on the careers form. OFF by default. Uses the LLM_* settings; only the public role details are sent.
   GENIE_QUESTIONS_ENABLED: parseTruthyEnv(env.GENIE_QUESTIONS_ENABLED),
   GENIE_DAILY_LIMIT: Number(env.GENIE_DAILY_LIMIT) || 100,
+  INTERVIEW_AI_ENABLED: parseTruthyEnv(env.INTERVIEW_AI_ENABLED),
+  INTERVIEW_AI_DAILY_LIMIT: Number(env.INTERVIEW_AI_DAILY_LIMIT) || 200,
   // Talent Intelligence Foundation: enables resume intake hook from Jobs leads. Default is false.
   TALENT_INTAKE_ENABLED: parseTruthyEnv(env.TALENT_INTAKE_ENABLED),
   // Talent Text Extraction Pipeline: enables asynchronous text extraction from resumes. Default is false.

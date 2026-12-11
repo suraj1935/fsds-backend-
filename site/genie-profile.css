@@ -1,0 +1,28 @@
+/* NEW elements of the genie profile flow only. No rule here restyles the existing genie card. */
+.gp-modes{display:flex;flex-wrap:wrap;gap:6px;flex:1 0 100%;justify-content:flex-end}
+.gp-modes .gd-voice{margin-left:0}
+.gp-modes .gd-voice[hidden]{display:none}
+.gp-typing{display:flex;gap:4px;padding:6px 0 10px}
+.gp-typing[hidden]{display:none}
+.gp-typing i{width:7px;height:7px;border-radius:50%;background:#8b7bd8;animation:gpDot 1s infinite ease-in-out}
+.gp-typing i:nth-child(2){animation-delay:.15s}
+.gp-typing i:nth-child(3){animation-delay:.3s}
+@keyframes gpDot{0%,80%,100%{opacity:.25}40%{opacity:1}}
+.gp-wait #gdText{display:none}
+.gp-mic{margin:0 0 8px}
+.gp-mic[hidden]{display:none}
+.gp-micbtn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;font:700 13px 'Manrope',sans-serif;color:var(--impact-d);background:var(--impact-soft);border:1.5px solid rgba(91,47,214,.2);border-radius:12px;padding:10px;cursor:pointer}
+.gp-dot{width:10px;height:10px;border-radius:50%;background:currentColor;flex:none}
+.gp-mic[data-state=listening] .gp-micbtn{color:#a12d0a;background:#fff1ee;border-color:#f0b3a3}
+.gp-mic[data-state=listening] .gp-dot{animation:gpDot .9s infinite ease-in-out}
+.gp-mic[data-state=transcribing] .gp-micbtn{opacity:.7;cursor:progress}
+.gp-micnote,.gp-hint{margin:6px 0 0;font-size:12px;color:var(--muted)}
+.gp-hint{font-weight:700;color:var(--impact-d)}
+.gp-hint[hidden]{display:none}
+.gp-opt{font-weight:500;color:var(--muted)}
+@media (prefers-reduced-motion:reduce){.gp-typing i,.gp-dot{animation:none!important}}
+/* a matched role: only an outline, the button keeps its existing style */
+.g-roles button.gp-match{outline:2.5px solid var(--impact-d);outline-offset:1px}
+/* /careers/exp only: the prompt under the opening line */
+.gp-tap{display:inline-block;margin:0 0 8px;font-size:12px;font-weight:700;color:var(--impact-d);background:var(--impact-soft);border-radius:999px;padding:5px 12px}
+.gp-tap[hidden]{display:none}

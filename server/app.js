@@ -9,10 +9,17 @@ const multer = require("multer");
 const { createStore } = require("./storage");
 const { loadContent } = require("./content");
 const openings = require("./openings");
+const applicantScore = require("./scoring/applicantScore");
 const { smtpErrorInfo, smtpHint } = require("./diagnostics");
 const { normalizeKey, adminFailMax, devAuthNote } = require("./keys");
 const { createTalentAdminRouter } = require("./talent/api/talentAdminRouter");
 const { createGenieQuestions, cleanAnswers } = require("./genieQuestions");
+const { createInterview } = require("./interview");
+const { createGenieVoice } = require("./genieVoice");
+const { cleanInterview, buildProfile } = require("./interview/profile");
+const { genieSettings } = require("./genie/settings");
+const { mountGenieRoutes } = require("./genie/routes");
+const applications = require("./genie/applications");
 
 const publicDir = path.join(__dirname, "..", "public");
 const { check } = require(path.join(publicDir, "validate.js"));
@@ -51,7 +58,9 @@ function fileLooksValid(f) {
  * Build the Express app. Everything outside world-facing is injected so it can be tested:
  *   config, mailer ({ send(mailOptions) } or null), validateLead, leadsDir, retryDelaysMs
  */
-function createApp({ config, mailer, validateLead, leadsDir, store: givenStore, content: givenContent, ask = null, retryDelaysMs = [30_000, 120_000, 600_000], talentIntake = null, talentAdmin = null, adminSessions = null, genie: givenGenie = null }) {
+function createApp({ config, mailer, validateLead, leadsDir, store: givenStore, content: givenContent, ask = null, retryDelaysMs = [30_000, 120_000, 600_000], talentIntake = null, talentAdmin = null, adminSessions = null, genie: givenGenie = null, interview: givenInterview = null, genieEnv = process.env, genieProviders = null }) {
+  const genieConfig = genieSettings(genieEnv);
+  const profileFlow = genieConfig.flow === "profile";
   const store = givenStore || createStore({ type: config.STORAGE || "file", dir: leadsDir });
   const content = givenContent || loadContent(path.join(__dirname, "..", "data"));
   const askEnabled = !!(ask && ask.enabled);
@@ -99,6 +108,7 @@ function createApp({ config, mailer, validateLead, leadsDir, store: givenStore, 
         objectSrc: ["'none'"],
         baseUri: ["'self'"],
         formAction: ["'self'"],
+        mediaSrc: ["'self'", "blob:"], // the genie's live voice arrives as a blob
       },
     },
   }));
@@ -127,9 +137,20 @@ function createApp({ config, mailer, validateLead, leadsDir, store: givenStore, 
   for (const f of ["admin-shell.js", "admin-settings.js"]) {
     app.get("/admin/" + f, (req, res) => res.type("application/javascript").set("Cache-Control", "no-store").sendFile(path.join(publicDir, f)));
   }
-  app.get("/careers", (req, res) => res.sendFile(path.join(__dirname, "..", "site", "careers.html")));
-  app.get("/privacy", (req, res) => res.sendFile(path.join(__dirname, "..", "site", "privacy.html")));
-  app.use(express.static(path.join(__dirname, "..", "site"), { index: "index.html", maxAge: "5m" }));
+  app.get("/careers", (req, res) => res.set("Cache-Control", "no-store").sendFile(path.join(__dirname, "..", "site", "careers.html")));
+  // An experiment: the same careers page with a switch on. Not linked anywhere and kept out of search.
+  // /careers itself is not touched. It needs the profile flow and the genie chat.
+  app.get("/careers/exp", (req, res, next) => {
+    if (!profileFlow || !config.GENIE_QUESTIONS_ENABLED) return next();
+    fs.readFile(path.join(__dirname, "..", "site", "careers.html"), "utf8", (err, html) => {
+      if (err) return next(err);
+      res.set({ "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow" }).type("html").send(html
+        .replace("<head>", '<head>\n<meta name="robots" content="noindex, nofollow">')
+        .replace('<script src="/genie-profile.js"></script>', '<script src="/genie-profile.js"></script>\n<script src="/genie-exp.js"></script>'));
+    });
+  });
+  app.get("/privacy",(req, res) => res.sendFile(path.join(__dirname, "..", "site", "privacy.html")));
+  app.use(express.static(path.join(__dirname, "..", "site"), { index: "index.html", maxAge: "5m", setHeaders: (res, f) => { if (/\.(html|css|js)$/i.test(f)) res.set("Cache-Control", "no-cache"); } }));
 
   // A browser form post does not need CORS permission to arrive, so refuse unknown sites here too.
   app.use("/api", (req, res, next) => {
@@ -142,7 +163,7 @@ function createApp({ config, mailer, validateLead, leadsDir, store: givenStore, 
 
   const upload = multer({
     storage: multer.memoryStorage(),
-    limits: { fileSize: 5 * 1024 * 1024, files: 3, fields: 12, fieldSize: 16 * 1024, parts: 20 },
+    limits: { fileSize: 5 * 1024 * 1024, files: 3, fields: 16, fieldSize: 16 * 1024, parts: 20 },
     fileFilter: (req, file, cb) => (ALLOWED_EXT.includes(extOf(file.originalname)) ? cb(null, true) : cb(new Error("File type not allowed"))),
   });
 
@@ -165,7 +186,12 @@ function createApp({ config, mailer, validateLead, leadsDir, store: givenStore, 
           + row(rec.topic === "Jobs" ? "Looking for" : rec.topic === "Projects" ? "Project" : "Needs", esc(rec.query).replace(/\n/g, "<br>"))
           + row("Name", esc(rec.name)) + row("Contact", esc(rec.contact))
           + (rec.email ? row("Email", esc(rec.email)) : "") + (rec.experience ? row("Experience", esc(rec.experience)) : "") + (rec.message ? row("Message", esc(rec.message).replace(/\n/g, "<br>")) : "")
+          + (rec.currentCtc ? row("Current CTC (LPA)", esc(rec.currentCtc)) : "") + (rec.expectedCtc ? row("Expected CTC (LPA)", esc(rec.expectedCtc)) : "")
+          + (rec.genie && rec.genie.callMe ? row("Likes to be called", esc(rec.genie.callMe)) : "") + (rec.genie && rec.genie.roleExperience ? row("Years in this role", esc(rec.genie.roleExperience)) : "")
+          + (rec.resubmittedAt ? row("Resubmitted", "Yes, submission " + esc(rec.attempts) + " from this candidate") : "")
           + (rec.screening && rec.screening.length ? row("Genie questions", rec.screening.map((x) => "<b>" + esc(x.q) + "</b><br>" + esc(x.a).replace(/\n/g, "<br>")).join("<br><br>")) : "")
+          + (rec.score && rec.score.score != null ? row("Resume score", rec.score.score + "% (" + (rec.score.matched || []).length + " of " + ((rec.score.matched || []).length + (rec.score.missing || []).length) + " role skills found" + (rec.score.lowMatch ? ", low match" : "") + ")") : "")
+          + (rec.interviewProfile ? row("Interview chat", (rec.interview.transcript || []).map((x) => "<b>" + esc(x.q) + "</b><br>" + esc(x.a || "(not worked on this)").replace(/\n/g, "<br>")).join("<br><br>")) : "")
           + row("Attachments", rec.files && rec.files.length ? rec.files.map((f) => esc(f.name)).join(", ") : "none")
           + row("Page", esc(rec.page))
           + `</table>`,
@@ -296,6 +322,34 @@ function createApp({ config, mailer, validateLead, leadsDir, store: givenStore, 
     }
   });
 
+  // ---- Genie voice (ElevenLabs): the key stays here, the page only gets audio. Off unless a key and voice ids are set. ----
+  const genieVoice = createGenieVoice(process.env);
+  const voiceLimit = rateLimit({ windowMs: 10 * 60_000, max: 60, message: tooMany, standardHeaders: true, legacyHeaders: false });
+  app.get("/api/careers/voice/config", (req, res) => res.set("Cache-Control", "no-store").json({ ok: true, ...genieVoice.config() }));
+  app.get("/api/careers/voice/speak", voiceLimit, async (req, res) => {
+    try {
+      const r = await genieVoice.speak(String(req.query.voice || ""), String(req.query.text || ""));
+      if (r.status !== 200) return res.status(r.status).end();
+      res.set({ "Content-Type": "audio/mpeg", "Content-Length": String(r.stat.size), "Cache-Control": "public, max-age=86400" });
+      fs.createReadStream(r.file).pipe(res);
+    } catch (e) {
+      console.error("genie voice error:", e.message);
+      res.status(502).end();
+    }
+  });
+
+  // ---- Interview chat: next question from the answers so far (off unless GENIE_QUESTIONS_ENABLED) ----
+  const interview = givenInterview || createInterview({ enabled: !!config.GENIE_QUESTIONS_ENABLED, aiEnabled: !!config.INTERVIEW_AI_ENABLED, dailyLimit: Number(config.INTERVIEW_AI_DAILY_LIMIT) || 200 });
+  const interviewLimit = rateLimit({ windowMs: 10 * 60_000, max: 60, message: tooMany, standardHeaders: true, legacyHeaders: false });
+  app.post("/api/careers/interview/next", interviewLimit, express.json({ limit: "32kb" }), async (req, res) => {
+    try {
+      res.set("Cache-Control", "no-store").json(await interview.next(req.body));
+    } catch (e) {
+      console.error("interview error:", e.message);
+      res.json({ ok: true, enabled: false, done: true, question: null });
+    }
+  });
+
   app.post("/api/submit-lead", hourly, burst, handleLead);
   app.post("/api/lead", hourly, burst, handleLead);
 
@@ -328,13 +382,68 @@ function createApp({ config, mailer, validateLead, leadsDir, store: givenStore, 
           name: nm.value, contact: phone || email, email, phone,
           experience: clip(b.experience, 20).trim(), message: clip(b.message, 1500).trim(),
           screening: cleanAnswers(b.answers),
+          interview: cleanInterview(b.interview),
           files: [], page: clip(b.page || "careers", 300), receivedAt: new Date().toISOString(),
           status: "new", emailStatus: mailer ? "pending" : "not_configured", emailAttempts: 0,
         };
-        await store.saveLead(record, files.map((f) => ({ name: safeName(f.originalname), ext: extOf(f.originalname), buffer: f.buffer })));
-        console.log(JSON.stringify({ evt: "lead_saved", id, topic: "Jobs", source: "careers", files: files.length }));
-        res.json({ ok: true, success: true });
-        deliver(id);
+        if (record.interview) record.interviewProfile = buildProfile(record.interview);
+        // Optional CTC and chat details. Stored with the lead, never given to the scorer.
+        const currentCtc = clip(b.currentCtc, 20).trim(), expectedCtc = clip(b.expectedCtc, 20).trim();
+        if (currentCtc) record.currentCtc = currentCtc;
+        if (expectedCtc) record.expectedCtc = expectedCtc;
+        const genieDetails = applications.cleanGenie(b.genie);
+        if (genieDetails) record.genie = genieDetails;
+        // Local match score. A failure here must never stop the application.
+        let shown = null;
+        let op = null;
+        let resumeText = "";
+        try {
+          op = openings.load().openings.find((o) => o.title === record.query) || null;
+          resumeText = await applicantScore.readText(files[0]);
+          const res0 = applicantScore.scoreApplication({
+            resumeText, opening: op, roleTitle: record.query,
+            experience: record.experience, interview: record.interview,
+          });
+          record.score = res0;
+          shown = applicantScore.applicantView(res0);
+        } catch (e) { console.error("score error:", e && e.message); }
+        const attachments = files.map((f) => ({ name: safeName(f.originalname), ext: extOf(f.originalname), buffer: f.buffer }));
+        const reply = { ok: true, success: true, score: shown, callMe: record.interview ? record.interview.callMe : "" };
+        let replaced = false;
+        if (!profileFlow) {
+          await store.saveLead(record, attachments);
+        } else {
+          // One lead per candidate: a later application updates it, up to the attempt limit.
+          const outcome = await applications.oneAtATime(email, async () => {
+            const token = clip(b.applicationToken, 64);
+            const previous = await applications.findPrevious(store, { token, email });
+            if (previous && (previous.record.attempts || 1) >= genieConfig.maxAttempts) return { limit: true };
+            const fresh = previous && previous.owner ? token : applications.newToken();
+            const dropped = previous ? applications.mergeWithPrevious(record, previous) : [];
+            record.attempts = record.attempts || 1;
+            record.applyTokenHash = applications.sha(fresh);
+            if (previous) await store.replaceLead(record, attachments, dropped);
+            else await store.saveLead(record, attachments);
+            return { token: fresh, replaced: !!previous };
+          });
+          if (outcome.limit) return res.json({ ok: true, success: true, limit: true, score: null });
+          replaced = outcome.replaced;
+          let judged = { opening: op, score: record.score };
+          if (record.query === "General profile") {
+            // The best role decides the ending only. It is not stored or named, and no match card is shown.
+            reply.score = null;
+            try {
+              judged = applications.bestOpening(openings.load().openings, (o) => applicantScore.scoreApplication({
+                resumeText, opening: o, roleTitle: o.title, experience: record.experience, interview: record.interview,
+              })) || { opening: null, score: null };
+            } catch (e) { console.error("score error:", e && e.message); judged = { opening: null, score: null }; }
+          }
+          reply.ending = applications.endingFor(judged.score, judged.opening, genieConfig);
+          reply.token = outcome.token;
+        }
+        console.log(JSON.stringify({ evt: replaced ? "lead_updated" : "lead_saved", id: record.id, topic: "Jobs", source: "careers", files: files.length }));
+        res.json(reply);
+        deliver(record.id);
 
         if (talentIntake) {
           const resumeMulterFile = files[0] || null;
@@ -345,11 +454,11 @@ function createApp({ config, mailer, validateLead, leadsDir, store: givenStore, 
             mimetype: resumeMulterFile.mimetype,
             originalname: resumeMulterFile.originalname,
             safeName: safeName(resumeMulterFile.originalname),
-            stored: storedFile ? storedFile.stored : `${id}_0${extOf(resumeMulterFile.originalname)}`,
+            stored: storedFile ? storedFile.stored : `${record.id}_0${extOf(resumeMulterFile.originalname)}`,
           } : null;
 
           const p = Promise.resolve()
-            .then(() => talentIntake.ingestJobsLead(record, resumePayload))
+            .then(() => talentIntake.ingestJobsLead(record, resumePayload, { replace: replaced }))
             .catch((e) => console.error("Talent intake error:", e && e.message));
           lastIntakePromise = trackIntake(p);
         }
@@ -360,6 +469,9 @@ function createApp({ config, mailer, validateLead, leadsDir, store: givenStore, 
     });
   };
   app.post("/api/apply", hourly, burst, handleApply);
+
+  // ---- Genie profile flow: which flow is on, speech to text and the owner's voice ----
+  mountGenieRoutes(app, { settings: genieConfig, ...(genieProviders ? { providers: genieProviders } : {}) });
 
   // ---- Owner's lead dashboard (site/leads.html). Off unless ADMIN_KEY is set. ----
   const adminKey = normalizeKey(config.ADMIN_KEY);
@@ -407,7 +519,7 @@ function createApp({ config, mailer, validateLead, leadsDir, store: givenStore, 
   const STATUSES = ["new", "contacted", "qualified", "closed"];
   const publicLead = (r) => ({
     id: r.id, topic: r.topic, source: r.source || "chatbot", query: r.query, name: r.name, contact: r.contact, email: r.email || "",
-    phone: r.phone || "", experience: r.experience || "", message: r.message || "", screening: Array.isArray(r.screening) ? r.screening : [], page: r.page || "", receivedAt: r.receivedAt,
+    phone: r.phone || "", experience: r.experience || "", currentCtc: r.currentCtc || "", expectedCtc: r.expectedCtc || "", genie: r.genie || null, attempts: r.attempts || 1, resubmittedAt: r.resubmittedAt || "", message: r.message || "", screening: Array.isArray(r.screening) ? r.screening : [], interview: r.interview || null, interviewProfile: r.interviewProfile || null, score: r.score || null, review: r.review || null, page: r.page || "", receivedAt: r.receivedAt,
     status: STATUSES.includes(r.status) ? r.status : "new", note: r.note || "", emailStatus: r.emailStatus || "",
     files: (r.files || []).map((f) => ({ name: f.name })),
   });
@@ -427,6 +539,16 @@ function createApp({ config, mailer, validateLead, leadsDir, store: givenStore, 
       res.set({ "Content-Type": "application/octet-stream", "Content-Disposition": `attachment; filename="${encodeURIComponent(safeName(f.name))}"`, "X-Content-Type-Options": "nosniff" }).send(buf);
     } catch (e) { res.status(500).json({ ok: false, error: "Could not read the file." }); }
   });
+  // Read the resume text on screen. Nothing is sent anywhere. The original file is still available through Download.
+  app.get("/api/admin/leads/:id/files/:n/text", adminFails, adminAuth, async (req, res) => {
+    try {
+      const r = await store.getLead(req.params.id); const f = r && (r.files || [])[Number(req.params.n)];
+      if (!f) return res.status(404).json({ ok: false, error: "Not found" });
+      const buf = await store.readAttachment(r, f);
+      const text = await applicantScore.readText({ buffer: buf, name: f.name });
+      res.json({ ok: true, name: f.name, text: text || "" });
+    } catch (e) { res.status(500).json({ ok: false, error: "Could not read the file." }); }
+  });
   app.patch("/api/admin/leads/:id", adminFails, adminWrite, express.json({ limit: "4kb" }), async (req, res) => {
     try {
       const r = await store.getLead(req.params.id);
@@ -434,6 +556,11 @@ function createApp({ config, mailer, validateLead, leadsDir, store: givenStore, 
       const b = req.body || {};
       if (b.status !== undefined) { if (!STATUSES.includes(b.status)) return res.status(400).json({ ok: false, error: "Bad status." }); r.status = b.status; }
       if (b.note !== undefined) r.note = clip(b.note, 500);
+      if (b.review !== undefined) {
+        const v = b.review || {}, DEC = ["", "accepted", "rejected"];
+        if (typeof v !== "object" || (v.decision !== undefined && !DEC.includes(v.decision)) || (v.state !== undefined && !["", "reviewed"].includes(v.state))) return res.status(400).json({ ok: false, error: "Bad review." });
+        r.review = { state: v.state === "reviewed" || DEC.indexOf(v.decision) > 0 ? "reviewed" : "", decision: v.decision || "", removed: v.removed === true, at: new Date().toISOString() };
+      }
       await store.updateLead(r.id, r);
       res.json({ ok: true, lead: publicLead(r) });
     } catch (e) { res.status(500).json({ ok: false, error: "Could not save." }); }
@@ -460,6 +587,51 @@ function createApp({ config, mailer, validateLead, leadsDir, store: givenStore, 
   app.delete("/api/admin/openings/:id", adminFails, adminWrite, (req, res) => {
     try { const r = openings.remove(String(req.params.id)); r.ok ? res.json({ ok: true }) : res.status(r.status || 400).json({ ok: false, error: r.error }); }
     catch (e) { console.error("opening delete:", e.message); res.status(500).json({ ok: false, error: "Could not delete the role." }); }
+  });
+
+  // ---- Job description to text: the admin reads a JD file into the Add new job form. Nothing is stored or logged. ----
+  app.post("/api/admin/jd-text", adminFails, adminWrite, (req, res) => {
+    upload.single("jd")(req, res, async (err) => {
+      if (err) return res.status(400).json({ ok: false, error: err.code === "LIMIT_FILE_SIZE" ? "That file is over 5 MB." : "Could not read that file." });
+      const f = req.file;
+      if (!f || !RESUME_EXT.includes(extOf(f.originalname)) || !fileLooksValid(f)) return res.status(400).json({ ok: false, error: "Please attach a PDF, DOC or DOCX file." });
+      try {
+        const text = await applicantScore.readText({ buffer: f.buffer, name: f.originalname, originalname: f.originalname });
+        res.json({ ok: true, text: clip(text || "", 20000) });
+      } catch (e) { res.status(500).json({ ok: false, error: "Could not read that file." }); }
+    });
+  });
+
+  // ---- Voice settings: the owner sets them, the careers pages read them. No secrets in here. ----
+  const voiceFile = process.env.VOICE_SETTINGS_FILE || path.join(__dirname, "..", "data", "voice-settings.json");
+  const VOICE_KINDS = ["browser-default", "browser", "chatterbox"];
+  const VOICE_MODES = ["type", "typeHear", "talk", "talkRead"];
+  const cleanVoice = (v) => {
+    v = v && typeof v === "object" ? v : {};
+    const m = v.modes && typeof v.modes === "object" ? v.modes : {};
+    const vo = v.voice && typeof v.voice === "object" ? v.voice : {};
+    const flag = (x, d) => (typeof x === "boolean" ? x : d);
+    return {
+      enabled: flag(v.enabled, true),
+      modes: { talk: flag(m.talk, true), talkRead: flag(m.talkRead, true), typeHear: flag(m.typeHear, true) },
+      expQuestion: flag(v.expQuestion, true),
+      defaultMode: VOICE_MODES.includes(v.defaultMode) ? v.defaultMode : "type",
+      voice: { kind: VOICE_KINDS.includes(vo.kind) ? vo.kind : "browser-default", name: clip(vo.name, 120).replace(/[\u0000-\u001f<>]/g, "") },
+    };
+  };
+  const loadVoiceSettings = () => { try { return cleanVoice(JSON.parse(fs.readFileSync(voiceFile, "utf8"))); } catch (e) { return cleanVoice({}); } };
+  app.get("/api/careers/voice-settings", (req, res) => res.set("Cache-Control", "no-store").json({ ok: true, settings: loadVoiceSettings() }));
+  app.get("/api/admin/voice-settings", adminFails, adminOwner, (req, res) => res.json({ ok: true, settings: loadVoiceSettings() }));
+  app.put("/api/admin/voice-settings", adminFails, adminOwner, express.json({ limit: "2kb" }), (req, res) => {
+    try {
+      const next = cleanVoice(req.body);
+      fs.mkdirSync(path.dirname(voiceFile), { recursive: true });
+      const tmp = voiceFile + ".tmp";
+      fs.writeFileSync(tmp, JSON.stringify(next, null, 2));
+      fs.renameSync(tmp, voiceFile);
+      try { if (adminSessions) adminSessions.store.audit(req.admin && req.admin.type === "emergency" ? "emergency-key" : "user", "voice_settings_saved", "PUT", ""); } catch { /* audit must not block */ }
+      res.json({ ok: true, settings: next });
+    } catch (e) { console.error("voice settings save:", e.message); res.status(500).json({ ok: false, error: "Could not save the voice settings." }); }
   });
 
   // ---- Talent Admin API (Step 10b). Off (404) unless TALENT_ADMIN_ENABLED=true and TALENT_ADMIN_KEY (>=24 chars) is set. ----

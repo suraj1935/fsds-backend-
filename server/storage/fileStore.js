@@ -31,6 +31,20 @@ function createFileStore({ dir }) {
       return record;
     },
 
+    // Same id, newer application. New files get new names; the ones listed in `drop` are deleted afterwards.
+    async replaceLead(record, attachments = [], drop = []) {
+      const stored = [];
+      for (let i = 0; i < attachments.length; i++) {
+        const storedName = `${record.id}_r${record.attempts}_${i}${attachments[i].ext}`;
+        await fsp.writeFile(path.join(dir, storedName), attachments[i].buffer);
+        stored.push({ name: attachments[i].name, stored: storedName });
+      }
+      record.files = stored;
+      await writeJson(recPath(record.id), record);
+      for (const f of drop) { try { await fsp.unlink(path.join(dir, path.basename(f.stored))); } catch { /* already gone */ } }
+      return record;
+    },
+
     async getLead(id) {
       if (!safeId(id)) return null;
       try { return JSON.parse(await fsp.readFile(recPath(id), "utf8")); } catch { return null; }

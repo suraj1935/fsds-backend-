@@ -947,6 +947,13 @@ class InMemoryTalentRepository extends ITalentRepository {
     return clone(record);
   }
 
+  updateApplication(id, { roleText, appliedAt, resumeId }, actor = "system") {
+    const a = this.applications.get(id);
+    if (!a) return;
+    this.applications.set(id, { ...a, roleText, appliedAt, resumeId: resumeId || null });
+    this.createAuditEntry({ entityType: "Application", entityId: id, action: "update", changes: { fields: ["roleText", "appliedAt", "resumeId"] }, actor });
+  }
+
   listApplicationsByCandidateId(candidateId) {
     if (!candidateId) return [];
     return Array.from(this.applications.values())

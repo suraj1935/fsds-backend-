@@ -1,0 +1,11 @@
+- **G04** An excellent choice. I will ask you a few short questions, and you are free to skip any of them.
+- **G07** Wonderful. Please tell me about work you have completed.
+- **G09** Could you please tell me a little more about that?
+- **G10** Thank you. That helps us understand your profile. Please complete the form, attach your resume and press Submit.
+- **G11** My apologies, something went wrong on our side. You may still send your application.
+- **G12** Thank you. We will send any updates to this address.
+- **G13** Thank you. We have noted your contact number.
+- **G15** Thank you for applying. We have received your application and will contact you if your profile matches the role.
+- **G19** Please read the role description again, and make sure your resume lists only the skills you have actually used.
+- **G21** Our team reads every profile. If yours suits a role, we will write to you. If not, we will keep your details for future openings.
+- **SAIL-T** Which SailPoint products have you worked with, such as IdentityIQ or Identity Security Cloud? Please describe an implementation or enhancement you contributed to.

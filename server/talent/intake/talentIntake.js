@@ -101,7 +101,44 @@ function createTalentIntake({
     return null;
   };
 
-  async function ingestJobsLead(record, resumeFile) {
+  // Background extraction hook (behind TALENT_EXTRACTION_ENABLED)
+  function runExtraction(repo, resume) {
+    if (extractionEnabled && resume && resume.id && resume.processingStatus === "Uploaded") {
+      Promise.resolve().then(async () => {
+        try {
+          const { extractResumeText } = require("../extraction/extractResumeText");
+          const extractOutcome = await extractResumeText(resume.id, {
+            repository: repo,
+            leadsDir,
+            queue: extractionQueue,
+            actor: "intake_extraction_hook",
+          });
+
+          // 8. Chained profile extraction hook (behind TALENT_PROFILE_ENABLED)
+          if (profileEnabled && extractOutcome && extractOutcome.status === "Extracted") {
+            try {
+              const { processResumeProfile } = require("../extraction/processResumeProfile");
+              await processResumeProfile({
+                repository: repo,
+                resumeId: resume.id,
+                actor: "intake_profile_hook",
+              });
+            } catch (profErr) {
+              if (logger && logger.error) {
+                logger.error("Async profile extraction hook error:", profErr && profErr.message);
+              }
+            }
+          }
+        } catch (e) {
+          if (logger && logger.error) {
+            logger.error("Async resume extraction hook error:", e && e.message);
+          }
+        }
+      }).catch(() => {});
+    }
+  }
+
+  async function ingestJobsLead(record, resumeFile, { replace = false } = {}) {
     // Lead must exist and topic MUST be 'Jobs'
     if (!record || record.topic !== "Jobs") {
       return null;
@@ -117,9 +154,12 @@ function createTalentIntake({
 
     try {
       // 0. Idempotency check: if an application with this lead_id already exists, do nothing at all.
+      let updating = null;
       if (record.id) {
         const existingApp = repo.findApplicationByLeadId(record.id);
-        if (existingApp) {
+        if (existingApp && replace) {
+          updating = existingApp;
+        } else if (existingApp) {
           return { status: "already_processed", leadId: record.id, applicationId: existingApp.id };
         }
       }
@@ -246,6 +286,17 @@ function createTalentIntake({
         }
       }
 
+      // A newer application for the same lead: add the new resume to the same candidate and point the application at it.
+      if (updating) {
+        const roleText = typeof record.query === "string" ? record.query.slice(0, 160).trim() : "";
+        const saved = resumePayload ? repo.createResume({ ...resumePayload, candidateId: updating.candidateId }, "intake") : null;
+        repo.updateApplication(updating.id, { roleText, appliedAt: record.receivedAt, resumeId: saved ? saved.id : reuseResumeId || updating.resumeId }, "intake");
+        const years = parseExperienceYears(record.experience);
+        if (years !== null) repo.updateCandidate(updating.candidateId, { experienceYears: years }, "intake");
+        runExtraction(repo, saved);
+        return { status: "updated", leadId: record.id, applicationId: updating.id };
+      }
+
       // 4. Initial Stage
       const initialStage = {
         stage: "screening",
@@ -295,40 +346,7 @@ function createTalentIntake({
         });
       }
 
-      // 7. Background extraction hook (behind TALENT_EXTRACTION_ENABLED)
-      if (extractionEnabled && result.status === "ok" && result.resume && result.resume.id && result.resume.processingStatus === "Uploaded") {
-        Promise.resolve().then(async () => {
-          try {
-            const { extractResumeText } = require("../extraction/extractResumeText");
-            const extractOutcome = await extractResumeText(result.resume.id, {
-              repository: repo,
-              leadsDir,
-              queue: extractionQueue,
-              actor: "intake_extraction_hook",
-            });
-
-            // 8. Chained profile extraction hook (behind TALENT_PROFILE_ENABLED)
-            if (profileEnabled && extractOutcome && extractOutcome.status === "Extracted") {
-              try {
-                const { processResumeProfile } = require("../extraction/processResumeProfile");
-                await processResumeProfile({
-                  repository: repo,
-                  resumeId: result.resume.id,
-                  actor: "intake_profile_hook",
-                });
-              } catch (profErr) {
-                if (logger && logger.error) {
-                  logger.error("Async profile extraction hook error:", profErr && profErr.message);
-                }
-              }
-            }
-          } catch (e) {
-            if (logger && logger.error) {
-              logger.error("Async resume extraction hook error:", e && e.message);
-            }
-          }
-        }).catch(() => {});
-      }
+      if (result.status === "ok") runExtraction(repo, result.resume);
 
       return result;
     } catch (err) {

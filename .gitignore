@@ -21,3 +21,25 @@ __pycache__/
 
 
 data/admin/
+data/custom-skills.json
+
+# Genie voice and test output
+.env
+test-results/
+test-results.zip
+private/
+data/voice-cache/
+preview/
+audio/_reference.wav
+audio_backup/_reference.wav
+test_1b/
+test_1v/
+Voice_1b.mp3
+Voice_1v.mp3
+
+*.db
+*.db-shm
+*.db-wal
+*.bak*
+
+old env.txt

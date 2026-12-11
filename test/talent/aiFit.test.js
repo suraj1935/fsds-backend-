@@ -295,3 +295,28 @@ test("ai-fit route primary mode: off by default, then saved, reused, refreshed, 
     assert.equal(ctx.repo.getAiFit(id, "job-p"), null);
   } finally { ctx.cleanup(); }
 });
+
+test("recruiter can add and remove a skill, re-read keeps it, unknown names are refused", async () => {
+  const ctx = build("{}");
+  try {
+    const up = await auth(request(ctx.app).post("/api/admin/talent/upload")).attach("resume", Buffer.from("%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF"), "r.pdf");
+    const id = up.body.candidateId;
+    const names = await auth(request(ctx.app).get("/api/admin/talent/skill-names"));
+    assert.ok(names.body.skills.includes("Python"));
+    const bad = await auth(request(ctx.app).post(`/api/admin/talent/candidate/${id}/skills`)).send({ skill: "Underwater Basket Weaving" });
+    assert.equal(bad.status, 400);
+    const ok = await auth(request(ctx.app).post(`/api/admin/talent/candidate/${id}/skills`)).send({ skill: "python" });
+    assert.equal(ok.status, 200);
+    assert.equal(ok.body.skill, "Python");
+    let d = await auth(request(ctx.app).get(`/api/admin/talent/candidate/${id}`));
+    const row = d.body.candidate.skills.find((x) => x.skill === "Python");
+    assert.equal(row.levelOfEvidence, "verified_by_recruiter");
+    await auth(request(ctx.app).post(`/api/admin/talent/candidate/${id}/reread`));
+    d = await auth(request(ctx.app).get(`/api/admin/talent/candidate/${id}`));
+    assert.ok(d.body.candidate.skills.some((x) => x.skill === "Python"));
+    const del = await auth(request(ctx.app).delete(`/api/admin/talent/candidate/${id}/skills?skill=Python`));
+    assert.equal(del.status, 200);
+    d = await auth(request(ctx.app).get(`/api/admin/talent/candidate/${id}`));
+    assert.equal(d.body.candidate.skills.some((x) => x.skill === "Python"), false);
+  } finally { ctx.cleanup(); }
+});

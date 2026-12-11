@@ -1,0 +1,61 @@
+/* FSDS shared look, taken from the redesigned admin login page.
+   One flat background colour, a fine 32px grid, a soft cursor spotlight, the FSDS shield as a watermark,
+   frosted glass cards and a purple primary button. Loaded last on every page so it wins over older styles. */
+:root{
+  --fsds-bg:#F4F6FB;
+  --fsds-wash:linear-gradient(135deg,#FCEEE9 0%,#F4F2FB 48%,#E6F0FD 100%);
+  --fsds-line:rgba(226,232,240,.75);
+  --fsds-card:rgba(255,255,255,.78);
+  --fsds-card-edge:rgba(255,255,255,.85);
+  --fsds-card-shadow:0 20px 50px rgba(30,43,143,.08),0 6px 20px rgba(15,23,42,.04),inset 0 1px 0 rgba(255,255,255,.85);
+  --mouse-x:50%;--mouse-y:50%;
+}
+html{background:var(--fsds-bg)!important}
+body{background:transparent!important}
+
+/* old moving backgrounds, orbs and particle nodes are switched off */
+.bg-live,.orb,canvas.live-bg,.live-bg{display:none!important}
+.ab-shield{display:none!important}
+.sec.live .orb-a,.sec.live .orb-b{display:none!important}
+
+/* sections sit straight on the flat colour */
+main,.sec,.sec.live,.c-hero,.hero,#contact,.ab-sec,section{background:transparent!important}
+main::before,.sec::before,.c-hero::before{background-image:none!important}
+
+/* the hidden attribute must win over button styles */
+[hidden]{display:none!important}
+
+/* the three fixed layers (added by fsds-theme.js) */
+.fsds-bg{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden;background:var(--fsds-wash)}
+.fsds-grid{position:absolute;inset:0;background-size:32px 32px;background-image:linear-gradient(to right,var(--fsds-line) 1px,transparent 1px),linear-gradient(to bottom,var(--fsds-line) 1px,transparent 1px)}
+.fsds-spot{position:absolute;inset:0;background-size:32px 32px;background-image:linear-gradient(to right,rgba(109,40,217,.14) 1px,transparent 1px),linear-gradient(to bottom,rgba(41,182,246,.16) 1px,transparent 1px);-webkit-mask-image:radial-gradient(320px circle at var(--mouse-x) var(--mouse-y),#000 0%,transparent 75%);mask-image:radial-gradient(320px circle at var(--mouse-x) var(--mouse-y),#000 0%,transparent 75%)}
+.fsds-shield-stage{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;perspective:1100px}
+.fsds-shield-wrap{transform-style:preserve-3d;will-change:transform}
+.fsds-shield{display:block;width:min(460px,78vw);height:auto;opacity:.13;user-select:none}
+
+/* header: frosted white with a hairline, same as the admin page */
+header,header.scrolled,#site-header{background:rgba(255,255,255,.80)!important;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-bottom:1px solid rgba(226,232,240,.7)!important;box-shadow:none!important}
+footer{background:rgba(255,255,255,.80)!important;border-top:1px solid rgba(226,232,240,.7)!important}
+
+/* cards: one frosted glass look, no tinted edges, no glow patches */
+.solve-card,.panel:not(.impact):not(.people):not(.tech),.ab-card,.map-card,.form,.fact,.sv,.tg-card,.why-item,.side-note,.stat-card,.role-card,.job,.card,.gate-card,.kpi,.proof{
+  background:var(--fsds-card)!important;
+  border:1px solid var(--fsds-card-edge)!important;
+  box-shadow:var(--fsds-card-shadow)!important;
+  -webkit-backdrop-filter:blur(14px) saturate(125%);backdrop-filter:blur(14px) saturate(125%);
+}
+.stat-card::before,.stat-card::after,.side-note::before,.side-note::after,.ab-card.g::before{display:none!important;background:none!important}
+.tg-card.biz,.tg-card.ppl,.why-item.b,.why-item.c,.ab-card.p,.ab-card.v,.ab-card.g{border-color:var(--fsds-card-edge)!important}
+.ab-card:hover,.ab-card:focus-visible,.solve-card:hover{border-color:rgba(109,40,217,.35)!important}
+
+/* headline words and numbers: one purple, no orange to blue gradient */
+.grad-text,.why-num{background:none!important;-webkit-background-clip:border-box!important;background-clip:border-box!important;-webkit-text-fill-color:currentColor!important;color:#6D28D9!important}
+.tagline .t-people,.tagline .t-tech,.tagline .t-impact{color:#6D28D9!important}
+.eyebrow::before{background:#6D28D9!important}
+
+/* primary button: the admin page purple */
+.btn-primary,button.btn-primary,a.btn-primary{background:linear-gradient(135deg,#6D28D9 0%,#7C3AED 100%)!important;border:0!important;color:#fff!important;box-shadow:0 10px 24px -6px rgba(109,40,217,.42),inset 0 1px 0 rgba(255,255,255,.22)!important}
+.btn-primary:hover:not(:disabled){background:linear-gradient(135deg,#7C3AED 0%,#6D28D9 100%)!important;transform:translateY(-1.5px)}
+
+@media (prefers-reduced-motion:reduce){.fsds-shield-wrap{transform:none!important}}
+@media print{.fsds-bg{display:none}}

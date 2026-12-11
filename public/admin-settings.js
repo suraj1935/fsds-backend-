@@ -182,6 +182,130 @@
     }).catch(function () { clear(list); list.appendChild(el("p", "err", "Cannot load the domain list.")); });
   }
 
+  // ---- voice settings (owner): what the careers genie may do with sound and the microphone ----
+  var VOICE_MODES = [["type", "Type"], ["typeHear", "Type + hear"], ["talk", "Talk"], ["talkRead", "Talk + read"]];
+
+  function buildVoicePanel() {
+    var panel = el("div", "panel");
+    panel.id = "panelVoice";
+    panel.appendChild(el("h2", "", "Voice settings"));
+    panel.appendChild(el("p", "muted", "Choose how visitors can talk with the careers genie. Typing always works. Changes apply to new visits."));
+
+    function sw(id, label) {
+      var l = el("label", "f");
+      l.style.cssText = "display:flex;gap:10px;align-items:center;margin-bottom:8px";
+      var c = el("input"); c.type = "checkbox"; c.id = id; c.style.cssText = "width:auto;margin:0";
+      l.appendChild(c); l.appendChild(document.createTextNode(label));
+      panel.appendChild(l);
+      return c;
+    }
+    var master = sw("v-master", "Voice on (off means no sound and no microphone anywhere; the genie keeps working in text)");
+    panel.appendChild(el("h3", "", "Options visitors can pick"));
+    var talk = sw("v-talk", "Talk: speak, and hear the genie");
+    var talkRead = sw("v-talkread", "Talk + read: speak, and read the reply");
+    var typeHear = sw("v-typehear", "Type + hear: type, and hear the reply");
+    var typeOnly = sw("v-type", "Type: always available");
+    typeOnly.checked = true; typeOnly.disabled = true;
+    var exp = sw("v-exp", "Ask the opening voice question on the experiment page (/careers/exp)");
+
+    var dl = el("label", "f", "Default option for a new visitor");
+    var def = el("select"); def.id = "v-default";
+    VOICE_MODES.forEach(function (m) { var o = el("option", "", m[1]); o.value = m[0]; def.appendChild(o); });
+    dl.appendChild(def); panel.appendChild(dl);
+
+    var vl = el("label", "f", "Voice for live lines (lines with a name in them)");
+    var vsel = el("select"); vsel.id = "v-voice";
+    vl.appendChild(vsel); panel.appendChild(vl);
+    var row = el("div"); row.style.cssText = "display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0 12px";
+    var test = el("button", "btn btn-ghost btn-sm", "Test this voice"); test.type = "button";
+    var testMsg = el("span", "muted", "");
+    row.appendChild(test); row.appendChild(testMsg); panel.appendChild(row);
+
+    var now = el("p", "", ""); now.id = "v-now"; now.style.cssText = "font-weight:700";
+    panel.appendChild(now);
+    panel.appendChild(el("p", "muted", "If the chosen voice is not available for a visitor, that visitor's browser default voice is used. If the browser has no voice, the genie shows text only. Recorded lines always use the recorded clips."));
+
+    var save = el("button", "btn btn-primary btn-sm", "Save voice settings"); save.type = "button";
+    var msg = el("p", "", ""); msg.id = "v-msg"; msg.style.fontWeight = "600";
+    panel.appendChild(save); panel.appendChild(msg);
+
+    function fillVoices(selected) {
+      clear(vsel);
+      var add = function (v, label) { var o = el("option", "", label); o.value = v; vsel.appendChild(o); };
+      add("browser-default|", "Browser default voice");
+      add("chatterbox|", "My voice (Chatterbox, needs the local voice service)");
+      var list = (window.speechSynthesis && window.speechSynthesis.getVoices) ? window.speechSynthesis.getVoices() : [];
+      list.filter(function (v) { return /^en/i.test(v.lang); }).forEach(function (v) { add("browser|" + v.name, v.name + " (" + v.lang + ", this browser)"); });
+      vsel.value = selected || "browser-default|";
+      if (vsel.value !== (selected || "browser-default|")) {
+        // A saved browser voice that this browser does not have: keep it in the list so it is not lost.
+        var parts = String(selected).split("|");
+        add(selected, (parts[1] || "Saved voice") + " (not in this browser)");
+        vsel.value = selected;
+      }
+    }
+    function summary() {
+      var on = master.checked;
+      [talk, talkRead, typeHear, exp, def, vsel, test].forEach(function (c) { c.disabled = !on; });
+      if (!on) { now.textContent = "Right now visitors get text only. No sound, no microphone."; return; }
+      var v = String(vsel.value).split("|");
+      var voice = v[0] === "chatterbox" ? "your own voice (Chatterbox), with the browser default if it is offline"
+        : v[0] === "browser" ? v[1] + ", with the browser default if a visitor's browser does not have it"
+        : "each visitor's browser default voice";
+      var opts = ["Type"].concat(VOICE_MODES.filter(function (m) { return ({ talk: talk, talkRead: talkRead, typeHear: typeHear })[m[0]] && ({ talk: talk, talkRead: talkRead, typeHear: typeHear })[m[0]].checked; }).map(function (m) { return m[1]; }));
+      now.textContent = "Right now visitors can use: " + opts.join(", ") + ". Live lines are spoken in " + voice + ".";
+    }
+    [master, talk, talkRead, typeHear, exp].forEach(function (c) { c.addEventListener("change", summary); });
+    vsel.addEventListener("change", summary);
+    test.addEventListener("click", function () {
+      var v = String(vsel.value).split("|");
+      if (v[0] === "chatterbox") { testMsg.textContent = "Your own voice is tested from the careers page, not here."; return; }
+      if (!window.speechSynthesis) { testMsg.textContent = "This browser cannot speak."; return; }
+      var u = new SpeechSynthesisUtterance("Hello, and welcome to FSDS Careers.");
+      if (v[0] === "browser") {
+        var m = window.speechSynthesis.getVoices().filter(function (x) { return x.name === v[1]; })[0];
+        if (m) u.voice = m; else testMsg.textContent = "That voice is not in this browser. The default will play.";
+      }
+      window.speechSynthesis.cancel(); window.speechSynthesis.speak(u);
+    });
+    if (window.speechSynthesis) window.speechSynthesis.addEventListener("voiceschanged", function () { fillVoices(vsel.value); summary(); });
+    save.addEventListener("click", function () {
+      msg.style.color = "";
+      var chosen = { talk: talk.checked, talkRead: talkRead.checked, typeHear: typeHear.checked };
+      if (master.checked && def.value !== "type" && !chosen[def.value]) { msg.textContent = "The default option is switched off. Pick another default or switch it on."; msg.style.color = "#a12d0a"; return; }
+      var v = String(vsel.value).split("|");
+      var body = { enabled: master.checked, modes: chosen, expQuestion: exp.checked, defaultMode: def.value, voice: { kind: v[0], name: v[1] || "" } };
+      save.disabled = true; msg.textContent = "Saving...";
+      api("/api/admin/voice-settings", { method: "PUT", json: body }).then(function (r) {
+        if (!r.ok) return failMessage(r, "Could not save.").then(function (m) { msg.textContent = m; msg.style.color = "#a12d0a"; });
+        msg.textContent = "Saved. New visits use this."; msg.style.color = "#1a8f4c";
+        return loadAudit();
+      }).catch(function () { msg.textContent = "Could not save."; msg.style.color = "#a12d0a"; }).then(function () { save.disabled = false; });
+    });
+    panel._apply = function (cfg) {
+      master.checked = cfg.enabled !== false;
+      talk.checked = !!(cfg.modes && cfg.modes.talk);
+      talkRead.checked = !!(cfg.modes && cfg.modes.talkRead);
+      typeHear.checked = !!(cfg.modes && cfg.modes.typeHear);
+      exp.checked = cfg.expQuestion !== false;
+      def.value = cfg.defaultMode || "type";
+      var vo = cfg.voice || {};
+      fillVoices((vo.kind || "browser-default") + "|" + (vo.name || ""));
+      summary();
+    };
+    return panel;
+  }
+
+  function loadVoice() {
+    var p = byId("panelVoice");
+    if (!p) return Promise.resolve();
+    return api("/api/admin/voice-settings").then(function (r) {
+      if (!r.ok) throw new Error("voice");
+      return r.json();
+    }).then(function (j) { p._apply(j.settings || {}); })
+      .catch(function () { var m = byId("v-msg"); if (m) { m.textContent = "Cannot load the voice settings."; m.style.color = "#a12d0a"; } });
+  }
+
   // ---- recent activity (read only) ----
   function loadAudit() {
     var list = byId("auditList");
@@ -209,13 +333,15 @@
 
   function loadAll() {
     setError("");
-    return loadStatus().then(loadUsers).then(loadDomains).then(loadAudit);
+    return loadStatus().then(loadUsers).then(loadDomains).then(loadVoice).then(loadAudit);
   }
 
   function wire() {
     var uf = byId("userForm");
     var df = byId("domainForm");
     if (!uf || !df) return;
+    var aiPanel = byId("panelAi");
+    if (aiPanel && !byId("panelVoice")) aiPanel.parentNode.insertBefore(buildVoicePanel(), aiPanel);
     uf.addEventListener("submit", function (e) {
       e.preventDefault();
       setError("");

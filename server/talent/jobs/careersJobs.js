@@ -6,6 +6,7 @@
  */
 
 const defaultTaxonomy = require("../taxonomy/skills.json");
+require("../taxonomy/customSkills").load(); // skills staff added by hand join the list
 
 function escapeRegex(s) {
   return String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

@@ -3,3 +3,14 @@ leads
 .env
 .git
 test
+
+private
+preview
+test-results
+data/voice-cache
+audio
+audio_backup
+test_1b
+test_1v
+Voice_1b.mp3
+Voice_1v.mp3

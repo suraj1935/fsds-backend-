@@ -56,6 +56,7 @@ class ITalentRepository {
 
   // Applications
   createApplication(application, actor) { throw new Error("Not implemented"); }
+  updateApplication(id, updates, actor) { throw new Error("Not implemented"); }
   listApplicationsByCandidateId(candidateId) { throw new Error("Not implemented"); }
   findApplicationByLeadId(leadId) { throw new Error("Not implemented"); }
 

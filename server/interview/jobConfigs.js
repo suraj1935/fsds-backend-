@@ -25,7 +25,7 @@ const ROLES = [
     key: "sailpoint",
     match: /sail\s?point|identityiq|identitynow/i,
     title: "SailPoint Developer",
-    technical: "Which SailPoint products have you worked with (IdentityIQ or Identity Security Cloud), and describe an implementation or enhancement you contributed to.",
+    technical: "Which SailPoint products have you worked with, IdentityIQ or Identity Security Cloud, and describe an implementation or enhancement you contributed to.",
     probes: [
       "What was your exact responsibility during application onboarding, and which connectors did you use?",
       "Did you write custom rules or workflows yourself, or modify an existing implementation?",
@@ -49,7 +49,7 @@ const ROLES = [
     key: "vlocity",
     match: /vlocity|omnistudio|industries/i,
     title: "Salesforce Vlocity Developer",
-    technical: "Which OmniStudio components have you built (DataRaptors, Integration Procedures, OmniScripts, FlexCards)? Describe one you developed yourself.",
+    technical: "Which OmniStudio components have you built: DataRaptors, Integration Procedures, OmniScripts or FlexCards? Describe one you developed yourself.",
     probes: [
       "What was the business requirement behind it, and did you develop it independently?",
       "How did you handle complex conditional logic, and which DataRaptor types did you use?",
@@ -61,7 +61,7 @@ const ROLES = [
     key: "pardot",
     match: /pardot|account engagement|mcae/i,
     title: "Lead Salesforce Developer with Pardot",
-    technical: "Which Salesforce clouds have you developed on, and how have you worked with Pardot (Account Engagement)? Give one example you built.",
+    technical: "Which Salesforce clouds have you developed on, and how have you worked with Pardot, also called Account Engagement? Give one example you built.",
     probes: [
       "What was the business use case for your Apex or Lightning Web Component work, and how did you handle governor limits?",
       "How did you configure prospect-to-lead synchronisation, automation rules or engagement programs?",

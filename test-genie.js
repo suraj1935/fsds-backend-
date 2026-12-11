@@ -1,0 +1,11 @@
+﻿const P = require('./site/genie-parse.js');
+let bad = 0;
+const good = ['Sai','Om','Suraj Rao',"O'Brien",'சுரேஷ்','Krishnamurthy','Lakshmi Narayanan','Hassan','Baba'];
+const nope = ['asdf','qwerty','test','bsdk','fuck you','Fuckface','fuuuck','Sai123','a','dummy','hahaha','lolol','nobody','idiot','pundai','sexy guy','genie','Rahul!!','fg g b rb','fg','xz kl'];
+console.log('NAMES that must pass');
+good.forEach(n => { const ok = P.checkName(n).ok; if (!ok) bad++; console.log((ok ? 'OK    ' : 'WRONG ') + n); });
+console.log('NAMES that must be blocked');
+nope.forEach(n => { const ok = P.checkName(n).ok; if (ok) bad++; console.log((ok ? 'WRONG ' : 'BLOCK ') + n); });
+console.log('SALARY');
+['30% hike','30 percent hike','negotiable','abc','fuck 12','12','12 lpa','12.5 lakhs','12,00,000','1200000','prefer not to say'].forEach(s => console.log(s + ' -> ' + JSON.stringify(P.ctc(s))));
+console.log(bad ? 'FAILURES: ' + bad : 'ALL NAME CASES OK');

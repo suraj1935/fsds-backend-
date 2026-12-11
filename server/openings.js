@@ -4,7 +4,15 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 
-const FILE = path.join(__dirname, "..", "data", "openings.json");
+const SEED = path.join(__dirname, "..", "data", "openings.json");
+const FILE = process.env.OPENINGS_FILE || SEED;
+// Live copy: when OPENINGS_FILE points elsewhere, start it from the shipped file once.
+try {
+  if (FILE !== SEED) {
+    fs.mkdirSync(path.dirname(FILE), { recursive: true });
+    if (!fs.existsSync(FILE) && fs.existsSync(SEED)) fs.copyFileSync(SEED, FILE);
+  }
+} catch (e) { console.warn("[openings] could not prepare", FILE, e.message); }
 const TYPES = ["", "Full time", "Contract", "Contract to hire", "Part time", "Internship"];
 const MODES = ["", "Onsite", "Hybrid", "Remote"];
 const CATEGORIES = ["salesforce", "marketing", "data-ai", "security", "erp", "other"];

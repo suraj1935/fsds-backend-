@@ -143,8 +143,9 @@
     }
     if (!googleEnabled || byId("gate-sso")) return;
     var keyInput = byId("gkey");
+    var keyRow = byId("gkey-row") || keyInput;
     var submit = form.querySelector("button[type=submit]");
-    var intro = form.querySelector("p");
+    var intro = form.querySelector("p.intro") || form.querySelector("p");
     if (intro) intro.textContent = "Sign in with your work Google account to see leads, careers and talent.";
     var box = el("div", "gate-sso");
     box.id = "gate-sso";
@@ -157,11 +158,11 @@
     emergency.style.marginTop = "0";
     box.appendChild(google);
     box.appendChild(emergency);
-    form.insertBefore(box, keyInput);
-    keyInput.style.display = "none";
+    form.insertBefore(box, keyRow);
+    keyRow.style.display = "none";
     if (submit) submit.style.display = "none";
     emergency.addEventListener("click", function () {
-      keyInput.style.display = "";
+      keyRow.style.display = "";
       if (submit) submit.style.display = "";
       emergency.style.display = "none";
       keyInput.focus();

@@ -573,6 +573,64 @@ function createTalentAdminRouter({
     }
   });
 
+  // Names in the skill list, for the add-a-skill box.
+  router.get("/skill-names", (req, res) => {
+    res.json({ ok: true, skills: (defaultTaxonomyForJobs.skills || []).map((e) => e.name).sort((a, b) => a.localeCompare(b)) });
+  });
+
+  // Staff add a skill the list does not have. It is saved apart from the reviewed list and joins it at once.
+  router.post("/skills", jsonBody, (req, res) => {
+    try {
+      const r = require("../taxonomy/customSkills").add(req.body && req.body.name);
+      if (!r.ok) return res.status(400).json({ ok: false, error: r.error });
+      res.json({ ok: true, name: r.name, alreadyThere: r.alreadyThere });
+    } catch {
+      res.status(500).json({ ok: false, error: "Could not add the skill." });
+    }
+  });
+
+  // A recruiter adds a skill the resume reading missed. It is kept as verified by the recruiter, so re-reading never removes it.
+  router.post("/candidate/:id/skills", jsonBody, (req, res) => {
+    try {
+      const cand = repo.getCandidateById(String(req.params.id));
+      if (!cand || cand.erasedAt) return res.status(404).json({ ok: false, error: "Candidate not found." });
+      const norm = careersJobs.normalizeSkills([String((req.body && req.body.skill) || "")]);
+      if (!norm.skills.length) {
+        return res.status(400).json({ ok: false, error: "That skill is not in the skill list. Pick a name from the list." });
+      }
+      const name = norm.skills[0];
+      const existing = repo.listCandidateSkills(cand.id).find((x) => String(x.skill).toLowerCase() === name.toLowerCase());
+      if (existing && existing.levelOfEvidence === "verified_by_recruiter") {
+        return res.json({ ok: true, candidateId: cand.id, skill: name, alreadyThere: true });
+      }
+      if (existing) {
+        repo.updateCandidateSkill(existing.id, { levelOfEvidence: "verified_by_recruiter", sourceLocation: "Added by recruiter" }, "talent-admin");
+      } else {
+        const latest = repo.listResumesByCandidateId(cand.id)[0] || null;
+        repo.createCandidateSkill({ candidateId: cand.id, resumeId: latest ? latest.id : null, skill: name, levelOfEvidence: "verified_by_recruiter", sourceLocation: "Added by recruiter" }, "talent-admin");
+      }
+      repo.createAuditEntry({ entityType: "Candidate", entityId: cand.id, action: "skill_added", changes: { fields: ["skill"], skill: name }, actor: "talent-admin" });
+      res.json({ ok: true, candidateId: cand.id, skill: name });
+    } catch {
+      res.status(500).json({ ok: false, error: "Could not add the skill." });
+    }
+  });
+
+  // Only a skill a recruiter added can be taken off again.
+  router.delete("/candidate/:id/skills", jsonBody, (req, res) => {
+    try {
+      const cand = repo.getCandidateById(String(req.params.id));
+      if (!cand || cand.erasedAt) return res.status(404).json({ ok: false, error: "Candidate not found." });
+      const want = String((req.query && req.query.skill) || "").toLowerCase();
+      const row = repo.listCandidateSkills(cand.id).find((x) => String(x.skill).toLowerCase() === want && x.levelOfEvidence === "verified_by_recruiter");
+      if (!row) return res.status(404).json({ ok: false, error: "No recruiter-added skill with that name." });
+      repo.deleteCandidateSkill(row.id, "talent-admin");
+      res.json({ ok: true, candidateId: cand.id, skill: row.skill });
+    } catch {
+      res.status(500).json({ ok: false, error: "Could not remove the skill." });
+    }
+  });
+
   // Re-read the skills of a stored resume with the current skill list. No new upload is needed.
   // Only the rules skills and years are refreshed. Skills a recruiter verified are never touched.
   router.post("/candidate/:id/reread", (req, res) => {
@@ -853,8 +911,9 @@ function createTalentAdminRouter({
     const ruleSkills = new Set(repo.listCandidateSkills(cand.id).map((x) => String(x.skill).toLowerCase()));
     const rulesScore = rulesScoreFor(job, cand.id);
     const opinion = guardFitOpinion(raw, job, ruleSkills, rulesScore, { primary });
-    opinion.missingSkills = raw.missingSkillsShown || [];
-    opinion.unverifiedShown = raw.unverifiedShownStored || [];
+    // A skill a recruiter added since is no longer missing or unverified.
+    opinion.missingSkills = (raw.missingSkillsShown || []).filter((x) => !ruleSkills.has(String(x).toLowerCase()));
+    opinion.unverifiedShown = (raw.unverifiedShownStored || []).filter((x) => !ruleSkills.has(String(x).toLowerCase()));
     return opinion;
   }
 
