@@ -33,9 +33,13 @@
           { label: 'CRM / Salesforce', next: 'level_std', area: 'CRM - Salesforce' },
           { label: 'ERP', next: 'level_erp', area: 'ERP' },
           { label: 'Cybersecurity', next: 'avail', area: 'Cybersecurity', value: 'Cybersecurity - IAM (Identity & Access Management)' },
-          { label: 'Data', next: 'level_data', area: 'Data' }
+          { label: 'Data', next: 'level_data', area: 'Data' },
+          { label: 'Something else', next: 'other_need' }
         ],
         apply: function (opt) { state.area = opt.area; if (opt.value) state.resValue = opt.value; } },
+      other_need: { n: 'Step 4', ph: 'For example: DevOps engineer, UI/UX designer, QA automation',
+        prompt: 'No problem, {name}. What kind of resource or skill are you looking for?', next: 'avail',
+        apply: function (v) { if (!v) return; state.resValue = 'Other / not listed'; var f = form.querySelector('#e-msg'); if (f) f.value = 'Looking for: ' + v + (f.value ? ('\n' + f.value) : ''); } },
       level_std: { n: 'Step 4', prompt: 'Developer or Architect level?',
         options: [
           { label: 'Developer', next: 'avail', suffix: 'Developer' },

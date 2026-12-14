@@ -264,7 +264,7 @@ function createApp({ config, mailer, validateLead, leadsDir, store: givenStore, 
         const id = crypto.randomUUID();
         const record = {
           id, topic, query: q.value, name: nm.value, contact: ct.value, email: ct.email || "",
-          files: [], page: clip(b.page, 300), receivedAt: new Date().toISOString(),
+          files: [], page: clip(b.page, 300), message: clip(b.message, 1500).trim(), receivedAt: new Date().toISOString(),
           emailStatus: mailer ? "pending" : "not_configured", emailAttempts: 0,
         };
         const saved = await store.saveLead(record, files.map((f) => ({ name: safeName(f.originalname), ext: extOf(f.originalname), buffer: f.buffer })));
