@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en-IN">
 <head>
 <meta name="api-base" content="https://new.fsdss.com">
@@ -530,7 +530,7 @@
         <label class="f">Work mode<select id="o-mode"></select></label>
         <label class="f">Area<select id="o-cat"></select></label>
       </div>
-      <label class="f">Locations <small>separate with commas</small><input id="o-loc" placeholder="Bangalore, Pune" /></label>
+      <label class="f">Locations <small>separate with commas</small><input id="o-loc" placeholder="Bengaluru, Pune" /></label>
       <label class="f">Key skills <small>separate with commas</small><input id="o-skills" placeholder="Python, SQL, Azure" /></label>
       <details class="adv"><summary>Chatbot matching words (optional)</summary>
         <label class="f">Words that match a job seeker to this role <small>separate with commas. Leave empty to use the title and skills.</small><input id="o-kw" placeholder="salesforce, sfdc, apex" /></label>
@@ -800,8 +800,8 @@ function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){retur
   function toast(t){var el=$('toast');el.textContent=t;el.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(function(){el.classList.remove('show')},2600)}
   function jerr(r){if(r.status===401){rejectKey();throw new Error(REJECTED)}return r.json().catch(function(){return {}}).then(function(j){throw new Error(j.error||'Something went wrong.')})}
   function sampleOpenings(){return [
-    {id:'s-o1',title:'Salesforce Vlocity Developer / Lead Developer',summary:'Hands-on Vlocity and OmniStudio work for a large telecom client. You will build and review OmniScripts, DataRaptors and Integration Procedures, guide two junior developers and join client calls. Sample text only.',createdAt:new Date(Date.now()-12*864e5).toISOString(),experience:'5+ years',locations:['Bangalore','Hyderabad'],type:'',workMode:'',skills:['Vlocity','OmniStudio'],category:'salesforce',status:'open',keywords:[]},
-    {id:'s-o2',title:'Lead Salesforce Developer with Pardot',summary:'Sales, Service and Experience Cloud with Pardot.',createdAt:new Date(Date.now()-5*864e5).toISOString(),experience:'4+ years Pardot',locations:['Bangalore'],type:'Contract to hire',workMode:'',skills:['Apex','Pardot (MCAE)'],category:'salesforce',status:'open',keywords:[]},
+    {id:'s-o1',title:'Salesforce Vlocity Developer / Lead Developer',summary:'Hands-on Vlocity and OmniStudio work for a large telecom client. You will build and review OmniScripts, DataRaptors and Integration Procedures, guide two junior developers and join client calls. Sample text only.',createdAt:new Date(Date.now()-12*864e5).toISOString(),experience:'5+ years',locations:['Bengaluru','Hyderabad'],type:'',workMode:'',skills:['Vlocity','OmniStudio'],category:'salesforce',status:'open',keywords:[]},
+    {id:'s-o2',title:'Lead Salesforce Developer with Pardot',summary:'Sales, Service and Experience Cloud with Pardot.',createdAt:new Date(Date.now()-5*864e5).toISOString(),experience:'4+ years Pardot',locations:['Bengaluru'],type:'Contract to hire',workMode:'',skills:['Apex','Pardot (MCAE)'],category:'salesforce',status:'open',keywords:[]},
     {id:'s-o3',title:'Data Engineer',summary:'Sample role that is closed.',createdAt:new Date(Date.now()-40*864e5).toISOString(),experience:'3 years',locations:['Pune'],type:'Full time',workMode:'Hybrid',skills:['Python','SQL'],category:'data-ai',status:'closed',keywords:[]}]}
   function loadOpenings(){
     if(sample){openings=sampleOpenings();$('sample2').style.display='block';renderOpenings();return Promise.resolve()}
