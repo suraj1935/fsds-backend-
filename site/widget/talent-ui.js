@@ -529,14 +529,24 @@
   function draftFromJd(text) {
     var low = " " + String(text || "").toLowerCase() + " ";
     var found = [];
-    (state.skillOptions || []).forEach(function (name) {
-      var n = String(name).toLowerCase();
+    function tryMatch(term) {
+      var n = String(term || "").toLowerCase();
+      if (!n) return -1;
       var esc = n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
       var m = new RegExp("(^|[^a-z0-9+#.])" + esc + "($|[^a-z0-9+#])").exec(low);
-      if (m) found.push({ skill: name, at: m.index });
+      return m ? m.index : -1;
+    }
+    (state.skillOptions || []).forEach(function (name) {
+      var best = tryMatch(name);
+      var aliases = (state.skillAliasMap && state.skillAliasMap[name]) || [];
+      aliases.forEach(function (alias) {
+        var at = tryMatch(alias);
+        if (at !== -1 && (best === -1 || at < best)) best = at;
+      });
+      if (best !== -1) found.push({ skill: name, at: best });
     });
     found.sort(function (a, b) { return a.at - b.at; });
-    var names = found.slice(0, 12).map(function (f) { return f.skill; });
+    var names = found.slice(0, 30).map(function (f) { return f.skill; });
     var ym = /(\d{1,2})\s*\+?\s*(?:years|yrs)/i.exec(String(text || ""));
     return { must: names.slice(0, 3), nice: names.slice(3), years: ym ? Number(ym[1]) : null };
   }
@@ -552,7 +562,7 @@
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         title: f.title,
-        summary: f.jd.slice(0, 400),
+        summary: f.jd.slice(0, 4000),
         experience: draft.years ? draft.years + "+ years" : "",
         locations: f.location,
         skills: all.join(", "),
@@ -617,7 +627,7 @@
       .then(function (r) { return r.ok ? r.json() : Promise.reject(new Error("Could not load the jobs.")); })
       .then(function (j) {
         state.reqs = Array.isArray(j.jobs) ? j.jobs : [];
-        state.skillOptions = Array.isArray(j.skillOptions) ? j.skillOptions : [];
+        state.skillOptions = Array.isArray(j.skillOptions) ? j.skillOptions : []; state.skillAliasMap = (j.skillAliasMap && typeof j.skillAliasMap === "object") ? j.skillAliasMap : {};
         var sel = document.getElementById("t-req-select");
         if (!sel) return;
         var current = keepJobId || sel.value || (state.reqs[0] && state.reqs[0].id) || "";

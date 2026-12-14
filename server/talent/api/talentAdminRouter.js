@@ -699,7 +699,7 @@ function createTalentAdminRouter({
             draft,
           };
         });
-      res.json({ ok: true, jobs, skillOptions: (defaultTaxonomyForJobs.skills || []).map((x) => x.name).sort() });
+      res.json({ ok: true, jobs, skillOptions: (defaultTaxonomyForJobs.skills || []).map((x) => x.name).sort(), skillAliasMap: Object.fromEntries((defaultTaxonomyForJobs.skills || []).map((x) => [x.name, Array.isArray(x.aliases) ? x.aliases : []])) });
     } catch {
       res.status(500).json({ ok: false, error: "Could not load the jobs." });
     }
