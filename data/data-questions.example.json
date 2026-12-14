@@ -1,0 +1,28 @@
+[
+  {
+    "type": "concept",
+    "level": "basic",
+    "text": "What is the difference between precision and recall, and when would you care more about one than the other?",
+    "rubric": {
+      "points": [
+        "Precision is the share of predicted positives that are correct",
+        "Recall is the share of actual positives that are found",
+        "Gives a case where missing positives is costly, favouring recall",
+        "Gives a case where false alarms are costly, favouring precision"
+      ]
+    }
+  },
+  {
+    "type": "scenario",
+    "level": "intermediate",
+    "text": "A demand forecast is accurate on average but badly wrong in festival weeks. How would you diagnose and improve it?",
+    "rubric": {
+      "points": [
+        "Checks error by week or segment instead of only the overall average",
+        "Adds holiday or event features to the model",
+        "Uses enough history to cover past festival periods",
+        "Validates on held-out festival weeks"
+      ]
+    }
+  }
+]

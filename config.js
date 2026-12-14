@@ -41,6 +41,8 @@ const config = {
   // Leave both unset to fall back to the old local-file behaviour (fine for local dev, not for Render).
   SUPABASE_URL: env.SUPABASE_URL || "",
   SUPABASE_SERVICE_KEY: env.SUPABASE_SERVICE_KEY || "",
+  // Assessments: secret for hashing invite codes (server/assess/invite.js). Value goes in .env only.
+  ASSESS_INVITE_PEPPER: env.ASSESS_INVITE_PEPPER || "",
   // Keep leads for life: 36500 days is 100 years. (0 does not work, it falls back to the default.)
   LEADS_RETENTION_DAYS: Number(env.LEADS_RETENTION_DAYS) || 36500,
   RATE_BURST_MAX: Number(env.RATE_BURST_MAX) || 3,
