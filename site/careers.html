@@ -1331,8 +1331,32 @@
     // recorded voice: play the clip of each part in turn. A part with no recording is spoken only if the server can
     // generate it in the same voice; otherwise the line is shown as text. No browser or system voice is ever used.
     if (voiceOn && !still && FG.staticAudio && p.parts.every(x => x.id)) { utterDone = false; playPart(0); }
+    else if (voiceOn && !still && FG.voiceSettings && FG.voiceSettings.enabled && (FG.voiceSettings.voice.kind === 'browser-default' || FG.voiceSettings.voice.kind === 'browser') && window.speechSynthesis) { utterDone = false; speakBrowser(p.text, seq); }
     else if (voiceOn && !still && FG.liveVoice) liveLine(p);
     else utterDone = true;
+  }
+  FG.voiceSettings = null;
+  FG.liveVoice = function (text) {
+    var vs = FG.voiceSettings;
+    if (!vs || !vs.enabled || vs.voice.kind !== 'chatterbox') return Promise.resolve(null);
+    return fetch('/api/genie/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: text }) })
+      .then(function (r) { return r.ok ? r.blob() : null; })
+      .then(function (blob) { return blob ? URL.createObjectURL(blob) : null; })
+      .catch(function () { return null; });
+  };
+  function speakBrowser(text, mySeq) {
+    try {
+      window.speechSynthesis.cancel();
+      var u = new SpeechSynthesisUtterance(text);
+      var vso = FG.voiceSettings.voice;
+      if (vso.kind === 'browser' && vso.name) {
+        var match = window.speechSynthesis.getVoices().filter(function (v) { return v.name === vso.name; })[0];
+        if (match) u.voice = match;
+      }
+      u.onend = function () { if (seq === mySeq) utterDone = true; };
+      u.onerror = function () { if (seq === mySeq) utterDone = true; };
+      window.speechSynthesis.speak(u);
+    } catch (e) { utterDone = true; }
   }
   function liveLine(p) {
     const my = seq, textOnly = () => { if (seq === my) { audioMode = 'none'; utterDone = true; } };
@@ -1648,6 +1672,11 @@
   requestAnimationFrame(frame);
 
   if (window.fetch) fetch('/genie-audio/G01.mp3', { method: 'HEAD' }).then(r => { FG.staticAudio = r.ok; }).catch(() => {});
+  if (window.fetch) fetch('/api/careers/voice-settings').then(r => r.ok ? r.json() : null).then(j => {
+    if (!j || !j.ok) return;
+    FG.voiceSettings = j.settings;
+    if (!j.settings.enabled) { btnVoice.style.display = 'none'; }
+  }).catch(() => {});
   FG.say = say;
   FG.hush = () => { stopAudio(); seq = null; audioMode = 'none'; utterDone = true; };   // silence the current line, keep its text
   FG.busy = () => talking || pending !== null;
