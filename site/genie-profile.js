@@ -382,7 +382,7 @@
           goTo('name');
         });
       },
-      who: function () { return lines['G-1'] ? who() : ''; },
+      who: function () { return who(); },
       /* just before the form is sent */
       sending: function (body) {
         if (token) body.append('applicationToken', token);
