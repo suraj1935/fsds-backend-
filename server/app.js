@@ -165,7 +165,7 @@ function createApp({ config, mailer, validateLead, leadsDir, store: givenStore, 
 
   const upload = multer({
     storage: multer.memoryStorage(),
-    limits: { fileSize: 5 * 1024 * 1024, files: 3, fields: 16, fieldSize: 16 * 1024, parts: 20 },
+    limits: { fileSize: 3 * 1024 * 1024, files: 3, fields: 16, fieldSize: 16 * 1024, parts: 20 },
     fileFilter: (req, file, cb) => (ALLOWED_EXT.includes(extOf(file.originalname)) ? cb(null, true) : cb(new Error("File type not allowed"))),
   });
 
@@ -222,7 +222,7 @@ function createApp({ config, mailer, validateLead, leadsDir, store: givenStore, 
     upload.any()(req, res, async (err) => {
       const fail = (error, field, status = 400) => res.status(status).json({ ok: false, success: false, error, reason: error, field });
       if (err) {
-        const msg = err.code === "LIMIT_FILE_SIZE" ? "That file is over 5 MB." : err.code === "LIMIT_FILE_COUNT" ? "Too many files attached." : err.message;
+        const msg = err.code === "LIMIT_FILE_SIZE" ? "That file is over 3 MB." : err.code === "LIMIT_FILE_COUNT" ? "Too many files attached." : err.message;
         return fail(msg, undefined);
       }
       try {
@@ -341,7 +341,7 @@ function createApp({ config, mailer, validateLead, leadsDir, store: givenStore, 
   });
 
   // ---- Interview chat: next question from the answers so far (off unless GENIE_QUESTIONS_ENABLED) ----
-  const interview = givenInterview || createInterview({ enabled: !!config.GENIE_QUESTIONS_ENABLED, aiEnabled: !!config.INTERVIEW_AI_ENABLED, dailyLimit: Number(config.INTERVIEW_AI_DAILY_LIMIT) || 200 });
+  const interview = givenInterview || createInterview({ enabled: !!config.GENIE_QUESTIONS_ENABLED, aiEnabled: () => loadInterviewAgentSettings().aiFollowUpsEnabled, dailyLimit: Number(config.INTERVIEW_AI_DAILY_LIMIT) || 200 });
   const interviewLimit = rateLimit({ windowMs: 10 * 60_000, max: 60, message: tooMany, standardHeaders: true, legacyHeaders: false });
   app.post("/api/careers/interview/next", interviewLimit, express.json({ limit: "32kb" }), async (req, res) => {
     try {
@@ -361,7 +361,7 @@ function createApp({ config, mailer, validateLead, leadsDir, store: givenStore, 
     upload.any()(req, res, async (err) => {
       const fail = (error, field, status = 400) => res.status(status).json({ ok: false, success: false, error, reason: error, field });
       if (err) {
-        const msg = err.code === "LIMIT_FILE_SIZE" ? "That file is over 5 MB." : err.code === "LIMIT_FILE_COUNT" ? "Too many files attached." : err.message;
+        const msg = err.code === "LIMIT_FILE_SIZE" ? "That file is over 3 MB." : err.code === "LIMIT_FILE_COUNT" ? "Too many files attached." : err.message;
         return fail(msg);
       }
       try {
@@ -568,6 +568,14 @@ function createApp({ config, mailer, validateLead, leadsDir, store: givenStore, 
         if (typeof v !== "object" || (v.decision !== undefined && !DEC.includes(v.decision)) || (v.state !== undefined && !["", "reviewed"].includes(v.state))) return res.status(400).json({ ok: false, error: "Bad review." });
         r.review = { state: v.state === "reviewed" || DEC.indexOf(v.decision) > 0 ? "reviewed" : "", decision: v.decision || "", removed: v.removed === true, at: new Date().toISOString() };
       }
+      if (b.moveToJob !== undefined) {
+        if (r.topic !== "Jobs") return res.status(400).json({ ok: false, error: "Only job applications can be moved." });
+        const title = clip(b.moveToJob, 160).trim();
+        const target = openings.load().openings.find((o) => o.status !== "closed" && String(o.title).trim().toLowerCase() === title.toLowerCase());
+        if (!title || !target) return res.status(400).json({ ok: false, error: "Choose an open role to move this candidate to." });
+        r.query = target.title;
+        r.review = { state: "", decision: "", removed: false, at: new Date().toISOString() };
+      }
       await store.updateLead(r.id, r);
       res.json({ ok: true, lead: publicLead(r) });
     } catch (e) { res.status(500).json({ ok: false, error: "Could not save." }); }
@@ -621,7 +629,7 @@ function createApp({ config, mailer, validateLead, leadsDir, store: givenStore, 
   // ---- Job description to text: the admin reads a JD file into the Add new job form. Nothing is stored or logged. ----
   app.post("/api/admin/jd-text", adminFails, adminWrite, (req, res) => {
     upload.single("jd")(req, res, async (err) => {
-      if (err) return res.status(400).json({ ok: false, error: err.code === "LIMIT_FILE_SIZE" ? "That file is over 5 MB." : "Could not read that file." });
+      if (err) return res.status(400).json({ ok: false, error: err.code === "LIMIT_FILE_SIZE" ? "That file is over 3 MB." : "Could not read that file." });
       const f = req.file;
       if (!f || !RESUME_EXT.includes(extOf(f.originalname)) || !fileLooksValid(f)) return res.status(400).json({ ok: false, error: "Please attach a PDF, DOC or DOCX file." });
       try {
@@ -661,6 +669,23 @@ function createApp({ config, mailer, validateLead, leadsDir, store: givenStore, 
       try { if (adminSessions) adminSessions.store.audit(req.admin && req.admin.type === "emergency" ? "emergency-key" : "user", "voice_settings_saved", "PUT", ""); } catch { /* audit must not block */ }
       res.json({ ok: true, settings: next });
     } catch (e) { console.error("voice settings save:", e.message); res.status(500).json({ ok: false, error: "Could not save the voice settings." }); }
+  });
+
+  // ---- Interview agent settings: owner-only switch for AI follow-up questions in the careers chat. ----
+  const interviewAgentFile = process.env.INTERVIEW_AGENT_SETTINGS_FILE || path.join(__dirname, "..", "data", "interview-agent-settings.json");
+  const cleanInterviewAgent = (v) => ({ aiFollowUpsEnabled: (v && typeof v === "object" && v.aiFollowUpsEnabled === true) });
+  const loadInterviewAgentSettings = () => { try { return cleanInterviewAgent(JSON.parse(fs.readFileSync(interviewAgentFile, "utf8"))); } catch (e) { return cleanInterviewAgent({}); } };
+  app.get("/api/admin/interview-agent-settings", adminFails, adminOwner, (req, res) => res.json({ ok: true, settings: loadInterviewAgentSettings() }));
+  app.put("/api/admin/interview-agent-settings", adminFails, adminOwner, express.json({ limit: "1kb" }), (req, res) => {
+    try {
+      const next = cleanInterviewAgent(req.body);
+      fs.mkdirSync(path.dirname(interviewAgentFile), { recursive: true });
+      const tmp = interviewAgentFile + ".tmp";
+      fs.writeFileSync(tmp, JSON.stringify(next, null, 2));
+      fs.renameSync(tmp, interviewAgentFile);
+      try { if (adminSessions) adminSessions.store.audit(req.admin && req.admin.type === "emergency" ? "emergency-key" : "user", "interview_agent_settings_saved", "PUT", ""); } catch { /* audit must not block */ }
+      res.json({ ok: true, settings: next });
+    } catch (e) { console.error("interview agent settings save:", e.message); res.status(500).json({ ok: false, error: "Could not save this setting." }); }
   });
 
   // ---- Talent Admin API (Step 10b). Off (404) unless TALENT_ADMIN_ENABLED=true and TALENT_ADMIN_KEY (>=24 chars) is set. ----

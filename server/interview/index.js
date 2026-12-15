@@ -15,6 +15,7 @@ function findOpening(title) {
 }
 
 function createInterview({ enabled = false, aiEnabled = false, env = process.env, llmFactory = null, now = () => Date.now(), dailyLimit = 200 } = {}) {
+  const aiOn = () => (typeof aiEnabled === "function" ? !!aiEnabled() : !!aiEnabled);
   let day = "";
   let used = 0;
   const takeCall = () => {
@@ -32,7 +33,7 @@ function createInterview({ enabled = false, aiEnabled = false, env = process.env
   }
 
   function makeAi(names) {
-    if (!aiEnabled || !env.LLM_API_KEY) return null;
+    if (!aiOn() || !env.LLM_API_KEY) return null;
     return async ({ cfg, topic, last }) => {
       if (!takeCall()) return null;
       const client = llmFactory ? llmFactory() : new (require("openai").OpenAI)({ apiKey: env.LLM_API_KEY, baseURL: env.LLM_BASE_URL || "https://ollama.com/v1", maxRetries: 0 });

@@ -559,7 +559,7 @@
 <script src="/widget/sourcing-links.js"></script>
 <script>
 (function(){
-  var KEY='fsds_admin_key',leads=[],tab='all',sample=false,openIds={},detailId=null,jdOpen=false;
+  var KEY='fsds_admin_key',leads=[],tab='all',sample=false,openIds={},detailId=null,jdOpen=false,movingId=null;
   var $=function(i){return document.getElementById(i)};
 
   /* ================= Insights: business numbers on the Leads page ================= */
@@ -851,10 +851,16 @@ function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){retur
     var meta=(l.experience?esc(l.experience)+' yrs · ':'')+'Applied '+esc(fmt(l.receivedAt).split(',').slice(0,2).join(','));
     var id=esc(l.id),b=function(a,t,c){return '<button class="btn '+(c||'btn-ghost')+'" data-ra="'+a+'|'+id+'" type="button">'+t+'</button>'};
     var acts='';
-    if(kind==='todo')acts=b('view','View resume','btn-ghost')+b('resume','Download resume')+b('reviewed','Mark reviewed')+b('accepted','Accept','btn-acc')+b('rejected','Reject','btn-rej')+b('remove','Remove from job','btn-lnk');
-    else if(kind==='done')acts=b('view','View resume','btn-ghost')+b('resume','Download resume')+b('undo','Change decision')+b('remove','Remove from job','btn-lnk');
+    if(movingId===l.id){var others=(openings||[]).filter(function(o){return o.status!=='closed'&&o.title.trim().toLowerCase()!==String(l.query||'').trim().toLowerCase()});acts='<select class="mv-sel" data-mv="'+id+'">'+(others.length?others.map(function(o){return '<option value="'+esc(o.title)+'">'+esc(o.title)+'</option>'}).join(''):'<option value="">No other open roles</option>')+'</select>'+b('move-confirm','Confirm move','btn-acc')+b('move-cancel','Cancel','btn-ghost')}
+    else
+    if(kind==='todo')acts=b('view','View resume','btn-ghost')+b('resume','Download resume')+b('reviewed','Mark reviewed')+b('accepted','Accept','btn-acc')+b('rejected','Reject','btn-rej')+b('move','Move to another job','btn-lnk')+b('remove','Remove from job','btn-lnk');
+    else if(kind==='done')acts=b('view','View resume','btn-ghost')+b('resume','Download resume')+b('undo','Change decision')+b('move','Move to another job','btn-lnk')+b('remove','Remove from job','btn-lnk');
     else acts=b('restore','Put back on this job');
     return '<div class="arow'+(low?' low':'')+'">'+scoreRing(l)+'<div><div class="an">'+esc(l.name||'Unnamed')+' '+badge+'</div><div class="as">'+meta+'</div>'+(kind==='gone'?'':'<div class="achips">'+chips+'</div>')+'</div><div class="aact">'+acts+'</div></div>'}
+  function moveLead(l,title){
+    if(sample){l.query=title;l.review={state:'',decision:'',removed:false,at:new Date().toISOString()};movingId=null;renderOpenings();return}
+    patch(l.id,{moveToJob:title}).then(function(){movingId=null;renderOpenings();toast('Moved to '+title)}).catch(function(){$('operr').textContent='Could not move that candidate. Try again.'})
+  }
   function renderDetail(o){
     var apps=jobApps(o),live=apps.filter(function(l){return !rv(l).removed}),gone=apps.filter(function(l){return rv(l).removed});
     var done=live.filter(function(l){return rv(l).state==='reviewed'||rv(l).decision}),todo=live.filter(function(l){return done.indexOf(l)<0});
@@ -890,6 +896,9 @@ function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){retur
     if(e.target.closest('#hjd')){jdOpen=!jdOpen;renderOpenings();return}
     var b=e.target.closest('[data-ra]');if(!b)return;
     var p=b.getAttribute('data-ra').split('|'),a=p[0],l=leads.filter(function(x){return x.id===p[1]})[0];if(!l)return;
+    if(a==='move'){movingId=l.id;renderOpenings();return}
+    if(a==='move-cancel'){movingId=null;renderOpenings();return}
+    if(a==='move-confirm'){var sel=document.querySelector('[data-mv="'+l.id+'"]');var title=sel?sel.value:'';if(!title){toast('Pick a role to move to');return}moveLead(l,title);return}
     if(a==='view'){var vf=(l.files||[])[0];
       $('rvtitle').textContent=(l.name||'Resume');$('rvnote').textContent='';$('rvtext').textContent='';$('rview').hidden=false;$('rview').dataset.lead=l.id;
       if(sample){$('rvnote').textContent='Sample data. Real applicants show the resume text here.';return}
