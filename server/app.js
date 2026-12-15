@@ -583,6 +583,30 @@ function createApp({ config, mailer, validateLead, leadsDir, store: givenStore, 
     } catch (e) { res.status(500).json({ ok: false, error: "Could not save." }); }
   });
 
+  // Move a Hiring candidate into the Talent resource pool: finds the Talent candidate this lead's
+  // resume was already ingested as (via the Jobs intake pipeline) and flips resourcePoolVisible on
+  // that record. Uses the ordinary Leads admin key (adminWrite), not the separate Talent key, since
+  // this is triggered from the Hiring tab. If no Talent candidate exists yet for this lead (no resume
+  // was processed), it says so rather than silently doing nothing.
+  app.patch("/api/admin/leads/:id/talent-pool", adminFails, adminWrite, async (req, res) => {
+    try {
+      const r = await store.getLead(req.params.id);
+      if (!r) return res.status(404).json({ ok: false, error: "Not found" });
+      const repo = (talentAdmin && talentAdmin.repo) || (talentIntake && talentIntake.repo) || null;
+      if (!repo) return res.status(400).json({ ok: false, error: "Talent is not set up on this server yet." });
+      const app1 = repo.findApplicationByLeadId(r.id);
+      if (!app1 || !app1.candidateId) {
+        return res.status(404).json({ ok: false, error: "No Talent profile for this candidate yet. Their resume has not been processed into Talent." });
+      }
+      const cand = repo.getCandidateById(app1.candidateId);
+      if (!cand || cand.erasedAt) {
+        return res.status(404).json({ ok: false, error: "Their Talent profile was erased, so they cannot be added to the pool." });
+      }
+      const updated = repo.updateCandidate(cand.id, { resourcePoolVisible: true }, "admin-leads");
+      res.json({ ok: true, resourcePoolVisible: !!updated.resourcePoolVisible });
+    } catch (e) { console.error("move to talent pool:", e.message); res.status(500).json({ ok: false, error: "Could not add this candidate to the pool." }); }
+  });
+
 
   // ---- Job openings: public list for the careers page, full control for the owner ----
   app.get("/api/openings", (req, res) => {

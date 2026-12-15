@@ -454,7 +454,7 @@
   <header class="top"><div class="wrap">
     <img src="https://ml-media-center.s3.amazonaws.com/3a040b3a-f5d3-403d-8f74-27643c12017d/259713ce-4a01-11f1-93f2-7a5a47f120b9/FSDS-logo.png" alt="" />
     <h1>Admin <small>Leads, careers and talent</small></h1>
-    <nav class="views" aria-label="Sections"><button class="vw on" type="button" data-view="leads">Leads</button><button class="vw" type="button" data-view="openings">Hiring <em id="c-open">0</em></button><button class="vw" type="button" data-view="talent">Talent</button><button class="vw" type="button" data-view="integrations">Sourcing</button><button class="vw" type="button" data-view="settings">Settings</button></nav>
+    <nav class="views" aria-label="Sections"><button class="vw on" type="button" data-view="leads">Leads</button><button class="vw" type="button" data-view="openings">Hiring <em id="c-open">0</em></button><button class="vw" type="button" data-view="talent">Talent</button><button class="vw" type="button" data-view="resources">Resources</button><button class="vw" type="button" data-view="integrations">Sourcing</button><button class="vw" type="button" data-view="settings">Settings</button></nav>
     <span class="sp"></span>
     <button class="btn btn-ghost btn-sm hide-s" id="csv" type="button">Export CSV</button>
     <button class="btn btn-ghost btn-sm" id="refresh" type="button">Refresh</button>
@@ -513,6 +513,7 @@
     <div class="empty" id="oempty"><h3>No roles yet.</h3><p>Add your first opening. It appears on the careers page straight away.</p></div>
   </div>
   <div class="wrap" id="viewTalent" style="display:none"></div>
+  <div class="wrap" id="viewResources" style="display:none"></div>
   <div class="wrap" id="viewIntegrations" style="display:none">
     <div class="panel"><h2>Find openings on job portals</h2>
       <p class="muted">Set your filters once, then open the same search on each portal. Each search opens in a new tab. Nothing is sent anywhere until you click a button.</p>
@@ -913,8 +914,8 @@ function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){retur
     var acts='';
     if(movingId===l.id){var others=(openings||[]).filter(function(o){return o.status!=='closed'&&o.title.trim().toLowerCase()!==String(l.query||'').trim().toLowerCase()});acts='<select class="mv-sel" data-mv="'+id+'">'+(others.length?others.map(function(o){return '<option value="'+esc(o.title)+'">'+esc(o.title)+'</option>'}).join(''):'<option value="">No other open roles</option>')+'</select>'+b('move-confirm','Confirm move','btn-acc')+b('move-cancel','Cancel','btn-ghost')}
     else
-    if(kind==='todo')acts=b('view','View resume','btn-ghost')+b('resume','Download resume')+b('reviewed','Mark reviewed')+b('accepted','Accept','btn-acc')+b('rejected','Reject','btn-rej')+b('move','Move to another job','btn-lnk')+b('remove','Remove from job','btn-lnk');
-    else if(kind==='done')acts=b('view','View resume','btn-ghost')+b('resume','Download resume')+b('undo','Change decision')+b('move','Move to another job','btn-lnk')+b('remove','Remove from job','btn-lnk');
+    if(kind==='todo')acts=b('view','View resume','btn-ghost')+b('resume','Download resume')+b('reviewed','Mark reviewed')+b('accepted','Accept','btn-acc')+b('rejected','Reject','btn-rej')+b('move','Move to another job','btn-lnk')+b('pool','Move to talent pool','btn-lnk')+b('remove','Remove from job','btn-lnk');
+    else if(kind==='done')acts=b('view','View resume','btn-ghost')+b('resume','Download resume')+b('undo','Change decision')+b('move','Move to another job','btn-lnk')+b('pool','Move to talent pool','btn-lnk')+b('remove','Remove from job','btn-lnk');
     else acts=b('restore','Put back on this job');
     return '<div class="arow'+(low?' low':'')+'">'+scoreRing(l)+'<div><div class="an">'+esc(l.name||'Unnamed')+' '+badge+'</div><div class="as">'+meta+'</div>'+(kind==='gone'?'':'<div class="achips">'+chips+'</div>')+'</div><div class="aact">'+acts+'</div></div>'}
   function moveLead(l,title){
@@ -973,6 +974,7 @@ function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){retur
     else if(a==='undo'){setReview(l,{state:'',decision:''});toast('Moved back to To review')}
     else if(a==='remove'){setReview(l,{removed:true});toast('Removed from this job. Still in Leads.')}
     else if(a==='restore'){setReview(l,{removed:false});toast('Put back on this job')}
+    else if(a==='pool'){if(sample){toast('Sample data: real candidates can be added to the pool here');return}api('/api/admin/leads/'+encodeURIComponent(l.id)+'/talent-pool',{method:'PATCH'}).then(function(r){return r.json().then(function(j){return {ok:r.ok,body:j}})}).then(function(res){if(!res.ok)throw new Error(res.body.error||'Could not add to the pool.');toast('Added to the Talent resource pool')}).catch(function(err){toast(err.message||'Could not add to the pool.')})}
   });
   function fillSelect(el,arr,labels){el.innerHTML=arr.map(function(v){return '<option value="'+esc(v)+'">'+esc(labels?(labels[v]||v):(v||'Not specified'))+'</option>'}).join('')}
   function openModal(o){
@@ -1104,6 +1106,7 @@ function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){retur
 </script>
 <script src="/widget/talent-escape.js"></script>
 <script src="/widget/talent-ui.js"></script>
+<script src="/widget/resources-ui.js"></script>
 <script src="/widget/admin-settings.js"></script>
 <script src="/widget/admin-shell.js"></script>
 </body>
