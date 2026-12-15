@@ -140,6 +140,8 @@ function createApp({ config, mailer, validateLead, leadsDir, store: givenStore, 
     app.get("/admin/" + f, (req, res) => res.type("application/javascript").set("Cache-Control", "no-store").sendFile(path.join(publicDir, f)));
   }
   app.get("/careers", (req, res) => res.set("Cache-Control", "no-store").sendFile(path.join(__dirname, "..", "site", "careers.html")));
+  app.get("/resources", (req, res) => res.set("Cache-Control", "no-store").sendFile(path.join(__dirname, "..", "site", "resources.html")));
+  app.get("/projects", (req, res) => res.set("Cache-Control", "no-store").sendFile(path.join(__dirname, "..", "site", "projects.html")));
   // An experiment: the same careers page with a switch on. Not linked anywhere and kept out of search.
   // /careers itself is not touched. It needs the profile flow and the genie chat.
   app.get("/careers/exp", (req, res, next) => {
