@@ -2847,6 +2847,42 @@ el.addEventListener('animationiteration',function(){i=(i+1)%l.length;el.textCont
 
 </script>
 
+<style id="genie-launcher-style">
+  .genie-launcher{position:fixed;right:22px;bottom:22px;z-index:200;display:flex;align-items:flex-end;gap:10px;font-family:'Manrope',system-ui,sans-serif}
+  .genie-launcher-teaser{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--line,#e5e2f5);border-radius:16px;padding:10px 12px;box-shadow:0 10px 28px rgba(31,20,90,.14);font-size:13.5px;font-weight:700;color:var(--ink,#1a1530);white-space:nowrap;animation:genieTeaserIn .35s ease;cursor:pointer}
+  .genie-launcher-teaser button{border:0;background:transparent;color:var(--muted,#8a84a6);font-size:15px;line-height:1;cursor:pointer;padding:2px}
+  .genie-launcher-btn{width:60px;height:60px;border-radius:50%;border:0;cursor:pointer;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,var(--people,#ff6a3d) 0%,var(--impact,#6d3bf5) 55%,var(--tech,#1d8cff) 100%);box-shadow:0 10px 26px rgba(109,59,245,.32);flex:0 0 auto;transition:transform .2s ease}
+  .genie-launcher-btn:hover{transform:scale(1.06)}
+  .genie-launcher-btn svg{width:30px;height:30px}
+  @keyframes genieTeaserIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+  @media (max-width:560px){.genie-launcher{right:14px;bottom:14px}.genie-launcher-teaser{display:none}}
+</style>
+<div class="genie-launcher" id="genieLauncher">
+  <div class="genie-launcher-teaser" id="genieTeaser"><span>Hi, need help? &#x1F44B;</span><button type="button" id="genieTeaserClose" aria-label="Dismiss">&times;</button></div>
+  <button type="button" class="genie-launcher-btn" id="genieLauncherBtn" aria-label="Ask the FSDS Genie">
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 2a1 1 0 011 1v1.06A7.002 7.002 0 0119 11v3.382l1.447 2.894A1 1 0 0119.553 19H4.447a1 1 0 01-.894-1.724L5 14.382V11a7.002 7.002 0 016-6.94V3a1 1 0 011-1z" fill="#fff"/><circle cx="12" cy="21" r="1.4" fill="#fff"/></svg>
+  </button>
+</div>
+<script id="genie-launcher-script">
+(function(){
+  var KEY = 'fsds_genie_teaser_dismissed';
+  var teaser = document.getElementById('genieTeaser');
+  var closeBtn = document.getElementById('genieTeaserClose');
+  var btn = document.getElementById('genieLauncherBtn');
+  var band = document.getElementById('gband');
+  if (sessionStorage.getItem(KEY) === '1' && teaser) teaser.style.display = 'none';
+  function goToGenie(){
+    if (band) band.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+  if (btn) btn.addEventListener('click', goToGenie);
+  if (teaser) teaser.addEventListener('click', function(e){ if (e.target !== closeBtn) goToGenie(); });
+  if (closeBtn) closeBtn.addEventListener('click', function(e){
+    e.stopPropagation();
+    if (teaser) teaser.style.display = 'none';
+    try { sessionStorage.setItem(KEY, '1'); } catch (err) {}
+  });
+})();
+</script>
 </body>
 </html>
 
