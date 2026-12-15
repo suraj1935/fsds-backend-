@@ -42,6 +42,7 @@ function rowToCandidate(r) {
     location: r.location || "",
     status: r.status,
     erasedAt: r.erased_at || null,
+    resourcePoolVisible: !!r.resource_pool_visible,
     createdAt: r.created_at,
     updatedAt: r.updated_at,
   };
@@ -325,6 +326,7 @@ class SqliteTalentRepository extends ITalentRepository {
       location: candidate.location || "",
       status: candidate.status || "active",
       erasedAt: candidate.erasedAt || null,
+      resourcePoolVisible: candidate.resourcePoolVisible === true,
       createdAt: candidate.createdAt || now,
       updatedAt: candidate.updatedAt || now,
     };
@@ -337,8 +339,8 @@ class SqliteTalentRepository extends ITalentRepository {
     const stmt = this.db.prepare(`
       INSERT INTO candidates (
         id, name, email, normalized_email, phone, normalized_phone,
-        current_title, experience_years, location, status, erased_at, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+        current_title, experience_years, location, status, erased_at, resource_pool_visible, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
     `);
 
     stmt.run(
@@ -353,6 +355,7 @@ class SqliteTalentRepository extends ITalentRepository {
       record.location,
       record.status,
       record.erasedAt,
+      record.resourcePoolVisible ? 1 : 0,
       record.createdAt,
       record.updatedAt
     );
@@ -406,7 +409,7 @@ class SqliteTalentRepository extends ITalentRepository {
     const stmt = this.db.prepare(`
       UPDATE candidates SET
         name = ?, email = ?, normalized_email = ?, phone = ?, normalized_phone = ?,
-        current_title = ?, experience_years = ?, location = ?, status = ?, erased_at = ?, updated_at = ?
+        current_title = ?, experience_years = ?, location = ?, status = ?, erased_at = ?, resource_pool_visible = ?, updated_at = ?
       WHERE id = ?;
     `);
 
@@ -421,6 +424,7 @@ class SqliteTalentRepository extends ITalentRepository {
       updated.location,
       updated.status,
       updated.erasedAt,
+      updated.resourcePoolVisible ? 1 : 0,
       updated.updatedAt,
       id
     );

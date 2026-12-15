@@ -130,6 +130,7 @@ class InMemoryTalentRepository extends ITalentRepository {
       location: candidate.location || "",
       status: candidate.status || "active",
       erasedAt: candidate.erasedAt || null,
+      resourcePoolVisible: candidate.resourcePoolVisible === true,
       createdAt: candidate.createdAt || now,
       updatedAt: candidate.updatedAt || now,
     };

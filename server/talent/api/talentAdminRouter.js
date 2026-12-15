@@ -21,6 +21,7 @@ const { buildFitMessages, parseFitReply, guardFitOpinion, FIT_PROMPT_VERSION } =
 const { validateAndFilterReply, applyAddOnlyMode } = require("../ai/schema");
 const { detectPromptInjection } = require("../ai/injection");
 const careersJobs = require("../jobs/careersJobs");
+const resourcesBench = require("../../resources");
 const defaultTaxonomyForJobs = require("../taxonomy/skills.json");
 const {
   validateBaseUrl,
@@ -29,7 +30,7 @@ const {
   updateSettings,
 } = require("../admin/talentSettings");
 
-const MAX_UPLOAD_BYTES = 5 * 1024 * 1024; // 5 MB
+const MAX_UPLOAD_BYTES = 3 * 1024 * 1024; // 3 MB
 const ALLOWED_FORMATS = new Set(["pdf", "docx", "doc"]);
 
 function sha256Buf(v) {
@@ -568,6 +569,7 @@ function createTalentAdminRouter({
           experienceYears: cand.experienceYears !== null && cand.experienceYears !== undefined ? cand.experienceYears : pj.experience ?? null,
           experienceSource: pj.experienceSource || (cand.experienceYears !== null && cand.experienceYears !== undefined ? "stated" : null),
           concerns,
+          resourcePoolVisible: !!cand.resourcePoolVisible,
           resumeStatus: latest ? latest.processingStatus : "Unknown",
           flag: resumeFlag(latest),
         },
@@ -1090,6 +1092,83 @@ function createTalentAdminRouter({
   });
 
   // 7. Audit log (field names and IDs only)
+
+  // ---- Resource pool: an anonymized, cross-job view of people available to place. Combines the admin-maintained
+  // bench (server/resources.js - no name field at all, public by design) with Talent candidates a recruiter has
+  // explicitly marked visible here. Matching reuses the same scoring used for careers-page jobs; an ad-hoc JD
+  // (one that is not a listed opening) is scored the same way, built from skills detected in the pasted text. ----
+  router.patch("/candidate/:id/pool", jsonBody, (req, res) => {
+    try {
+      const cand = repo.getCandidateById(String(req.params.id));
+      if (!cand || cand.erasedAt) return res.status(404).json({ ok: false, error: "Candidate not found." });
+      const visible = (req.body || {}).visible === true;
+      const updated = repo.updateCandidate(cand.id, { resourcePoolVisible: visible }, "talent-admin");
+      res.json({ ok: true, candidateId: updated.id, resourcePoolVisible: !!updated.resourcePoolVisible });
+    } catch (e) {
+      res.status(500).json({ ok: false, error: "Could not save this." });
+    }
+  });
+
+  function benchPoolEntry(o) {
+    return { source: "bench", id: "bench-" + o.id, label: "Bench profile " + o.id, role: o.role, experience: o.experience, location: o.location, skills: o.skills || [], noticePeriod: o.noticePeriod || "" };
+  }
+  function candidatePoolEntry(cand) {
+    const skills = (repo.listCandidateSkills(cand.id) || []).map((s) => s.skill).filter(Boolean);
+    return { source: "talent", id: "talent-" + cand.id, label: makePseudonym(cand), role: cand.currentTitle || "", experience: cand.experienceYears != null ? cand.experienceYears + " years" : "", location: cand.location || "", skills, noticePeriod: "" };
+  }
+  function visiblePoolCandidates(repo) {
+    return repo.listCandidates({ excludeErased: true }).filter((c) => !c.erasedAt && c.name !== "Erased" && c.resourcePoolVisible);
+  }
+
+  router.get("/pool", (req, res) => {
+    try {
+      const bench = resourcesBench.load().filter((o) => o.availability === "available").map(benchPoolEntry);
+      const cands = visiblePoolCandidates(repo).map(candidatePoolEntry);
+      res.json({ ok: true, pool: bench.concat(cands) });
+    } catch (e) {
+      res.status(500).json({ ok: false, error: "Could not load the resource pool." });
+    }
+  });
+
+  router.post("/pool/match", jsonBody, (req, res) => {
+    try {
+      const body = req.body || {};
+      let jobRequirement;
+      let detectedSkills = [];
+      if (body.jobId) {
+        const job = repo.getJobById(String(body.jobId));
+        if (!job) return res.status(404).json({ ok: false, error: "Job not found." });
+        jobRequirement = job;
+        detectedSkills = Array.from(new Set([...(job.mandatorySkills || []), ...(job.preferredSkills || [])]));
+      } else {
+        const text = String(body.jdText || "").slice(0, 8000);
+        if (!text.trim()) return res.status(400).json({ ok: false, error: "Paste a job description, or pick an open role." });
+        detectedSkills = careersJobs.skillsInText(text);
+        if (!detectedSkills.length) return res.status(400).json({ ok: false, error: "No recognized skills were found in that text. Try naming specific skills (e.g. Apex, Python, SQL)." });
+        const yrsMatch = text.match(/(\d+)\s*\+?\s*years?/i);
+        jobRequirement = { id: "adhoc", title: "Ad-hoc requirement", status: "open", confirmed: true, summary: text, mandatorySkills: detectedSkills, preferredSkills: [], minimumExperience: yrsMatch ? Number(yrsMatch[1]) : null, experienceSkills: [] };
+      }
+      let ranked;
+      try { ranked = rankCandidatesForJob({ ...loadMatchInputs(repo), jobRequirement }); }
+      catch (e) { return res.status(400).json({ ok: false, error: "This job cannot be used for matching yet. It must be confirmed and open." }); }
+      const visibleCandidates = new Map(visiblePoolCandidates(repo).map((c) => [c.id, c]));
+      const talentResults = ranked
+        .filter((r) => visibleCandidates.has(r.candidateId))
+        .map((r) => ({ source: "talent", id: "talent-" + r.candidateId, label: makePseudonym(visibleCandidates.get(r.candidateId)), score: r.overallScore, matched: r.matchedMust, missing: r.missingMust }));
+      const benchResults = resourcesBench.load().filter((o) => o.availability === "available").map((o) => {
+        const skillSet = (o.skills || []).map((s) => String(s).toLowerCase());
+        const matched = detectedSkills.filter((s) => skillSet.includes(String(s).toLowerCase()));
+        const missing = detectedSkills.filter((s) => !skillSet.includes(String(s).toLowerCase()));
+        const score = detectedSkills.length ? Math.round((matched.length / detectedSkills.length) * 100) : 0;
+        return { source: "bench", id: "bench-" + o.id, label: "Bench profile " + o.id, role: o.role, experience: o.experience, score, matched, missing };
+      });
+      const results = talentResults.concat(benchResults).sort((a, b) => b.score - a.score);
+      res.json({ ok: true, detectedSkills, jobTitle: jobRequirement.title, results });
+    } catch (e) {
+      res.status(500).json({ ok: false, error: "Could not run this match." });
+    }
+  });
+
   router.get("/audit", (req, res) => {
     try {
       const limit = Number((req.query && req.query.limit) || 100);

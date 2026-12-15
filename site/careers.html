@@ -729,7 +729,7 @@
       <p>Applying for a listed role, or none of them fit yet? Share your details and we will keep them for the right opening.</p>
       <ul>
         <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>One short form, no account needed</li>
-        <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>PDF or Word resume, up to 5 MB</li>
+        <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>PDF or Word resume, up to 3 MB</li>
         <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Prefer email? Write to <a href="mailto:contact@fsdss.com">contact@fsdss.com</a></li>
       </ul>
     </div>
@@ -1054,7 +1054,7 @@
     var n=form.name.value.trim(),m=form.email.value.trim();
     if(!n||!/^\S+@\S+\.\S+$/.test(m)){say('Please add your name and a valid email.','err');return}
     if(!document.getElementById('f-ok').checked){say('Please tick the box so we can store your details.','err');return}
-    var f=form.resume.files[0];if(f&&f.size>5*1024*1024){say('That file is over 5 MB. Please attach a smaller one.','err');return}
+    var f=form.resume.files[0];if(f&&f.size>3*1024*1024){say('That file is over 3 MB. Please attach a smaller one.','err');return}
     gCollect();btn.disabled=true;say('Sending...','ok');
     var body=new FormData(form);if(G.profile)G.profile.sending(body);
     fetch(API+'/api/apply',{method:'POST',body:body}).then(function(r){if(!r.ok)throw 0;return r.json().catch(function(){return{}})})

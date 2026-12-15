@@ -306,6 +306,43 @@
       .catch(function () { var m = byId("v-msg"); if (m) { m.textContent = "Cannot load the voice settings."; m.style.color = "#a12d0a"; } });
   }
 
+  // ---- interview agent (owner): whether the careers chat may ask an AI-written follow-up question ----
+  function buildInterviewAgentPanel() {
+    var panel = el("div", "panel");
+    panel.id = "panelInterviewAgent";
+    panel.appendChild(el("h2", "", "AI interview follow-ups"));
+    panel.appendChild(el("p", "muted", "When on, the careers chat may ask one AI-written follow-up question after a vague answer. When off, it only uses the fixed questions."));
+    var l = el("label", "f");
+    l.style.cssText = "display:flex;gap:10px;align-items:center;margin-bottom:8px";
+    var c = el("input"); c.type = "checkbox"; c.id = "ia-on"; c.style.cssText = "width:auto;margin:0";
+    l.appendChild(c); l.appendChild(document.createTextNode("Let the interview chat ask AI follow-up questions"));
+    panel.appendChild(l);
+    var save = el("button", "btn btn-primary btn-sm", "Save"); save.type = "button";
+    var msg = el("p", "", ""); msg.id = "ia-msg"; msg.style.fontWeight = "600";
+    panel.appendChild(save); panel.appendChild(msg);
+    save.addEventListener("click", function () {
+      msg.style.color = "";
+      save.disabled = true; msg.textContent = "Saving...";
+      api("/api/admin/interview-agent-settings", { method: "PUT", json: { aiFollowUpsEnabled: c.checked } }).then(function (r) {
+        if (!r.ok) return failMessage(r, "Could not save.").then(function (m) { msg.textContent = m; msg.style.color = "#a12d0a"; });
+        msg.textContent = "Saved."; msg.style.color = "#1a8f4c";
+        return loadAudit();
+      }).catch(function () { msg.textContent = "Could not save."; msg.style.color = "#a12d0a"; }).then(function () { save.disabled = false; });
+    });
+    panel._apply = function (cfg) { c.checked = !!(cfg && cfg.aiFollowUpsEnabled); };
+    return panel;
+  }
+
+  function loadInterviewAgent() {
+    var p = byId("panelInterviewAgent");
+    if (!p) return Promise.resolve();
+    return api("/api/admin/interview-agent-settings").then(function (r) {
+      if (!r.ok) throw new Error("interview-agent");
+      return r.json();
+    }).then(function (j) { p._apply(j.settings || {}); })
+      .catch(function () { var m = byId("ia-msg"); if (m) { m.textContent = "Cannot load this setting."; m.style.color = "#a12d0a"; } });
+  }
+
   // ---- recent activity (read only) ----
   function loadAudit() {
     var list = byId("auditList");
@@ -333,7 +370,7 @@
 
   function loadAll() {
     setError("");
-    return loadStatus().then(loadUsers).then(loadDomains).then(loadVoice).then(loadAudit);
+    return loadStatus().then(loadUsers).then(loadDomains).then(loadVoice).then(loadInterviewAgent).then(loadAudit);
   }
 
   function wire() {
@@ -342,6 +379,7 @@
     if (!uf || !df) return;
     var aiPanel = byId("panelAi");
     if (aiPanel && !byId("panelVoice")) aiPanel.parentNode.insertBefore(buildVoicePanel(), aiPanel);
+    if (aiPanel && !byId("panelInterviewAgent")) aiPanel.parentNode.insertBefore(buildInterviewAgentPanel(), aiPanel);
     uf.addEventListener("submit", function (e) {
       e.preventDefault();
       setError("");

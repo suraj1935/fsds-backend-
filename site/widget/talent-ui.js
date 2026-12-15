@@ -332,6 +332,73 @@
 
     body.appendChild(candPanel);
 
+    // d2. Resource pool: anonymized, cross-job view (bench + visible Talent candidates), with JD matching.
+    var poolPanel = el("div", "panel");
+    poolPanel.style.marginTop = "16px";
+    poolPanel.appendChild(el("h2", "", "Resource pool"));
+    poolPanel.appendChild(el("p", "", "People available to place across any role: the admin-maintained bench, plus Talent candidates marked visible above. Always anonymized - no names, emails or phone numbers."));
+    var poolList = el("div");
+    poolList.id = "t-pool-list";
+    poolList.style.marginBottom = "14px";
+    poolPanel.appendChild(poolList);
+
+    poolPanel.appendChild(el("h3", "", "Find matches for a role"));
+    var matchRow = el("div");
+    matchRow.style.cssText = "display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px";
+    var matchJobSel = el("select");
+    matchJobSel.id = "t-pool-job-select";
+    matchJobSel.style.cssText = "padding:8px 12px;border-radius:10px;border:1.5px solid var(--line);max-width:280px";
+    var noJobOpt = el("option", "", "Pick an open, confirmed role (optional)");
+    noJobOpt.value = "";
+    matchJobSel.appendChild(noJobOpt);
+    matchRow.appendChild(matchJobSel);
+    poolPanel.appendChild(matchRow);
+    var orNote = el("p", "", "Or paste a job description that is not on the careers page:");
+    orNote.style.cssText = "font-size:.85rem;color:#76748f;margin:6px 0 4px";
+    poolPanel.appendChild(orNote);
+    var matchJd = el("textarea");
+    matchJd.id = "t-pool-jd";
+    matchJd.rows = 5;
+    matchJd.maxLength = 8000;
+    matchJd.placeholder = "Paste the job description here";
+    matchJd.style.cssText = "width:100%";
+    poolPanel.appendChild(matchJd);
+    var matchBtn = el("button", "btn btn-primary btn-sm", "Find matches");
+    matchBtn.type = "button";
+    matchBtn.id = "t-pool-match-btn";
+    matchBtn.style.marginTop = "8px";
+    poolPanel.appendChild(matchBtn);
+    var matchErr = el("p", "err");
+    matchErr.id = "t-pool-match-err";
+    poolPanel.appendChild(matchErr);
+    var matchOut = el("div");
+    matchOut.id = "t-pool-match-out";
+    matchOut.style.marginTop = "10px";
+    poolPanel.appendChild(matchOut);
+
+    matchJobSel.addEventListener("change", function () { if (matchJobSel.value) matchJd.value = ""; });
+    matchJd.addEventListener("input", function () { if (matchJd.value.trim()) matchJobSel.value = ""; });
+
+    matchBtn.addEventListener("click", function () {
+      matchErr.textContent = "";
+      clearEl(matchOut);
+      var jobId = matchJobSel.value, jdText = matchJd.value.trim();
+      if (!jobId && !jdText) { matchErr.textContent = "Pick an open role, or paste a job description."; return; }
+      matchBtn.disabled = true;
+      matchBtn.textContent = "Matching...";
+      var reqBody = jobId ? { jobId: jobId } : { jdText: jdText };
+      tApi("/api/admin/talent/pool/match", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(reqBody) })
+        .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, body: j }; }); })
+        .then(function (res) {
+          if (!res.ok) { matchErr.textContent = safeText(res.body.error || "Could not run this match."); return; }
+          renderPoolMatch(res.body, matchOut);
+        })
+        .catch(function () { matchErr.textContent = "Could not reach the server."; })
+        .then(function () { matchBtn.disabled = false; matchBtn.textContent = "Find matches"; });
+    });
+
+    body.appendChild(poolPanel);
+
     // e. Settings
     var setPanel = el("div", "panel");
     setPanel.id = "t-ai-panel";
@@ -1011,13 +1078,78 @@
         state.settings = j.settings;
         showBody();
         if (!j.skip) renderSettings();
-        return Promise.all([loadJobsDropdown().then(function () { return loadRequirements(); }), loadCandidates(), loadAudit()]);
+        return Promise.all([loadJobsDropdown().then(function () { return loadRequirements(); }).then(fillPoolJobSelect), loadCandidates(), loadAudit(), loadPool()]);
       })
       .catch(function (err) {
         if (err !== 0) {
           showGate(err instanceof TypeError || !err || !err.message ? "Cannot reach the server." : err.message);
         }
       });
+  }
+
+    function fillPoolJobSelect() {
+    var sel = document.getElementById("t-pool-job-select");
+    if (!sel) return;
+    var current = sel.value;
+    while (sel.options.length > 1) sel.remove(1);
+    (state.reqs || []).filter(function (j) { return j.state === "confirmed"; }).forEach(function (job) {
+      var opt = el("option", "", job.title);
+      opt.value = job.id;
+      sel.appendChild(opt);
+    });
+    sel.value = current || "";
+  }
+
+  function loadPool() {
+    var list = document.getElementById("t-pool-list");
+    if (!list) return Promise.resolve();
+    return tApi("/api/admin/talent/pool").then(function (r) { return r.ok ? r.json() : Promise.reject(0); })
+      .then(function (j) {
+        clearEl(list);
+        var pool = j.pool || [];
+        if (!pool.length) { list.appendChild(el("p", "", "Nobody is in the pool yet.")); return; }
+        pool.forEach(function (o) {
+          var row = el("div");
+          row.style.cssText = "padding:8px 0;border-bottom:1px solid var(--line)";
+          var title = (o.role || "Profile") + (o.experience ? " - " + safeText(o.experience) : "");
+          row.appendChild(el("div", "", safeText(o.label) + " - " + safeText(title)));
+          if ((o.skills || []).length) {
+            var sk = el("div", "");
+            sk.style.cssText = "font-size:.82rem;color:#76748f";
+            sk.textContent = o.skills.join(", ");
+            row.appendChild(sk);
+          }
+          list.appendChild(row);
+        });
+      })
+      .catch(function () { clearEl(list); list.appendChild(el("p", "err", "Could not load the resource pool.")); });
+  }
+
+  function renderPoolMatch(data, out) {
+    clearEl(out);
+    if ((data.detectedSkills || []).length) {
+      out.appendChild(el("p", "", "Matching on: " + data.detectedSkills.join(", ")));
+    }
+    var results = data.results || [];
+    if (!results.length) { out.appendChild(el("p", "", "No one in the pool matches yet.")); return; }
+    results.forEach(function (r) {
+      var row = el("div");
+      row.style.cssText = "padding:8px 0;border-bottom:1px solid var(--line)";
+      row.appendChild(el("div", "", safeText(r.label) + " - " + (r.score != null ? Math.round(r.score) + "%" : "")));
+      if ((r.matched || []).length) {
+        var m = el("div", "");
+        m.style.cssText = "font-size:.82rem;color:#1a8f4c";
+        m.textContent = "Has: " + r.matched.join(", ");
+        row.appendChild(m);
+      }
+      if ((r.missing || []).length) {
+        var mi = el("div", "");
+        mi.style.cssText = "font-size:.82rem;color:#a12d0a";
+        mi.textContent = "Missing: " + r.missing.join(", ");
+        row.appendChild(mi);
+      }
+      out.appendChild(row);
+    });
   }
 
   function loadCandidates() {
@@ -1551,6 +1683,34 @@
           (d.experienceYears != null ? String(d.experienceYears) + " years (" + safeText(d.experienceSource || "stated") + ")" : "Not stated")
       )
     );
+
+    var poolLabel = el("label", "f");
+    poolLabel.style.cssText = "display:flex;gap:8px;align-items:center;margin:4px 0 10px";
+    var poolChk = el("input");
+    poolChk.type = "checkbox";
+    poolChk.id = "t-pool-visible";
+    poolChk.style.width = "auto";
+    poolChk.checked = !!d.resourcePoolVisible;
+    poolLabel.appendChild(poolChk);
+    poolLabel.appendChild(document.createTextNode("Show this person (anonymized) in the Resource pool, for other roles"));
+    card.appendChild(poolLabel);
+    var poolMsg = el("span", "");
+    poolMsg.id = "t-pool-msg";
+    poolMsg.style.cssText = "font-size:.82rem;color:#76748f";
+    card.appendChild(poolMsg);
+    poolChk.addEventListener("change", function () {
+      var want = poolChk.checked;
+      poolMsg.textContent = "Saving...";
+      tApi("/api/admin/talent/candidate/" + encodeURIComponent(d.id) + "/pool", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ visible: want }) })
+        .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, body: j }; }); })
+        .then(function (res) {
+          if (!res.ok) { poolChk.checked = !want; poolMsg.textContent = safeText(res.body.error || "Could not save."); return; }
+          d.resourcePoolVisible = want;
+          poolMsg.textContent = want ? "Visible in the pool." : "Not in the pool.";
+          loadPool();
+        })
+        .catch(function () { poolChk.checked = !want; poolMsg.textContent = "Could not save."; });
+    });
 
     var skHead = el("div", "", "Skills");
     skHead.style.cssText = "font-size:.8rem;font-weight:700;color:#76748f;margin:8px 0 4px";
