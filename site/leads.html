@@ -362,14 +362,74 @@
 </style>
 <link rel="stylesheet" href="/fsds-theme.css">
 <script src="/fsds-theme.js" defer></script>
+<style id="gate-redesign">
+  .gate{
+    background:#fbfbfe;
+    background-image:
+      linear-gradient(to right, rgba(109,59,245,.045) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(109,59,245,.045) 1px, transparent 1px),
+      radial-gradient(circle at 8% 18%, rgba(255,106,61,.14) 0%, transparent 45%),
+      radial-gradient(circle at 46% 52%, rgba(109,59,245,.12) 0%, transparent 50%),
+      radial-gradient(circle at 92% 78%, rgba(29,140,255,.14) 0%, transparent 48%);
+    background-size:32px 32px, 32px 32px, 100% 100%, 100% 100%, 100% 100%;
+  }
+  .gate-stage{display:grid;grid-template-columns:1.25fr 1fr;gap:56px;align-items:center;max-width:78rem;margin:0 auto;padding:56px 16px;place-items:stretch}
+  @media (max-width:980px){.gate-stage{grid-template-columns:1fr;padding:32px 16px}}
+  .gate-brand{position:relative;padding:12px 0}
+  .fsds-shield{position:absolute;top:-30px;left:40px;width:300px;height:360px;object-fit:contain;opacity:.16;pointer-events:none;user-select:none}
+  @media (max-width:980px){.fsds-shield{display:none}}
+  .gate-brand-inner{position:relative;z-index:1;max-width:560px}
+  .gate-brand h1{font-size:clamp(2.1rem,4vw,2.9rem);font-weight:800;letter-spacing:-.02em;line-height:1.12;color:var(--ink);margin:0}
+  .gate-brand-accent{display:block;margin-top:4px;background:linear-gradient(90deg,var(--people) 0%,var(--impact) 52%,var(--tech) 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+  .gate-brand-tag{margin:18px 0 0;font:800 17px 'Manrope',system-ui,sans-serif;background:linear-gradient(90deg,var(--people-d) 0%,var(--impact) 45%,var(--impact-d) 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+  .gate-brand-desc{margin:12px 0 0;color:var(--body);font-size:15.5px;line-height:1.6;max-width:30rem}
+  .gate-pills{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+  .gate-pill{display:inline-flex;align-items:center;gap:8px;padding:7px 14px;border-radius:999px;background:rgba(255,255,255,.9);border:1px solid var(--line);box-shadow:0 2px 6px rgba(15,23,42,.04);font:700 12.5px 'Manrope',system-ui,sans-serif;color:var(--body)}
+  .gate-pill i{width:8px;height:8px;border-radius:50%}
+  .gate-pill i.c-impact{background:var(--impact)}
+  .gate-pill i.c-tech{background:var(--tech)}
+  .gate-pill i.c-ok{background:#22c07a}
+  .gate-pill i.c-people{background:var(--people)}
+  .gate-card-badge{width:60px;height:60px;border-radius:18px;background:#fff;border:1px solid var(--line);box-shadow:0 6px 18px rgba(15,23,42,.08);display:flex;align-items:center;justify-content:center;margin:0 auto 16px}
+  .gate-card-badge svg{width:34px;height:28px}
+  .gate-card{text-align:center}
+  .gate-card h1{font-size:1.55rem;margin:0 0 4px}
+  .gate-card .gate-sub{margin:0 0 4px;color:var(--muted);font-size:14px;font-weight:600}
+  .gate-card p.intro{text-align:left;margin-top:10px}
+  .gate-card #gkey-row{text-align:left}
+  .gate-card #gerr{text-align:left}
+  .gate-sso{text-align:left}
+  .gate-sso-or{display:flex;align-items:center;gap:10px;margin:2px 0 2px;color:var(--muted);font:700 11px 'Manrope',system-ui,sans-serif;text-transform:uppercase;letter-spacing:.06em}
+  .gate-sso-or::before,.gate-sso-or::after{content:"";flex:1;height:1px;background:var(--line)}
+  #gate-google{display:flex;align-items:center;justify-content:center;gap:10px}
+  #gate-google .g-ico{width:18px;height:18px;background:#fff;border-radius:50%;padding:2px;flex:0 0 auto}
+  .gate-sso #gate-emergency{display:block;width:100%;text-align:center;padding:12px 16px;border-radius:12px;border:1px solid var(--line);background:#fff;color:var(--body);font-weight:700;text-decoration:none;margin-top:0}
+  .gate-sso #gate-emergency:hover{border-color:var(--impact);color:var(--impact-d)}
+</style>
 </head>
 <body class="gated">
 
 <section class="gate" id="gate">
   <header class="gate-top"><div><a href="/" aria-label="FSDS home"><svg width="44" height="36" viewBox="0 0 120 96" fill="none" aria-label="FSDS" role="img"><defs><linearGradient id="gcl" x1="15" y1="12" x2="105" y2="76" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#5CE1E6"/><stop offset="52%" stop-color="#29B6F6"/><stop offset="100%" stop-color="#0288D1"/></linearGradient></defs><path d="M29 73H92C104.7 73 115 62.7 115 50C115 38.6 106.7 29.1 95.8 27.3C92.4 13.4 79.9 3 65 3C49.5 3 36.6 14.2 33.8 29C32.2 28.7 30.6 28.5 29 28.5C15.7 28.5 5 39.2 5 52.5C5 63.8 15.7 73 29 73Z" fill="url(#gcl)"/><path d="M60 22L85 31.5V51.5C85 66.8 74.2 79.6 60 85C45.8 79.6 35 66.8 35 51.5V31.5L60 22Z" fill="#fff"/><path d="M60 26L81.5 34.2V51.2C81.5 64.5 72.1 75.8 60 80.7C47.9 75.8 38.5 64.5 38.5 51.2V34.2L60 26Z" fill="#1E2B8F"/><path d="M60 30L78 36.8V51C78 62.4 70 72.1 60 76.5C50 72.1 42 62.4 42 51V36.8L60 30Z" stroke="#fff" stroke-width="2" fill="none"/><polygon points="60,33.5 61.3,36.8 64.8,36.8 62,38.9 63,42.2 60,40.2 57,42.2 58,38.9 55.2,36.8 58.7,36.8" fill="#38BDF8"/><circle cx="60" cy="54" r="2.6" fill="#38BDF8"/><text x="60" y="95" text-anchor="middle" fill="#1E2B8F" font-family="Manrope, sans-serif" font-weight="800" font-size="13.5" letter-spacing="3.5">FSDS</text></svg></a><a class="back" href="/">Back to site <span aria-hidden="true">&rarr;</span></a></div></header>
   <div class="gate-stage">
+  <div class="gate-brand">
+    <img class="fsds-shield" src="/fsds-shield.png" alt="" aria-hidden="true" />
+    <div class="gate-brand-inner">
+      <h1>Talent Login<span class="gate-brand-accent">Leads, Careers &amp; Talent.</span></h1>
+      <p class="gate-brand-tag">People. Technology. Possibilities.</p>
+      <p class="gate-brand-desc">Sign in to manage leads, careers and talent across FSDS.</p>
+      <div class="gate-pills">
+        <span class="gate-pill"><i class="c-impact"></i>AI</span>
+        <span class="gate-pill"><i class="c-tech"></i>Salesforce</span>
+        <span class="gate-pill"><i class="c-ok"></i>Data</span>
+        <span class="gate-pill"><i class="c-people"></i>Cybersecurity</span>
+      </div>
+    </div>
+  </div>
   <form class="gate-card" id="gform" novalidate>
-    <h1>Admin panel</h1>
+    <div class="gate-card-badge"><svg viewBox="0 0 120 96" fill="none" aria-hidden="true"><defs><linearGradient id="gcl2" x1="15" y1="12" x2="105" y2="76" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#5CE1E6"/><stop offset="52%" stop-color="#29B6F6"/><stop offset="100%" stop-color="#0288D1"/></linearGradient></defs><path d="M29 73H92C104.7 73 115 62.7 115 50C115 38.6 106.7 29.1 95.8 27.3C92.4 13.4 79.9 3 65 3C49.5 3 36.6 14.2 33.8 29C32.2 28.7 30.6 28.5 29 28.5C15.7 28.5 5 39.2 5 52.5C5 63.8 15.7 73 29 73Z" fill="url(#gcl2)"/><path d="M60 22L85 31.5V51.5C85 66.8 74.2 79.6 60 85C45.8 79.6 35 66.8 35 51.5V31.5L60 22Z" fill="#fff"/><path d="M60 26L81.5 34.2V51.2C81.5 64.5 72.1 75.8 60 80.7C47.9 75.8 38.5 64.5 38.5 51.2V34.2L60 26Z" fill="#1E2B8F"/><circle cx="60" cy="54" r="2.6" fill="#38BDF8"/></svg></div>
+    <h1>Welcome back</h1>
+    <p class="gate-sub">Access your talent workspace</p>
     <p class="intro">For the FSDS owner. Paste your admin key (the <code>ADMIN_KEY</code> value from the server settings) to see leads and manage job openings.</p>
     <div id="gkey-row">
       <div class="key-wrap">
